@@ -217,7 +217,7 @@
             if (item.type === 'episode') {
                 var s = item.season ? ('TEMPORADA  ' + item.season) : '';
                 var e = item.episodeNum ? ('EPISODIO  ' + item.episodeNum) : '';
-                return (s + (s && e ? '  •  ' : '') + e) || 'BOLUM';
+                return (s + (s && e ? '  •  ' : '') + e) || 'EPISODIO';
             }
             return '';
         }
@@ -919,7 +919,7 @@
                 opts.push({
                     icon: '🌐',
                     label: 'Descargar subtítulos de internet',
-                    hint: App.OpenSubtitles.isConfigured() ? '' : 'AYAR GEREKLI',
+                    hint: App.OpenSubtitles.isConfigured() ? '' : 'FALTA CONFIGURAR',
                     value: 'download'
                 });
             }

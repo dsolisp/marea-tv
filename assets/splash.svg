@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05202B"/>
+      <stop offset="0.55" stop-color="#04141C"/>
+      <stop offset="1" stop-color="#020A0E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#1FB6A8" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#1FB6A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#glow)"/>
+  <g stroke="#3FD3C6" fill="none" stroke-width="1.4" opacity="0.22">
+    <path d="M-80 842 C 220 782, 470 902, 760 842 S 1300 782, 1590 842 S 1900 902, 2000 862"/>
+    <path d="M-80 892 C 220 832, 470 952, 760 892 S 1300 832, 1590 892 S 1900 952, 2000 912" opacity="0.7"/>
+    <path d="M-80 942 C 220 882, 470 1002, 760 942 S 1300 882, 1590 942 S 1900 1002, 2000 962" opacity="0.45"/>
+  </g>
+  <g text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="960" y="520" font-size="124" font-weight="200" fill="#F2F5F4">M&#8201;A&#8201;R&#8201;E&#8201;A</text>
+    <text x="960" y="616" font-size="34" font-weight="400" fill="#3FD3C6">T&#8201;V</text>
+  </g>
+</svg>

@@ -15,3 +15,4 @@ gerekir girmeniz gunluk kota kalan gorsel dosyasi degistirin onerilir jenerik
 tahmin bildirmez yuzden atlama uzunlugu seridi oturum kapandi silinir korunur
 alinamaz kaydedildi gizle goster daha buyuk kucuk dogrula icin gibi olarak
 acikken kapaliysa olmaz olamaz eklendi degil yok veya
+adi tumu bolum gerekli sil ekle tikla bas mesaj hizli yavas bas kaldir siralama gosterim bildirim

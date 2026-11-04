@@ -64,7 +64,7 @@
 
             f.host = App.UI.Field.create({
                 label: 'Dirección del servidor',
-                placeholder: 'http://SERVER:PORT',
+                placeholder: 'http://SERVIDOR:PUERTO',
                 hint: 'Ejemplo: http://mi-servidor:8080  (si no escribes http:// se agrega solo)',
                 name: 'host',
                 isDefault: true
@@ -72,13 +72,13 @@
 
             f.username = App.UI.Field.create({
                 label: 'Usuario',
-                placeholder: 'USERNAME',
+                placeholder: 'USUARIO',
                 name: 'username'
             });
 
             f.password = App.UI.Field.create({
                 label: 'Contraseña',
-                placeholder: 'PASSWORD',
+                placeholder: 'CONTRASEÑA',
                 type: 'password',
                 name: 'password',
                 onSubmit: function () { submit(); }
@@ -91,7 +91,7 @@
             /* Sifreyi goster/gizle satiri */
             showPassRow = U.el('div', 'btn btn--ghost btn--block login__toggle');
             var eye = U.el('span', '', '👁');
-            var lbl = U.el('span', '', ' Sifreyi goster');
+            var lbl = U.el('span', '', ' Mostrar contraseña');
             showPassRow.appendChild(eye);
             showPassRow.appendChild(lbl);
             App.Nav.bind(showPassRow, function () {
@@ -111,14 +111,14 @@
 
             f.m3uUrl = App.UI.Field.create({
                 label: 'Dirección de la lista M3U / M3U8',
-                placeholder: 'http://SERVER:PORT/get.php?username=USERNAME&password=PASSWORD&type=m3u_plus',
+                placeholder: 'http://SERVIDOR:PUERTO/get.php?username=USUARIO&password=CLAVE&type=m3u_plus',
                 hint: 'Escribe la dirección completa de la lista que te dio tu proveedor.',
                 name: 'm3uUrl'
             });
 
             f.epgUrl = App.UI.Field.create({
                 label: 'Dirección EPG (XMLTV)  -  opcional',
-                placeholder: 'http://SERVER:PORT/xmltv.php?username=USERNAME&password=PASSWORD',
+                placeholder: 'http://SERVIDOR:PUERTO/xmltv.php?username=USUARIO&password=CLAVE',
                 hint: 'Déjalo vacío si no lo tienes. Si la lista trae x-tvg-url, se usa sola.',
                 name: 'epgUrl',
                 onSubmit: function () { submit(); }
@@ -153,8 +153,8 @@
                 '  Pega la dirección completa de la lista que te dio tu proveedor.\n\n\n\n' +
                 'Pon el foco en un campo y presiona OK; se abre el teclado del TV.\n' +
                 'Al terminar, presiona OK (o Return) otra vez.\n\n' +
-                'Esta app no entrega canales ni contenido; solo abre tu\n' +
-                'reproduce las señales para las que tienes derecho de acceso legal.'
+                'Esta app no entrega canales ni contenido: solo abre tu\n' +
+                'y reproduce las señales para las que tienes derecho de acceso legal.'
             );
         }
 
@@ -314,7 +314,7 @@
                 logoBox.appendChild(logoImg);
                 brand.appendChild(logoBox);
 
-                brand.appendChild(U.el('div', 't-h1', 'IPTV Player'));
+                brand.appendChild(U.el('div', 't-h1', 'Marea TV'));
                 aside.appendChild(brand);
                 aside.appendChild(U.el('div', 'login__sub',
                     'Empieza con los datos de tu cuenta. Se guardan solo en este televisor.'));
@@ -323,24 +323,24 @@
                    telefonu klavye olarak kullanmak mumkundur (SmartThings);
                    bu tamamen TV'nin kendi ozelligidir, ek kod gerektirmez. */
                 aside.appendChild(U.el('div', 'login__tip',
-                    'Tip: puedes pegar la dirección larga desde el telefono. Entra a un campo y pulsa OK  ' +
+                    'Tip: puedes pegar la dirección larga desde el teléfono. Entra a un campo y pulsa OK ' +
                     'y luego, desde la app SmartThings del teléfono, elige tu TV ' +
                     'y toca el ícono del teclado.'));
                 /* Uygulama her yeniden kurulumda kayitli hesaplari siler;
                    linki bir kez dosyaya yazmak bunu kalici cozer
                    (services/presets.js). */
                 aside.appendChild(U.el('div', 'login__tip login__tip--info',
-                    'Para no reescribirlo en cada build, pega tu enlace en el archivo ' +
-                    'una vez en el archivo cuentas.txt de la carpeta. La app  ' +
-                    'agrega la cuenta sola en cada instalación.'));
+                    'Para no reescribirlo en cada instalación, pega tu enlace ' +
+                    'una sola vez en el archivo cuentas.txt de la carpeta. La app lo ' +
+                    'agrega solo en cada instalación.'));
                 aside.appendChild(U.el('div', 'login__note',
-                    'Esta app no entrega canales ni contenido; solo abre tu acceso legal ' +
-                    'reproduce las señales a las que tienes derecho.'));
+                    'Esta app no entrega canales ni contenido: solo abre tu acceso legal ' +
+                    'y reproduce las señales a las que tienes derecho.'));
                 card.appendChild(aside);
 
                 /* Playlist adi - listede bu adla gorunur */
                 f.name = App.UI.Field.create({
-                    label: 'Playlist Adi',
+                    label: 'Nombre de la lista',
                     placeholder: 'Ejemplo: Cuenta de casa',
                     hint: 'Si lo dejas vacío se usa el usuario o "Lista M3U".',
                     name: 'name'

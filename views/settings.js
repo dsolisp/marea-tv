@@ -237,8 +237,8 @@
 
                 { id: 'subtitleService', glyph: '💬', title: 'Servicio de subtítulos (OpenSubtitles)',
                   desc: App.OpenSubtitles.isConfigured()
-                        ? ('Yapilandirildi' + (App.OpenSubtitles.hasAccount() ? '' : ' (hesap eksik)'))
-                        : 'Yapilandirilmadi',
+                        ? ('Configurado' + (App.OpenSubtitles.hasAccount() ? '' : ' (falta la cuenta)'))
+                        : 'Sin configurar',
                   help: 'Si el subtítulo de la fuente falla, falta o es de imagen,\n' +
                         'desde el reproductor puedes bajar subtítulos con AMARILLO.\n\n' +
                         'ES GRATIS. Solo hace falta una clave de API, UNA SOLA VEZ:\n\n' +

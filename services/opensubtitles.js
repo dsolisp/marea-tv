@@ -224,7 +224,7 @@
                     if (/quota|limit/i.test(msg)) {
                         throw new App.AppError(App.ERR.HTTP,
                             'se agotó la cuota diaria de descargas' +
-                            (OS.hasAccount() ? '' : ' (hesap girerseniz kota artar)') +
+                            (OS.hasAccount() ? '' : ' (con cuenta sube la cuota)') +
                             ': ' + msg);
                     }
                     throw new App.AppError(App.ERR.HTTP, msg);

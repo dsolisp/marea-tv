@@ -161,7 +161,7 @@
 
                 /* Sifreyi goster/gizle */
                 var eyeRow = U.el('div', 'btn btn--ghost btn--block login__toggle');
-                var eyeLbl = U.el('span', '', '👁  Sifreyi goster');
+                var eyeLbl = U.el('span', '', '👁  Mostrar contraseña');
                 eyeRow.appendChild(eyeLbl);
                 App.Nav.bind(eyeRow, function () {
                     var secret = !f.password.isSecret();

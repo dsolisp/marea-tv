@@ -162,7 +162,7 @@
 
                 /* --- Ust bar --- */
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', 'IPTV Player'));
+                bar.appendChild(U.el('div', 'topbar__title', 'Marea TV'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
 
                 var meta = U.el('div', 'topbar__meta');

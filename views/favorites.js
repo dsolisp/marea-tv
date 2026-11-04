@@ -22,7 +22,7 @@
         var destroyed = false;
 
         var FILTERS = [
-            { id: '', name: 'Tumu', glyph: '★' },
+            { id: '', name: 'Todos', glyph: '★' },
             { id: 'live', name: 'Canales', glyph: '📡' },
             { id: 'movie', name: 'Películas', glyph: '🎬' },
             { id: 'series', name: 'Series', glyph: '📺' },
