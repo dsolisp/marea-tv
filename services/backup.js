@@ -31,7 +31,7 @@
     var log = App.Logger.get('Backup');
     var U = App.Utils;
 
-    var FILE_NAME = 'iptv-player-yedek.json';
+    var FILE_NAME = 'marea-tv-respaldo.json';
     var FORMAT_VERSION = 1;
 
     function fsApi() {
@@ -75,7 +75,7 @@
     function apply(data, opts) {
         opts = opts || {};
         if (!data || data.app !== 'IPTV Player' || !data.version) {
-            throw new App.AppError(App.ERR.PARSE, 'gecerli bir IPTV Player yedegi degil');
+            throw new App.AppError(App.ERR.PARSE, 'no es una copia válida de Marea TV');
         }
 
         var summary = { profiles: 0, favorites: 0, history: 0, settings: false };
@@ -136,7 +136,7 @@
             summary.settings = true;
         }
 
-        log.info('yedek uygulandi', JSON.stringify(summary));
+        log.info('copia aplicada', JSON.stringify(summary));
         return summary;
     }
 
@@ -150,7 +150,7 @@
         var fs = fsApi();
         if (!fs) {
             return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED,
-                'tizen.filesystem yok (PC tarayici modu)'));
+                'no hay tizen.filesystem (modo navegador de PC)'));
         }
 
         var candidates = [];
@@ -196,7 +196,7 @@
             return chain.then(function () {
                 if (!resolved.length) {
                     throw new App.AppError(App.ERR.UNSUPPORTED,
-                        'yazilabilir klasor bulunamadi (USB takili mi?)');
+                        'no se encontró una carpeta escribible (¿está el USB conectado?)');
                 }
                 return resolved;
             });
@@ -238,7 +238,7 @@
             try {
                 file = dir.resolve(FILE_NAME);
             } catch (e) {
-                return reject(new App.AppError(App.ERR.NOT_FOUND, FILE_NAME + ' bulunamadi'));
+                return reject(new App.AppError(App.ERR.NOT_FOUND, FILE_NAME + ' no encontrado'));
             }
             try {
                 file.openStream('r', function (stream) {
@@ -280,7 +280,7 @@
             return listTargets().then(function (targets) {
                 var t = targets[0];    /* USB varsa o, yoksa Indirilenler */
                 return writeFile(t.dir, text).then(function (path) {
-                    log.info('yedek yazildi:', t.label, path);
+                    log.info('copia escrita:', t.label, path);
                     return { path: path, label: t.label, bytes: text.length };
                 });
             });
@@ -297,7 +297,7 @@
                 function tryNext() {
                     if (idx >= targets.length) {
                         throw new App.AppError(App.ERR.NOT_FOUND,
-                            FILE_NAME + ' hicbir klasorde bulunamadi');
+                            FILE_NAME + ' no se encontró en ninguna carpeta');
                     }
                     var t = targets[idx++];
                     return readFile(t.dir).then(function (text) {
@@ -308,7 +308,7 @@
             }).then(function (found) {
                 var data;
                 try { data = JSON.parse(found.text); }
-                catch (e) { throw new App.AppError(App.ERR.PARSE, 'yedek dosyasi bozuk'); }
+                catch (e) { throw new App.AppError(App.ERR.PARSE, 'la copia está dañada'); }
                 var summary = apply(data, opts);
                 summary.label = found.label;
                 summary.createdAt = data.createdAt;

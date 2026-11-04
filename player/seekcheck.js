@@ -16,7 +16,7 @@
    olculdu: ayni sunucudaki diger dizilerde sorun yok.
 
    Bu yuzden dosyanin ILK 8 KB'i okunur (HTTP Range); bastaki SeekHead
-   Cues'u gostermiyorsa bu icerikte sarma ve "kaldigi yerden devam"
+   Cues'u gostermiyorsa bu icerikte sarma ve "continúa donde quedó"
    bastan kapatilir: goruntu hic donmaz, kullaniciya acikca soylenir.
 
    - Yalnizca MKV film/bolumlerde, oynatmadan ONCE calisir (hesap tek
@@ -85,7 +85,7 @@
             if (!sz) { break; }
             var data = p + id.len + sz.len;
             out.push({ id: id.v, data: data, size: sz.v });
-            if (sz.v > 1e12) { break; }            /* "bilinmeyen boyut" (Segment/Cluster) */
+            if (sz.v > 1e12) { break; }            /* "tamaño desconocido" (Segment/Cluster) */
             p = data + sz.v;
         }
         return out;
@@ -179,7 +179,7 @@
             var t0 = Date.now();
             return fetchHead(url).then(function (b) {
                 var v = b ? verdictOf(b) : 'unknown';
-                log.info('MKV sarma dizini:', v, '(' + (Date.now() - t0) + ' ms)', item.name || '');
+                log.info('índice MKV:', v, '(' + (Date.now() - t0) + ' ms)', item.name || '');
                 if (v !== 'unknown') { remember(key, v); }
                 return v;
             });

@@ -31,7 +31,7 @@
         try {
             App.Storage.set(K, list);
         } catch (e) {
-            App.UI.Toast.error('Favori kaydedilemedi: depolama dolu');
+            App.UI.Toast.error('No se pudo guardar el favorito: almacenamiento lleno');
             log.error('kaydedilemedi', e && e.code);
         }
     }
@@ -53,7 +53,7 @@
             /* Bolumlerde DIZI ADI ve sezon/bolum numarasi da saklanmali:
                oynaticida baslik olarak gosterilir ve internetten altyazi
                ararken sorgunun kendisidir. Onceden dusuruluyordu ve
-               favoriden acilan bolumde yalnizca "Bolum 1" kaliyordu. */
+               favoriden acilan bolumde yalnizca "Episodio 1" kaliyordu. */
             seriesName: item.seriesName || '',
             season: item.season || 0,
             episodeNum: item.episodeNum || 0,

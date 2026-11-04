@@ -63,7 +63,7 @@
         load: function (text, info) {
             var parsed = S.parse(text);
             if (!parsed.length) {
-                throw new App.AppError(App.ERR.PARSE, 'altyazi dosyasinda satir bulunamadi');
+                throw new App.AppError(App.ERR.PARSE, 'no se encontraron líneas en el archivo de subtítulos');
             }
             cues = parsed;
             lastIndex = 0;
@@ -73,7 +73,7 @@
                 language: (info && info.language) || '',
                 count: cues.length
             };
-            log.info('harici altyazi yuklendi:', cues.length, 'satir');
+            log.info('subtítulo externo cargado:', cues.length, 'satir');
             App.Bus.emit('subtitles:loaded', meta);
             return cues.length;
         },
@@ -258,10 +258,10 @@
                     episode: item.episodeNum || 0
                 };
                 idxSave(idx);
-                log.info('altyazi onbellege alindi:', k, Math.round(rec.text.length / 1024) + ' KB');
+                log.info('subtítulo en caché:', k, Math.round(rec.text.length / 1024) + ' KB');
                 return true;
             }, function (e) {
-                log.warn('altyazi onbellege yazilamadi:', e && e.detail);
+                log.warn('no se pudo guardar el subtítulo en caché:', e && e.detail);
                 return false;
             });
         },

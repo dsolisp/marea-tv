@@ -6,7 +6,7 @@
    - Filmlerde/bolumlerde 'position' (saniye) saklanir; %95'ten
      fazlasi izlendiyse "izlendi" sayilir ve pozisyon sifirlanir.
    - Son izlenen CANLI kanal ayrica saklanir (uygulama acilisinda
-     "kaldigin yerden devam et" onerisi icin).
+     "continuar donde quedaste" onerisi icin).
    ============================================================ */
 (function (App) {
     'use strict';

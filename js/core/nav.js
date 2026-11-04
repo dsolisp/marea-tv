@@ -126,7 +126,7 @@
 
            Neden gerekli: Giris ekraninda sekmeden asagi basildiginda
            tam genislikteki metin kutularinin MERKEZI sekmenin merkezinden
-           uzaktir; oysa cok daha asagidaki "Baglan" butonu tam hizalidir.
+           uzaktir; oysa cok daha asagidaki "Conectar" butonu tam hizalidir.
            Saf merkez-mesafesi puanlamasi kutulari atlayip butona atliyordu.
            Bu ceza ile once hizali adaylar, sonra en yakin olan secilir. */
         var MISALIGN_PENALTY = 100000;

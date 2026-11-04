@@ -37,7 +37,7 @@
     var usingFallback = !idb;
 
     if (usingFallback) {
-        log.warn('IndexedDB yok -> localStorage yedegi kullanilacak');
+        log.warn('No hay IndexedDB -> se usará el respaldo en localStorage');
     }
 
     function fail(detail) {
@@ -48,7 +48,7 @@
         if (dbPromise) { return dbPromise; }
 
         dbPromise = new Promise(function (resolve, reject) {
-            if (!idb) { return reject(fail('IndexedDB yok')); }
+            if (!idb) { return reject(fail('No hay IndexedDB')); }
 
             var req;
             try { req = idb.open(DB_NAME, VERSION); }
@@ -68,7 +68,7 @@
             setTimeout(function () { reject(fail('open timeout')); }, 6000);
         }).catch(function (e) {
             usingFallback = true;
-            log.warn('IndexedDB acilamadi, localStorage yedegine gecildi:', e && e.detail);
+            log.warn('IndexedDB no abre, se usa localStorage:', e && e.detail);
             throw e;
         });
 
@@ -101,7 +101,7 @@
                 t.onerror = function () { reject(fail('tx error')); };
                 t.onabort = function () {
                     /* Kota asimi burada gelir */
-                    reject(fail('tx aborted (kota?)'));
+                    reject(fail('tx abortada (¿cuota?)'));
                 };
             });
         });
@@ -113,7 +113,7 @@
     function fbSet(key, rec) {
         return new Promise(function (resolve, reject) {
             if (App.Storage.trySet(FB_PREFIX + key, rec)) { resolve(true); }
-            else { reject(fail('localStorage kotasi doldu')); }
+            else { reject(fail('cuota de localStorage llena')); }
         });
     }
     function fbGet(key) {
@@ -145,7 +145,7 @@
                 return true;
             }, function (e) {
                 /* IndexedDB yazamadi -> localStorage'i dene */
-                log.warn('IndexedDB yazma basarisiz, yedege gecildi:', e && e.detail);
+                log.warn('Falló la escritura en IndexedDB, se pasa al respaldo:', e && e.detail);
                 usingFallback = true;
                 return fbSet(key, rec);
             });
@@ -170,7 +170,7 @@
             return run('readonly', function (store) {
                 return store.get(key);
             }).then(handle, function (e) {
-                log.warn('IndexedDB okuma basarisiz, yedege bakiliyor:', e && e.detail);
+                log.warn('Falló la lectura de IndexedDB, se usa el respaldo:', e && e.detail);
                 usingFallback = true;
                 return fbGet(key).then(handle);
             });

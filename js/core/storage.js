@@ -29,7 +29,7 @@
         window.localStorage.removeItem(PREFIX + '__t');
     } catch (e) {
         lsOk = false;
-        log.warn('localStorage kullanilamiyor, bellek moduna gecildi:', e && e.message);
+        log.warn('localStorage no disponible, modo memoria:', e && e.message);
     }
 
     function rawGet(k) {
@@ -112,7 +112,7 @@
         /** Kota hatasini yutan guvenli yazma (onbellek gibi kritik olmayan veriler icin) */
         trySet: function (key, value) {
             try { S.set(key, value); return true; }
-            catch (e) { log.warn('trySet basarisiz:', key); return false; }
+            catch (e) { log.warn('trySet falló:', key); return false; }
         },
 
         remove: function (key) { rawRemove(PREFIX + key); },

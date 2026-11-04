@@ -60,10 +60,10 @@
         v.addEventListener('error', function () {
             var code = v.error ? v.error.code : 0;
             var msg = {
-                1: 'Yukleme iptal edildi.',
-                2: 'Ag hatasi nedeniyle yayin kesildi.',
-                3: 'Yayin cozumlenemedi (format desteklenmiyor).',
-                4: 'Bu yayin formati tarayici tarafindan desteklenmiyor.'
+                1: 'Carga cancelada.',
+                2: 'La emisión se cortó por un error de red.',
+                3: 'No se pudo abrir la transmisión (formato no compatible).',
+                4: 'El navegador no admite este formato de transmisión.'
             }[code] || 'Yayin acilamadi.';
             self._fire('onError', 'HTML5_ERROR_' + code, msg);
         });
@@ -92,7 +92,7 @@
                 settled = true;
                 cleanup();
                 reject(new App.AppError(App.ERR.PLAYER,
-                    'HTML5 <video> bu formati acamadi (PC tarayicisinda HLS/TS beklenen bir kisittir)'));
+                    'El <video> de HTML5 no pudo abrir este formato (en un navegador de PC es normal: no reproduce HLS/TS)'));
             }
             function cleanup() {
                 v.removeEventListener('loadedmetadata', ok);
@@ -118,7 +118,7 @@
         document.body.classList.add('player-active');
         this.el.classList.add('is-html5');
         var p = this.el.play();
-        if (p && p.catch) { p.catch(function (e) { log.warn('play reddedildi', e && e.message); }); }
+        if (p && p.catch) { p.catch(function (e) { log.warn('reproducción rechazada', e && e.message); }); }
         return true;
     };
 

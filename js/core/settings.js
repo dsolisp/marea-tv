@@ -25,13 +25,13 @@
 
         /* --- Dizi izleme (Netflix tarzi) --- */
         autoNextEpisode: true,     /* bolum bitince sonrakine otomatik gec */
-        nextEpisodeCountdown: 10,  /* son N saniyede "sonraki bolum" geri sayimi */
-        introSkipSeconds: 90,      /* "Intro'yu atla" kac saniyeye atlasin */
+        nextEpisodeCountdown: 10,  /* son N saniyede "siguiente episodio" geri sayimi */
+        introSkipSeconds: 90,      /* "Saltar intro" kac saniyeye atlasin */
         showIntroSkip: true,       /* intro atlama onerisi gosterilsin mi */
         seekStep: 10,              /* ok tusuyla temel ileri/geri adimi (sn) */
 
         /* Secilen ses/altyazi DILI hatirlanir (indeks degil - indeks her
-           dosyada degisir). '' = tercih yok, 'off' = altyazi kapali. */
+           dosyada degisir). '' = sin preferencia, 'off' = altyazi kapali. */
         preferredAudioLang: '',
         preferredSubtitleLang: '',
         subtitleSearchLang: 'tr',  /* OpenSubtitles aramasinda tercih edilen dil */

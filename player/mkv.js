@@ -261,10 +261,10 @@
         var res = { segStart: -1, seeks: [], info: null, tracks: null, firstCluster: -1 };
         var p = 0;
         var top = header(b, p);
-        if (!top || top.id !== ID.EBML) { throw new Error('MKV degil (EBML basligi yok)'); }
+        if (!top || top.id !== ID.EBML) { throw new Error('No es MKV (falta la cabecera EBML)'); }
         p = top.end;
         var seg = header(b, p);
-        if (!seg || seg.id !== ID.SEGMENT) { throw new Error('Segment bulunamadi'); }
+        if (!seg || seg.id !== ID.SEGMENT) { throw new Error('No se encontró el segmento'); }
         res.segStart = seg.data;
 
         p = seg.data;

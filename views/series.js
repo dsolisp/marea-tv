@@ -78,7 +78,7 @@
         function loadCategories() {
             return App.Content.getSeriesCategories().then(function (cats) {
                 categories = cats.slice();
-                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Favori Diziler' });
+                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Series favoritas' });
                 catList.setItems(categories, { silent: true });
 
                 var lastId = App.Storage.get(K_LAST_CAT, null);
@@ -96,7 +96,7 @@
         function loadSeries(cat) {
             if (!cat) { return Promise.resolve(); }
             App.Storage.trySet(K_LAST_CAT, cat.id);
-            headEl.textContent = 'DIZILER  —  ' + cat.name;
+            headEl.textContent = 'SERIES  —    ' + cat.name;
             App.UI.ImageLoader.flush();
 
             if (cat.id === App.Content.FAV_ID) {
@@ -105,7 +105,7 @@
                 return Promise.resolve();
             }
 
-            headEl.textContent += '  •  yukleniyor...';
+            headEl.textContent += '  •  cargando...';
 
             return App.Content.getSeriesList(cat.id).then(function (list) {
                 if (destroyed) { return; }
@@ -114,11 +114,11 @@
             }, function (err) {
                 if (destroyed) { return; }
                 var e = App.AppError.wrap(err);
-                log.error('dizi listesi', e.code, e.detail);
+                log.error('lista de series', e.code, e.detail);
                 allItems = [];
                 items = [];
                 grid.setItems([], { emptyText: e.message.split('\n')[0], emptyIcon: '⚠' });
-                App.UI.Toast.fromError(e, 'Diziler yuklenemedi:');
+                App.UI.Toast.fromError(e, 'No se pudieron cargar las series:');
             });
         }
 
@@ -142,12 +142,12 @@
             }
 
             grid.setItems(items, {
-                emptyText: q ? ('"' + raw + '" icin sonuc bulunamadi') : 'Bu kategoride dizi yok',
+                emptyText: q ? ('"' + raw + '" no tiene resultados') : 'No hay series en esta categoría',
                 emptyIcon: q ? '🔍' : '📭'
             });
 
             var cat = catList && catList.getItem();
-            headEl.textContent = 'DIZILER  —  ' + ((cat && cat.name) || '') +
+            headEl.textContent = 'SERIES  —    ' + ((cat && cat.name) || '') +
                 '  (' + items.length + (q ? (' / ' + allItems.length) : '') + ')';
         }
 
@@ -167,7 +167,7 @@
             var item = grid && grid.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Favorilere eklendi' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
             grid.refreshIndex(grid.getIndex());
             var cat = catList.getItem();
             if (cat && cat.id === App.Content.FAV_ID && !on) { loadSeries(cat); }
@@ -175,14 +175,14 @@
 
         return {
             id: 'series',
-            title: 'Diziler',
+            title: 'Series',
 
             mount: function (container) {
                 root = container;
                 destroyed = false;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '📺 Diziler'));
+                bar.appendChild(U.el('div', 'topbar__title', '📺 Series'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -197,12 +197,12 @@
 
                 var colGrid = U.el('div', 'col fill');
                 var head = U.el('div', 'col__head');
-                headEl = U.el('span', 'col__title', 'DIZILER');
+                headEl = U.el('span', 'col__title', 'SERIES');
                 head.appendChild(headEl);
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Bu kategoride dizi ara...',
+                    placeholder: '🔍  Buscar series en esta categoría...',
                     onChange: function () { applyFilter(); },
                     onSubmit: function () {
                         applyFilter();
@@ -222,10 +222,10 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Sezon / Bolumler</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Favori</span>' +
-                    '<span class="hint"><span class="hint__key">▲</span> Kategoride ara</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Temporadas / Episodios</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
+                    '<span class="hint"><span class="hint__key">▲</span> Buscar en la categoría</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 catList = App.UI.VirtualList.create({
@@ -271,10 +271,10 @@
                 });
 
                 /* Veri yuklemesi router gecisini BLOKLAMAZ: ekran hemen acilir,
-                   liste "Yukleniyor..." gosterir. Boylece yavas bir sunucuda
+                   liste "Cargando..." gosterir. Boylece yavas bir sunucuda
                    kullanici RETURN ile hemen geri donebilir. */
                 App.Nav.focus(gridHost);
-                App.UI.Loading.show('Dizi kategorileri yukleniyor...');
+                App.UI.Loading.show('Cargando categorías de series...');
                 loadCategories().then(function () {
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
@@ -284,7 +284,7 @@
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
                     var e = App.AppError.wrap(err);
-                    App.UI.Modal.alert('Diziler yuklenemedi', e.message)
+                    App.UI.Modal.alert('No se pudieron cargar las series', e.message)
                         .then(function () { App.Router.back(); });
                 });
             },

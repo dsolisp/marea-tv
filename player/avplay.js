@@ -53,20 +53,20 @@
 
     /* AVPlay hata kodlarinin Turkce karsiliklari */
     var ERROR_TEXT = {
-        PLAYER_ERROR_NONE: 'Bilinmeyen oynatici hatasi.',
-        PLAYER_ERROR_INVALID_PARAMETER: 'Gecersiz yayin adresi.',
-        PLAYER_ERROR_NO_SUCH_FILE: 'Yayin adresi bulunamadi (404).',
-        PLAYER_ERROR_INVALID_OPERATION: 'Oynatici gecersiz bir islem yapti.',
-        PLAYER_ERROR_SEEK_FAILED: 'Ileri/geri sarma basarisiz oldu.',
-        PLAYER_ERROR_INVALID_STATE: 'Oynatici uygun durumda degil.',
-        PLAYER_ERROR_NOT_SUPPORTED_FILE: 'Bu yayin formati TV tarafindan desteklenmiyor.',
-        PLAYER_ERROR_INVALID_URI: 'Yayin adresi hatali.',
-        PLAYER_ERROR_CONNECTION_FAILED: 'Yayin sunucusuna baglanilamadi.',
+        PLAYER_ERROR_NONE: 'Error desconocido del reproductor.',
+        PLAYER_ERROR_INVALID_PARAMETER: 'Dirección de emision no valida.',
+        PLAYER_ERROR_NO_SUCH_FILE: 'No se encontró la dirección de la transmisión (404).',
+        PLAYER_ERROR_INVALID_OPERATION: 'El reproductor hizo una operación inválida.',
+        PLAYER_ERROR_SEEK_FAILED: 'No se pudo adelantar ni retroceder.',
+        PLAYER_ERROR_INVALID_STATE: 'El reproductor no está en un estado válido.',
+        PLAYER_ERROR_NOT_SUPPORTED_FILE: 'El TV no admite este formato de transmisión.',
+        PLAYER_ERROR_INVALID_URI: 'La dirección de la transmisión es inválida.',
+        PLAYER_ERROR_CONNECTION_FAILED: 'No se pudo conectar con el servidor de emisión.',
         PLAYER_ERROR_GENERIC: 'Yayin acilamadi.',
-        PLAYER_ERROR_NETWORK: 'Ag hatasi nedeniyle yayin kesildi.',
-        PLAYER_ERROR_RESOURCE_LIMIT: 'TV kaynaklari yetersiz. Diger uygulamalari kapatin.',
-        PLAYER_ERROR_PERMISSION_DENIED: 'Yayina erisim reddedildi (hesap sinirlari?).',
-        PLAYER_ERROR_BUFFER_SPACE: 'Tampon alani yetersiz.'
+        PLAYER_ERROR_NETWORK: 'La emisión se cortó por un error de red.',
+        PLAYER_ERROR_RESOURCE_LIMIT: 'El televisor no tiene recursos suficientes. Cierra otras apps.',
+        PLAYER_ERROR_PERMISSION_DENIED: 'Acceso a la transmisión denegado (¿límites de la cuenta?).',
+        PLAYER_ERROR_BUFFER_SPACE: 'Búfer insuficiente.'
     };
 
     function av() { return window.webapis && window.webapis.avplay; }
@@ -171,7 +171,7 @@
                 resolve();
             }
             var t = setTimeout(function () {
-                log.warn('sarma ' + maxMs + ' ms icinde bitmedi, beklemeden devam ediliyor');
+                log.warn('sarma ' + maxMs + ' no terminó en ms, se continúa sin esperar');
                 fin();
             }, maxMs);
             self._idleWaiters.push(fin);
@@ -203,7 +203,7 @@
         return this._whenIdle(IDLE_WAIT_MS).then(function () {
             if (token !== self._session) {
                 /* Bu arada daha yeni bir yayin istendi; bu istek gecersiz */
-                throw new App.AppError(App.ERR.PLAYER, 'yerine yenisi acildi');
+                throw new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva');
             }
             return self._prepareNow(url, opts || {}, token);
         });
@@ -215,11 +215,11 @@
         return new Promise(function (resolve, reject) {
             var a = av();
             if (!a) {
-                return reject(new App.AppError(App.ERR.PLAYER, 'webapis.avplay yok'));
+                return reject(new App.AppError(App.ERR.PLAYER, 'webapis.avplay no disponible'));
             }
 
             /* Onceki oturumu temizle - AVPlay tek instance'tir */
-            try { self._hardStop(true); } catch (e) { log.warn('onceki oturum kapatilamadi', e && e.message); }
+            try { self._hardStop(true); } catch (e) { log.warn('no se pudo cerrar la sesión anterior', e && e.message); }
             self._timeCache = 0;
             self._durCache = 0;
             self._tracksCache = null;
@@ -260,18 +260,18 @@
             try {
                 a.setBufferingParam('PLAYER_BUFFER_FOR_PLAY',
                                     'PLAYER_BUFFER_SIZE_IN_SECOND', 4);
-            } catch (e4) { log.debug('setBufferingParam(PLAY) desteklenmiyor'); }
+            } catch (e4) { log.debug('setBufferingParam(PLAY) no compatible'); }
             try {
                 a.setBufferingParam('PLAYER_BUFFER_FOR_RESUME',
                                     'PLAYER_BUFFER_SIZE_IN_SECOND', self.isLive ? 4 : 5);
-            } catch (e4b) { log.debug('setBufferingParam(RESUME) desteklenmiyor'); }
+            } catch (e4b) { log.debug('setBufferingParam(RESUME) no compatible'); }
 
             try {
                 /* Tampon bu surede dolmazsa oynatma yine de devam eder
                    (hata VERMEZ). 20 sn, sarmadan sonra 20 sn donuk ekran
                    demekti; Samsung'un onerdigi araligin ust siniri. */
                 a.setTimeoutForBuffering(10);
-            } catch (e5) { log.debug('setTimeoutForBuffering desteklenmiyor'); }
+            } catch (e5) { log.debug('setTimeoutForBuffering no compatible'); }
 
             /* 6) Olay dinleyicileri */
             try {
@@ -326,7 +326,7 @@
             var guard = setTimeout(function () {
                 if (settled) { return; }
                 settled = true;
-                log.error('prepareAsync 30 sn icinde donmedi');
+                log.error('prepareAsync no respondió en 30 s');
                 reject(new App.AppError(App.ERR.TIMEOUT, 'prepareAsync timeout'));
             }, 30000);
 
@@ -336,7 +336,7 @@
                     settled = true;
                     clearTimeout(guard);
                     if (token !== self._session) {
-                        reject(new App.AppError(App.ERR.PLAYER, 'yerine yenisi acildi'));
+                        reject(new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva'));
                         return;
                     }
                     self.prepared = true;
@@ -366,7 +366,7 @@
            Desteklemeyen modellerde exception firlatir -> yutuluyor. */
         if (opts.use4K !== false) {
             try { a.setStreamingProperty('SET_MODE_4K', 'TRUE'); }
-            catch (e) { log.debug('SET_MODE_4K desteklenmiyor'); }
+            catch (e) { log.debug('SET_MODE_4K no compatible'); }
         }
 
         /* HLS baslangic bit hizi: dusukten baslayip yukselmek kanal acilisini
@@ -375,16 +375,16 @@
             try {
                 a.setStreamingProperty('ADAPTIVE_INFO',
                     '|STARTBITRATE=LOWEST|SKIPBITRATE=LOWEST');
-            } catch (e2) { log.debug('ADAPTIVE_INFO desteklenmiyor'); }
+            } catch (e2) { log.debug('ADAPTIVE_INFO no compatible'); }
         }
 
         if (opts.userAgent) {
             try { a.setStreamingProperty('USER_AGENT', opts.userAgent); }
-            catch (e3) { log.debug('USER_AGENT desteklenmiyor'); }
+            catch (e3) { log.debug('USER_AGENT no compatible'); }
         }
         if (opts.cookie) {
             try { a.setStreamingProperty('COOKIE', opts.cookie); }
-            catch (e4) { log.debug('COOKIE desteklenmiyor'); }
+            catch (e4) { log.debug('COOKIE no compatible'); }
         }
     };
 
@@ -496,7 +496,7 @@
         this._busy = true;
         this.lastSeekFail = '';
 
-        /** @param {string} [fail] '' basarili, 'error' | 'timeout' */
+        /** @param {string} [fail] '' correcto,  'error' | 'timeout' */
         function done(fail) {
             if (settled) { return; }
             settled = true;
@@ -523,14 +523,14 @@
         }
 
         guard = setTimeout(function () {
-            log.warn('seekTo ' + SEEK_GUARD_MS + ' ms icinde yanit vermedi:', job.ms);
+            log.warn('seekTo ' + SEEK_GUARD_MS + ' no respondió en ms:', job.ms);
             done('timeout');
         }, SEEK_GUARD_MS);
 
         try {
             a.seekTo(job.ms,
                 function () { done(''); },
-                function (e) { log.warn('seekTo hata', job.ms, e && (e.name || e.message)); done('error'); });
+                function (e) { log.warn('error en seekTo', job.ms, e && (e.name || e.message)); done('error'); });
         } catch (e) {
             log.warn('seekTo', e && e.message);
             done('error');

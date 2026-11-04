@@ -23,9 +23,9 @@
 
         var FILTERS = [
             { id: '', name: 'Tumu', glyph: '★' },
-            { id: 'live', name: 'Kanallar', glyph: '📡' },
-            { id: 'movie', name: 'Filmler', glyph: '🎬' },
-            { id: 'series', name: 'Diziler', glyph: '📺' },
+            { id: 'live', name: 'Canales', glyph: '📡' },
+            { id: 'movie', name: 'Películas', glyph: '🎬' },
+            { id: 'series', name: 'Series', glyph: '📺' },
             { id: 'episode', name: 'Bolumler', glyph: '🎞' }
         ];
 
@@ -52,7 +52,7 @@
             texts.appendChild(U.el('div', 'ch__name', item.name));
             var sub = [App.Actions.typeName(item.type)];
             if (item.categoryName) { sub.push(item.categoryName); }
-            if (item.num) { sub.push('Kanal ' + item.num); }
+            if (item.num) { sub.push('Canal ' + item.num); }
             texts.appendChild(U.el('div', 'ch__epg', sub.join('  •  ')));
             node.appendChild(texts);
 
@@ -67,12 +67,12 @@
         function applyFilter(f, keep) {
             var oldIdx = keep && list ? list.getIndex() : 0;
             items = App.Favorites.list(f && f.id ? f.id : undefined);
-            headEl.textContent = 'FAVORILER  —  ' + (f ? f.name : 'Tumu') + '  (' + items.length + ')';
+            headEl.textContent = 'FAVORITOS  —    ' + (f ? f.name : 'Todos') + '  (' + items.length + ')';
             App.UI.ImageLoader.flush();
             list.setItems(items, {
                 index: Math.min(oldIdx, Math.max(0, items.length - 1)),
                 keepScroll: !!keep,
-                emptyText: 'Bu turde favori bulunmuyor',
+                emptyText: 'No hay favoritos de este tipo',
                 emptyIcon: '⭐'
             });
         }
@@ -98,14 +98,14 @@
 
         return {
             id: 'favorites',
-            title: 'Favoriler',
+            title: 'Favoritos',
 
             mount: function (container) {
                 root = container;
                 destroyed = false;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '⭐ Favoriler'));
+                bar.appendChild(U.el('div', 'topbar__title', '⭐ Favoritos'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -119,7 +119,7 @@
                 cols.appendChild(colF);
 
                 var colL = U.el('div', 'col fill');
-                headEl = U.el('div', 'col__head', 'FAVORILER');
+                headEl = U.el('div', 'col__head', 'FAVORITOS');
                 colL.appendChild(headEl);
                 listHost = U.el('div', 'col__body');
                 colL.appendChild(listHost);
@@ -130,10 +130,10 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Ac</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Favoriden cikar</span>' +
-                    '<span class="hint"><span class="hint__key">MAVI</span> Tumunu temizle</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Abrir</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Quitar de favoritos</span>' +
+                    '<span class="hint"><span class="hint__key">AZUL</span> Borrar todo</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 filterList = App.UI.VirtualList.create({
@@ -183,14 +183,14 @@
             onKey: function (code) {
                 if (code === KEY.YELLOW) { removeCurrent(); return true; }
                 if (code === KEY.BLUE) {
-                    App.UI.Modal.confirm('Tum favoriler silinsin mi?',
-                        'Bu islem geri alinamaz.', { danger: true, okText: 'Sil' })
+                    App.UI.Modal.confirm('¿Borrar todos los favoritos?',
+                        'Esta acción no se puede deshacer.', { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.Favorites.clear();
                             filterList.refresh();
                             applyFilter(filterList.getItem());
-                            App.UI.Toast.success('Favoriler temizlendi');
+                            App.UI.Toast.success('Favoritos borrados');
                         });
                     return true;
                 }

@@ -76,7 +76,7 @@
             mem[key] = { v: value, e: exp };
             if (persist !== false) {
                 var ok = App.Storage.trySet(KEY_PREFIX + key, { v: value, e: exp });
-                if (!ok) { log.warn('disk onbellegine sigmadi, sadece bellekte:', key); }
+                if (!ok) { log.warn('no cabe en la cache de disco, solo en memoria:', key); }
             }
             return value;
         },

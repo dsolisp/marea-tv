@@ -87,7 +87,7 @@
          */
         register: function () {
             if (!window.tizen || !tizen.tvinputdevice) {
-                log.info('tizen.tvinputdevice yok (PC tarayici modu) - tus kaydi atlandi');
+                log.info('no hay tizen.tvinputdevice (modo navegador de PC): se omite el registro de teclas');
                 return { registered: [], failed: [], available: false };
             }
 
@@ -98,13 +98,13 @@
                 supported = {};
                 for (var i = 0; i < list.length; i++) { supported[list[i].name] = true; }
             } catch (e) {
-                log.warn('getSupportedKeys basarisiz:', e && e.message);
+                log.warn('getSupportedKeys falló:', e && e.message);
             }
 
             for (var j = 0; j < REGISTER_LIST.length; j++) {
                 var name = REGISTER_LIST[j];
                 if (supported && !supported[name]) {
-                    failed.push(name + ' (desteklenmiyor)');
+                    failed.push(name + ' (no compatible)');
                     continue;
                 }
                 try {
@@ -115,8 +115,8 @@
                 }
             }
 
-            log.info('kaydedilen tus sayisi:', registered.length, '| basarisiz:', failed.length);
-            if (failed.length) { log.debug('basarisiz tuslar:', failed.join(', ')); }
+            log.info('kaydedilen tus sayisi:', registered.length, '| falló:', failed.length);
+            if (failed.length) { log.debug('teclas que fallaron:', failed.join(', ')); }
             return { registered: registered, failed: failed, available: true };
         },
 

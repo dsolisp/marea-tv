@@ -7,7 +7,7 @@
    - Yayin acilmazsa KURTARMA denemeleri:
        1) Canli + Xtream ise formati degistir (.m3u8 <-> .ts)
        2) Kisa bir bekleme sonrasi tekrar dene (max RETRY_LIMIT)
-       3) Hepsi basarisizsa kullaniciya Turkce hata + "Tekrar Dene"
+       3) Hepsi basarisizsa kullaniciya Turkce hata + "Reintentar"
    - Kanal degistirme (zapping) icin liste baglami tutmak
    - Film/bolumde izleme konumunu kaydetmek (kaldigi yerden devam)
    - Sarma hata verir, yanit vermez veya ardindan goruntu donarsa
@@ -94,7 +94,7 @@
     /* Kaldigi yerden devam sarmasi bekleniyor: o ana kadar 0'dan oynayan
        ilk kareler konum sayilmaz. */
     var resumeHold = false;
-    /* Sarma bekcisi: sarma "basarili" donduktan sonra oynatma gercekten
+    /* Sarma bekcisi: sarma "correcto" donduktan sonra oynatma gercekten
        ilerliyor mu? {target, resume, lastMs, since, timer} */
     var watch = null;
     /* Bu oturumda sarmada sorun cikan icerikler.
@@ -121,10 +121,10 @@
         if (!baseEngine) {
             if (App.AvPlayer.isAvailable()) {
                 baseEngine = new App.AvPlayer();
-                log.info('motor: AVPlay (Samsung donanim oynaticisi)');
+                log.info('motor: AVPlay (reproductor del hardware Samsung)');
             } else {
                 baseEngine = new App.Html5Player();
-                log.warn('motor: HTML5 <video> (webapis.avplay bulunamadi - PC tarayici modu)');
+                log.warn('motor: HTML5 <video> (no hay webapis.avplay - modo navegador de PC)');
             }
             baseEngine.setHandlers(handlers);
         }
@@ -153,7 +153,7 @@
             want = defaultEngine();
         }
         if (engine && engine !== want) {
-            try { engine.stop(); } catch (e) { log.warn('onceki motor durdurulamadi', e && e.message); }
+            try { engine.stop(); } catch (e) { log.warn('no se pudo detener el motor anterior', e && e.message); }
         }
         engine = want;
         return engine;
@@ -185,7 +185,7 @@
             App.Bus.emit('player:time', { position: position, duration: duration });
         },
         onComplete: function () {
-            log.info('icerik bitti');
+            log.info('contenido terminado');
             /* Otomatik sonraki bolum kararini views/player.js verir
                (geri sayim gosterip kullaniciya iptal sansi tanir). */
             App.Bus.emit('player:complete', {
@@ -201,7 +201,7 @@
             if (current && !current.isLive && (seekState.busy || watch)) {
                 var t = seekState.busy ? seekState.target : watch.target;
                 var res = seekState.busy ? seekState.resume : watch.resume;
-                seekFailed(t, 'hata ' + code, res, true);
+                seekFailed(t, 'error ' + code, res, true);
                 return;
             }
             recover(new App.AppError(App.ERR.PLAYER, code));
@@ -272,7 +272,7 @@
             if (at && at.index !== selectedTrack.AUDIO) {
                 if (eng.selectTrack('AUDIO', at.index)) {
                     selectedTrack.AUDIO = at.index;
-                    log.info('kayitli ses dili uygulandi:', wantAudio);
+                    log.info('idioma de audio guardado aplicado:', wantAudio);
                 }
             }
         }
@@ -290,7 +290,7 @@
                 eng.setSubtitleHidden(false);
                 if (eng.selectTrack('TEXT', st.index)) {
                     selectedTrack.TEXT = st.index;
-                    log.info('kayitli altyazi dili uygulandi:', wantSub);
+                    log.info('idioma de subtítulos guardado aplicado:', wantSub);
                 }
             } else {
                 /* Bu icerikte o dil yok -> altyaziyi kapali tut */
@@ -309,7 +309,7 @@
             prefTimer = null;
             if (gen !== streamGen || !current) { return; }
             try { applyTrackPreferences(); }
-            catch (e) { log.warn('dil tercihi uygulanamadi', e && e.message); }
+            catch (e) { log.warn('no se pudo aplicar la preferencia de idioma', e && e.message); }
         }, ms);
     }
 
@@ -345,7 +345,7 @@
                 armWatch(target, seekState.resume);
             } else {
                 var stuck = eng.lastSeekFail === 'timeout';
-                seekFailed(target, stuck ? 'yanit yok' : 'hata', seekState.resume, stuck);
+                seekFailed(target, stuck ? 'sin respuesta' : 'error', seekState.resume, stuck);
             }
             return ok;
         });
@@ -443,8 +443,8 @@
             /* Yeni acilan yayinda bile sarilamadi. Gercek TV'de reddedilen
                sarmadan sonra oynatici takili kalir (duraklat/devam da
                kurtarmaz): beklemeden bastan ac. */
-            notice('Kaldiginiz yere gidilemedi, bastan oynatiliyor. ' +
-                   'Bu icerikte ileri/geri sarma calismiyor.');
+            notice('No se pudo volver al punto donde ibas; se reinicia desde el principio. ' +
+                   'Este contenido no permite adelantar ni retroceder.');
             reload(0);
             return;
         }
@@ -453,15 +453,15 @@
         App.Bus.emit('player:time', { position: position, duration: duration });
         if (stuck && rec.noResume) {
             /* Kaldigi yere sarmak da calismiyor: tek secenek bastan acmak */
-            notice('Goruntu dondu; yayin bastan yeniden aciliyor.');
+            notice('La imagen se congeló; la transmisión vuelve a empezar.');
             reload(0);
         } else if (stuck) {
             notice(rec.noSeek
-                ? 'Bu icerikte ileri/geri sarma calismiyor; kaldiginiz yerden devam ediliyor.'
-                : 'Sarma takildi; yayin kaldiginiz yerden yeniden aciliyor.');
+                ? 'Este contenido no permite adelantar ni retroceder; sigue desde donde quedaste.'
+                : 'El avance se trabó; la transmisión vuelve desde donde estabas.');
             reload(goodPos);
         } else {
-            notice(rec.noSeek ? 'Bu icerikte ileri/geri sarma calismiyor.' : 'Bu noktaya sarilamadi.');
+            notice(rec.noSeek ? 'Este contenido no permite adelantar ni retroceder.' : 'No se pudo saltar a ese punto.');
             /* goruntu takildiysa kisa surede yeniden acilir */
             armWatch(goodPos, false, STALL_AFTER_ERROR_MS);
         }
@@ -522,7 +522,7 @@
             var alt = App.Content.altStreamUrl(item, current.url);
             if (alt && alt !== current.url) {
                 triedAlt = true;
-                log.info('alternatif format deneniyor');
+                log.info('probando un formato alternativo');
                 App.Bus.emit('player:recovering', { reason: 'format' });
                 setTimeout(function () {
                     /* Kullanici bu arada kanal degistirdiyse eskisini acma */
@@ -538,7 +538,7 @@
         if (attempt < RETRY_LIMIT) {
             attempt++;
             if (!current.isLive && goodPos > 5000) { seekPending = goodPos; }
-            log.info('yeniden deneme', attempt + '/' + RETRY_LIMIT);
+            log.info('reintento', attempt + '/' + RETRY_LIMIT);
             App.Bus.emit('player:recovering', { reason: 'retry', attempt: attempt });
             setTimeout(function () {
                 if (gen === streamGen && current) { startStream(current.item, current.url, true); }
@@ -553,7 +553,7 @@
             rec.noMse = true;
             attempt = 0;
             if (!current.isLive && goodPos > 5000) { seekPending = goodPos; }
-            log.warn('MSE oynatici hata verdi, AVPlay ile yeniden aciliyor');
+            log.warn('El reproductor MSE falló, se reabre con AVPlay');
             App.Bus.emit('player:recovering', { reason: 'retry', attempt: 1 });
             setTimeout(function () {
                 if (gen === streamGen && current) { startStream(current.item, current.url, true); }
@@ -622,8 +622,8 @@
             if (!isLive && seekPending > 0 && rec.noResume) {
                 seekPending = 0;
                 startNotice = (rec.reason === 'index')
-                    ? 'Bu bolumun dosyasi ileri/geri sarmayi desteklemiyor; bastan oynatiliyor.'
-                    : 'Bu icerikte kaldiginiz yere gidilemiyor, bastan oynatiliyor.';
+                    ? 'El archivo de este episodio no permite adelantar ni retroceder; se reproduce desde el inicio.'
+                    : 'Este contenido no permite volver al punto donde ibas; se reinicia desde el principio.';
             }
             /* MSE oynaticisi kaldigi yerden dogrudan baslar (AVPlay yok sayar) */
             opts.startMs = (!isLive && seekPending > 0) ? seekPending : 0;
@@ -669,8 +669,8 @@
         }
         if (mse && rec.kind !== 'mse') {
             log.info(rec.verdict === 'noindex'
-                ? 'sarma dizini TV tarafindan okunamiyor; MSE oynaticisiyla aciliyor:'
-                : 'Ayar: uygulama oynaticisi (MSE):', item.name);
+                ? 'el TV no puede leer el índice de avance; se abre con el reproductor MSE:'
+                : 'Ajuste: reproductor de la app (MSE):', item.name);
         }
         rec.kind = kind;
         rec.useMse = mse;
@@ -682,7 +682,7 @@
         rec.noSeek = true;
         rec.noResume = true;
         rec.reason = 'index';
-        log.warn('bu dosyada sarma dizini TV tarafindan okunamiyor; sarma kapatildi:', item.name);
+        log.warn('el televisor no puede leer el índice de búsqueda de este archivo; saltos desactivados:', item.name);
     }
 
     function prepareAndPlay(eng, item, url, opts, isLive, isRetry, gen) {
@@ -725,7 +725,7 @@
             if (eng === mseEngine && rec.useMse) {
                 /* MSE acilamadi (desteklenmeyen kodek vb.): normal oynaticiyla ac.
                    Sarma dizini okunamayan dosyada sarma kapali olur (decideEngine). */
-                log.warn('MSE oynatici acilamadi, AVPlay ile devam:', (err && (err.detail || err.message)) || '');
+                log.warn('No se pudo abrir el reproductor MSE, seguimos con AVPlay:', (err && (err.detail || err.message)) || '');
                 rec.noMse = true;
                 startStream(item, url, true);
                 return false;
@@ -766,7 +766,7 @@
                 setState(STATE.ERROR);
                 App.Bus.emit('player:error', {
                     code: App.ERR.NOT_FOUND,
-                    message: 'Bu icerik icin yayin adresi olusturulamadi.',
+                    message: 'No se pudo armar la dirección de este contenido.',
                     item: item
                 });
                 return Promise.resolve(false);
@@ -851,8 +851,8 @@
         /** Sarma kapaliyken kullaniciya gosterilecek aciklama */
         noSeekText: function () {
             return trouble().reason === 'index'
-                ? 'Bu bolumun dosyasi ileri/geri sarmayi desteklemiyor'
-                : 'Bu icerikte ileri/geri sarma calismiyor';
+                ? 'El archivo de este episodio no permite adelantar ni retroceder'
+                : 'Este contenido no permite adelantar ni retroceder';
         },
 
         /** Sarma suruyor mu (veya az once bitti mi) */
@@ -860,7 +860,7 @@
             return seekState.busy > 0 || Date.now() < seekState.settleUntil;
         },
 
-        /** Hata ekranindaki "Tekrar Dene" */
+        /** Hata ekranindaki "Reintentar" */
         retry: function () {
             if (!current) { return Promise.resolve(false); }
             attempt = 0;
@@ -875,7 +875,7 @@
         /** Ses/goruntu akisini yeniden baslat (donmus yayin icin) */
         restart: function () {
             if (!current) { return Promise.resolve(false); }
-            log.info('akis yeniden baslatiliyor');
+            log.info('reiniciando el flujo');
             var item = current.item;
             var url = current.url;
             /* Filmde/bolumde kalinan yerden devam et (gercekten oynatilan
@@ -954,7 +954,7 @@
         rememberTrackLang: function (type, lang) {
             var key = (type === 'AUDIO') ? 'preferredAudioLang' : 'preferredSubtitleLang';
             App.Settings.set(key, lang || '');
-            log.info('dil tercihi kaydedildi:', key, '=', lang || '(yok)');
+            log.info('preferencia de idioma guardada:', key, '=', lang || '(ninguno)');
         },
 
         getPreferredLang: function (type) {
@@ -963,7 +963,7 @@
 
         applyTrackPreferences: applyTrackPreferences,
 
-        /** Menude "secili" isaretini gosterebilmek icin */
+        /** Menude "elegido" isaretini gosterebilmek icin */
         getSelectedTrack: function (type) { return selectedTrack[type]; },
 
         /** Altyazi katmanini gizle/goster (AVPlay setSilentSubtitle) */

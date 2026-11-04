@@ -6,7 +6,7 @@
 
    Arama, indirilmis listeler uzerinde YEREL olarak yapilir
    (Xtream API'de guvenilir bir arama endpointi yoktur).
-   Turkce karakterler normalize edilir: "guclu" ile "güçlü" eslesir.
+   Turkce karakterler normalize edilir: "guclu" ile "fuerte" eslesir.
    ============================================================ */
 (function (App) {
     'use strict';
@@ -26,10 +26,10 @@
         var destroyed = false;
 
         var SCOPES = [
-            { id: 'all', label: 'Tumu' },
-            { id: 'live', label: 'Kanallar' },
-            { id: 'movie', label: 'Filmler' },
-            { id: 'series', label: 'Diziler' }
+            { id: 'all', label: 'Todos' },
+            { id: 'live', label: 'Canales' },
+            { id: 'movie', label: 'Películas' },
+            { id: 'series', label: 'Series' }
         ];
 
         function renderItem(node, item) {
@@ -45,7 +45,7 @@
             var texts = U.el('div', 'ch__texts');
             texts.appendChild(U.el('div', 'ch__name', item.name));
             var sub = [App.Actions.typeName(item.type)];
-            if (item.num) { sub.push('Kanal ' + item.num); }
+            if (item.num) { sub.push('Canal ' + item.num); }
             if (item.categoryName) { sub.push(item.categoryName); }
             texts.appendChild(U.el('div', 'ch__epg', sub.join('  •  ')));
             node.appendChild(texts);
@@ -69,7 +69,7 @@
                 results = [];
                 headEl.textContent = 'SONUCLAR';
                 list.setItems([], {
-                    emptyText: 'Aramak icin en az 2 harf girin',
+                    emptyText: 'Escribe al menos 2 letras para buscar',
                     emptyIcon: '🔍'
                 });
                 return;
@@ -84,7 +84,7 @@
                     results = [].concat(r.live, r.movies, r.series);
                     headEl.textContent = 'SONUCLAR  (' + results.length + ')';
                     list.setItems(results, {
-                        emptyText: '"' + q + '" icin sonuc bulunamadi',
+                        emptyText: '"' + q + '" no tiene resultados',
                         emptyIcon: '🔍'
                     });
                 }, function (err) {
@@ -106,7 +106,7 @@
 
         return {
             id: 'search',
-            title: 'Arama',
+            title: 'Buscar',
 
             mount: function (container, params) {
                 root = container;
@@ -114,7 +114,7 @@
                 if (params && params.scope) { scope = params.scope; }
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '🔍 Arama'));
+                bar.appendChild(U.el('div', 'topbar__title', '🔍 Buscar'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -124,7 +124,7 @@
                 var barRow = U.el('div', 'search__bar');
                 field = App.UI.Field.create({
                     label: 'Aranacak kelime',
-                    placeholder: 'Kanal, film veya dizi adi',
+                    placeholder: 'Nombre de canal, película o serie',
                     isDefault: true,
                     onChange: doSearch,
                     onSubmit: function () {
@@ -159,8 +159,8 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Yaz / Ac</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Escribir / Abrir</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 list = App.UI.VirtualList.create({
@@ -190,7 +190,7 @@
                     var item = list && list.getItem();
                     if (item && App.Nav.get() === listHost) {
                         var on = App.Favorites.toggle(item);
-                        App.UI.Toast.info(on ? '★ Favorilere eklendi' : 'Favorilerden cikarildi');
+                        App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
                         list.refreshIndex(list.getIndex());
                     }
                     return true;

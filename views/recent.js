@@ -2,7 +2,7 @@
    views/recent.js
    SON IZLENENLER
    Tek listede en son izlenenden en eskiye dogru siralanir.
-   Film ve bolumlerde izleme yuzdesi ve "kaldigin yer" gosterilir.
+   Film ve bolumlerde izleme yuzdesi ve "donde quedaste" gosterilir.
 
    OK   -> devam et / oynat
    SARI -> kayittan sil
@@ -24,12 +24,12 @@
         function timeAgo(ts) {
             var diff = Date.now() - (ts || 0);
             var min = Math.floor(diff / 60000);
-            if (min < 1) { return 'az once'; }
-            if (min < 60) { return min + ' dk once'; }
+            if (min < 1) { return 'hace un momento'; }
+            if (min < 60) { return 'hace ' + min + ' min'; }
             var h = Math.floor(min / 60);
-            if (h < 24) { return h + ' saat once'; }
+            if (h < 24) { return 'hace ' + h + ' h'; }
             var d = Math.floor(h / 24);
-            if (d < 7) { return d + ' gun once'; }
+            if (d < 7) { return 'hace ' + d + ' d'; }
             return U.ddmmyyyy(new Date(ts));
         }
 
@@ -73,7 +73,7 @@
             headEl.textContent = 'SON IZLENENLER  (' + items.length + ')';
             App.UI.ImageLoader.flush();
             list.setItems(items, {
-                emptyText: 'Henuz bir sey izlemediniz',
+                emptyText: 'Todavía no has visto nada',
                 emptyIcon: '🕒'
             });
         }
@@ -105,10 +105,10 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Devam et</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Kayittan sil</span>' +
-                    '<span class="hint"><span class="hint__key">MAVI</span> Gecmisi temizle</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Continuar</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Quitar del historial</span>' +
+                    '<span class="hint"><span class="hint__key">AZUL</span> Limpiar historial</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 list = App.UI.VirtualList.create({
@@ -137,17 +137,17 @@
                     if (!item) { return true; }
                     App.History.remove(item.key);
                     reload();
-                    App.UI.Toast.info('Kayittan silindi');
+                    App.UI.Toast.info('Eliminado del historial');
                     return true;
                 }
                 if (code === KEY.BLUE) {
-                    App.UI.Modal.confirm('Izleme gecmisi silinsin mi?',
-                        'Kaldiginiz yer bilgileri de silinecek.', { danger: true, okText: 'Sil' })
+                    App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
+                        'Kaldiginiz yer bilgileri de silinecek.', { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.History.clear();
                             reload();
-                            App.UI.Toast.success('Gecmis temizlendi');
+                            App.UI.Toast.success('Historial borrado');
                         });
                     return true;
                 }

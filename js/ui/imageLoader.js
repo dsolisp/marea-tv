@@ -10,7 +10,7 @@
      - Ayni anda en fazla MAX_PARALLEL istek yapar,
      - Ekrandan cikan ogenin isteklerini iptal eder (kuyruktan atar),
      - Bozuk/erisilemeyen URL'leri hatirlar ve tekrar denemez,
-     - Basarili URL'leri "yuklendi" olarak isaretler (aninda gosterim).
+     - Basarili URL'leri "cargado" olarak isaretler (aninda gosterim).
    ============================================================ */
 (function (App) {
     'use strict';

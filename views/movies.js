@@ -91,7 +91,7 @@
         function loadCategories() {
             return App.Content.getMovieCategories().then(function (cats) {
                 categories = cats.slice();
-                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Favori Filmler' });
+                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Películas favoritas' });
                 catList.setItems(categories, { silent: true });
 
                 var lastId = App.Storage.get(K_LAST_CAT, null);
@@ -109,7 +109,7 @@
         function loadMovies(cat) {
             if (!cat) { return Promise.resolve(); }
             App.Storage.trySet(K_LAST_CAT, cat.id);
-            headEl.textContent = 'FILMLER  —  ' + cat.name;
+            headEl.textContent = 'PELÍCULAS  —    ' + cat.name;
             App.UI.ImageLoader.flush();
 
             if (cat.id === App.Content.FAV_ID) {
@@ -118,7 +118,7 @@
                 return Promise.resolve();
             }
 
-            headEl.textContent += '  •  yukleniyor...';
+            headEl.textContent += '  •  cargando...';
 
             return App.Content.getMovies(cat.id).then(function (list) {
                 if (destroyed) { return; }
@@ -127,11 +127,11 @@
             }, function (err) {
                 if (destroyed) { return; }
                 var e = App.AppError.wrap(err);
-                log.error('film listesi', e.code, e.detail);
+                log.error('lista de películas', e.code, e.detail);
                 allMovies = [];
                 movies = [];
                 grid.setItems([], { emptyText: e.message.split('\n')[0], emptyIcon: '⚠' });
-                App.UI.Toast.fromError(e, 'Filmler yuklenemedi:');
+                App.UI.Toast.fromError(e, 'No se pudieron cargar las películas:');
             });
         }
 
@@ -155,12 +155,12 @@
             }
 
             grid.setItems(movies, {
-                emptyText: q ? ('"' + raw + '" icin sonuc bulunamadi') : 'Bu kategoride film yok',
+                emptyText: q ? ('"' + raw + '" no tiene resultados') : 'No hay películas en esta categoría',
                 emptyIcon: q ? '🔍' : '📭'
             });
 
             var cat = catList && catList.getItem();
-            headEl.textContent = 'FILMLER  —  ' + ((cat && cat.name) || '') +
+            headEl.textContent = 'PELÍCULAS  —    ' + ((cat && cat.name) || '') +
                 '  (' + movies.length + (q ? (' / ' + allMovies.length) : '') + ')';
         }
 
@@ -175,7 +175,7 @@
         /* ---------------- Eylemler ---------------- */
 
         function openMovie(item, index) {
-            App.UI.Loading.show('Film bilgileri aliniyor...');
+            App.UI.Loading.show('Cargando datos de la película...');
             App.Content.getMovieInfo(item).then(function (info) {
                 App.UI.Loading.hide();
                 showMovieSheet(item, info, index);
@@ -192,16 +192,16 @@
 
             if (resumeSec > 0) {
                 opts.push({
-                    label: 'Kaldigin yerden devam et  (' + U.duration(resumeSec) + ')',
+                    label: 'Continuar donde quedaste  (' + U.duration(resumeSec) + ')',
                     value: 'resume', icon: '▶'
                 });
-                opts.push({ label: 'Bastan oynat', value: 'play', icon: '⏮' });
+                opts.push({ label: 'Reproducir desde el inicio', value: 'play', icon: '⏮' });
             } else {
-                opts.push({ label: 'Oynat', value: 'play', icon: '▶' });
+                opts.push({ label: 'Reproducir', value: 'play', icon: '▶' });
             }
 
             opts.push({
-                label: App.Favorites.has(item) ? 'Favorilerden cikar' : 'Favorilere ekle',
+                label: App.Favorites.has(item) ? 'Favorilerden cikar' : 'Agregar a favoritos',
                 value: 'fav', icon: '★'
             });
 
@@ -209,8 +209,8 @@
             if (info) {
                 if (info.releaseDate) { lines.push('Yil: ' + String(info.releaseDate).substr(0, 4)); }
                 if (info.genre) { lines.push('Tur: ' + info.genre); }
-                if (info.duration) { lines.push('Sure: ' + info.duration); }
-                else if (info.durationSecs) { lines.push('Sure: ' + U.duration(info.durationSecs)); }
+                if (info.duration) { lines.push('Duración:  ' + info.duration); }
+                else if (info.durationSecs) { lines.push('Duración:  ' + U.duration(info.durationSecs)); }
                 if (info.rating) { lines.push('Puan: ' + info.rating); }
                 if (info.director) { lines.push('Yonetmen: ' + info.director); }
                 if (info.cast) { lines.push('Oyuncular: ' + U.truncate(info.cast, 120)); }
@@ -243,7 +243,7 @@
             var item = grid && grid.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Favorilere eklendi' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
             grid.refreshIndex(grid.getIndex());
             var cat = catList.getItem();
             if (cat && cat.id === App.Content.FAV_ID && !on) { loadMovies(cat); }
@@ -251,14 +251,14 @@
 
         return {
             id: 'movies',
-            title: 'Filmler',
+            title: 'Películas',
 
             mount: function (container) {
                 root = container;
                 destroyed = false;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '🎬 Filmler'));
+                bar.appendChild(U.el('div', 'topbar__title', '🎬 Películas'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -273,12 +273,12 @@
 
                 var colGrid = U.el('div', 'col fill');
                 var head = U.el('div', 'col__head');
-                headEl = U.el('span', 'col__title', 'FILMLER');
+                headEl = U.el('span', 'col__title', 'PELÍCULAS');
                 head.appendChild(headEl);
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Bu kategoride film ara...',
+                    placeholder: '🔍  Buscar películas en esta categoría...',
                     onChange: function () { applyFilter(); },
                     onSubmit: function () {
                         applyFilter();
@@ -298,10 +298,10 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Detay / Oynat</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Favori</span>' +
-                    '<span class="hint"><span class="hint__key">▲</span> Kategoride ara</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Detalle / Reproducir</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
+                    '<span class="hint"><span class="hint__key">▲</span> Buscar en la categoría</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 catList = App.UI.VirtualList.create({
@@ -349,10 +349,10 @@
                 });
 
                 /* Veri yuklemesi router gecisini BLOKLAMAZ: ekran hemen acilir,
-                   liste "Yukleniyor..." gosterir. Boylece yavas bir sunucuda
+                   liste "Cargando..." gosterir. Boylece yavas bir sunucuda
                    kullanici RETURN ile hemen geri donebilir. */
                 App.Nav.focus(gridHost);
-                App.UI.Loading.show('Film kategorileri yukleniyor...');
+                App.UI.Loading.show('Cargando categorías de películas...');
                 loadCategories().then(function () {
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
@@ -362,7 +362,7 @@
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
                     var e = App.AppError.wrap(err);
-                    App.UI.Modal.alert('Filmler yuklenemedi', e.message)
+                    App.UI.Modal.alert('No se pudieron cargar las películas', e.message)
                         .then(function () { App.Router.back(); });
                 });
             },

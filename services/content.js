@@ -26,7 +26,7 @@
 
     function requireM3U() {
         if (!m3uData) {
-            throw new App.AppError(App.ERR.EMPTY, 'M3U listesi yuklenmemis');
+            throw new App.AppError(App.ERR.EMPTY, 'la lista M3U no está cargada');
         }
         return m3uData;
     }
@@ -120,14 +120,14 @@
                         var small = App.M3U.pack(data);
 
                         return App.BigStore.set(key, small, App.Cache.TTL.WEEK).then(function () {
-                            log.info('M3U kalici depoya yazildi (' + App.BigStore.backend() +
-                                     '); sonraki acilislarda indirilmeyecek');
+                            log.info('M3U guardada en el almacenamiento persistente (' + App.BigStore.backend() +
+                                     '); no se descargará en las próximas aperturas');
                         }, function (err) {
                             var e = App.AppError.wrap(err);
-                            log.warn('M3U kalici depoya yazilamadi:', e.detail);
+                            log.warn('no se pudo guardar la M3U en el almacenamiento persistente:', e.detail);
                             App.UI.Toast.warn(
-                                'Playlist cihaza kaydedilemedi; her acilista yeniden indirilecek. ' +
-                                'Ayarlar > Onbellegi Temizle deneyebilirsiniz.', 7000);
+                                'No se pudo guardar la lista en el TV; se descargará en cada apertura. ' +
+                                'Puedes probar Ajustes > Limpiar caché.', 7000);
                         }).then(function () {
                             /* Playlist kendi EPG adresini bildirmisse profile yaz */
                             if (data.epgUrl && !p.epgUrl) {
@@ -150,8 +150,8 @@
                         var restored = App.M3U.unpack(packed);
                         if (restored) {
                             m3uData = restored;
-                            log.info('M3U kalici depodan geri yuklendi:',
-                                     m3uData.items.length, 'oge (indirme yok)');
+                            log.info('M3U restaurada desde el almacenamiento:',
+                                     m3uData.items.length, 'elemento (sin descarga)');
                             return true;
                         }
                     }
@@ -167,7 +167,7 @@
             if (type === 'xtream') { return true; }
             if (type === 'm3u') {
                 /* Diziler M3U'da da desteklenir: bolumler baslik kalibindan
-                   (S01E05, 1x05, "Sezon 1 Bolum 5") tespit edilip gruplanir. */
+                   (S01E05, 1x05, "Temporada 1 Episodio 5") tespit edilip gruplanir. */
                 if (feature === 'series') { return !!(m3uData && m3uData.series.length); }
                 if (feature === 'movies') { return !!(m3uData && m3uFilter('movie').length); }
                 if (feature === 'epg') { return !!(App.Profile.get() && App.Profile.get().epgUrl); }
@@ -181,16 +181,16 @@
         getLiveCategories: function (force) {
             if (type === 'xtream') {
                 return App.Xtream.getLiveCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Tum Kanallar' }].concat(cats);
+                    return [{ id: ALL_ID, name: 'Todos los canales' }].concat(cats);
                 });
             }
             if (type === 'm3u') {
                 return Promise.resolve()
                     .then(function () {
-                        return [{ id: ALL_ID, name: 'Tum Kanallar' }].concat(m3uGroupsFor('live'));
+                        return [{ id: ALL_ID, name: 'Todos los canales' }].concat(m3uGroupsFor('live'));
                     });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'kaynak yok'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
         },
 
         getLiveChannels: function (categoryId, force) {
@@ -201,7 +201,7 @@
             if (type === 'm3u') {
                 return Promise.resolve().then(function () { return m3uFilter('live', categoryId); });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'kaynak yok'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
         },
 
         /* ==================== FILMLER ==================== */
@@ -209,17 +209,17 @@
         getMovieCategories: function (force) {
             if (type === 'xtream') {
                 return App.Xtream.getVodCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Tum Filmler' }].concat(cats);
+                    return [{ id: ALL_ID, name: 'Todas las películas' }].concat(cats);
                 });
             }
             if (type === 'm3u') {
                 return Promise.resolve().then(function () {
                     var g = m3uGroupsFor('movie');
                     if (!g.length) { return []; }
-                    return [{ id: ALL_ID, name: 'Tum Filmler' }].concat(g);
+                    return [{ id: ALL_ID, name: 'Todas las películas' }].concat(g);
                 });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'kaynak yok'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
         },
 
         getMovies: function (categoryId, force) {
@@ -230,7 +230,7 @@
             if (type === 'm3u') {
                 return Promise.resolve().then(function () { return m3uFilter('movie', categoryId); });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'kaynak yok'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
         },
 
         getMovieInfo: function (item) {
@@ -247,17 +247,17 @@
         getSeriesCategories: function (force) {
             if (type === 'xtream') {
                 return App.Xtream.getSeriesCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Tum Diziler' }].concat(cats);
+                    return [{ id: ALL_ID, name: 'Todas las series' }].concat(cats);
                 });
             }
             if (type === 'm3u') {
                 return Promise.resolve().then(function () {
                     var g = m3uGroupsFor('series');
                     if (!g.length) { return []; }
-                    return [{ id: ALL_ID, name: 'Tum Diziler' }].concat(g);
+                    return [{ id: ALL_ID, name: 'Todas las series' }].concat(g);
                 });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'kaynak yok'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
         },
 
         getSeriesList: function (categoryId, force) {
@@ -268,7 +268,7 @@
             if (type === 'm3u') {
                 return Promise.resolve().then(function () { return m3uSeries(categoryId); });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'diziler desteklenmiyor'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'series no compatibles'));
         },
 
         getSeriesInfo: function (seriesId) {
@@ -283,10 +283,10 @@
                             return d.series[i];
                         }
                     }
-                    throw new App.AppError(App.ERR.NOT_FOUND, 'dizi bulunamadi');
+                    throw new App.AppError(App.ERR.NOT_FOUND, 'no se encontraron series');
                 });
             }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'diziler desteklenmiyor'));
+            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'series no compatibles'));
         },
 
         /* ==================== STREAM URL ==================== */
@@ -305,7 +305,7 @@
             if (type !== 'xtream') { return ''; }
 
             if (item.type === 'live') {
-                /* Ayarlar > "Tercih Edilen Yayin Formati" burada devreye girer.
+                /* Ayarlar > "Formato de emisión preferido" burada devreye girer.
                    Acilmazsa player/controller.js altStreamUrl() ile digerini dener. */
                 return App.Xtream.liveUrl(item.id, ext || App.Settings.get('preferredFormat') || 'm3u8');
             }

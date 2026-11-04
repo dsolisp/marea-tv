@@ -62,7 +62,7 @@
         return App.Http.getJson(url, Object.assign({ timeout: 25000, retries: 1 }, opts || {}))
             .then(function (data) {
                 if (data === false || data === null) {
-                    throw new App.AppError(App.ERR.EMPTY, action + ' bos dondu');
+                    throw new App.AppError(App.ERR.EMPTY, action + ' llegó vacío');
                 }
                 return data;
             });
@@ -74,7 +74,7 @@
             cfg.host = U.normalizeHost(p.host);
             cfg.username = p.username || '';
             cfg.password = p.password || '';
-            log.info('yapilandirildi:', cfg.host, '| kullanici:', cfg.username);
+            log.info('yapilandirildi:', cfg.host, '| usuario:', cfg.username);
             return cfg;
         },
 
@@ -93,7 +93,7 @@
                 var si = (data && data.server_info) || {};
 
                 if (!ui) {
-                    throw new App.AppError(App.ERR.PARSE, 'user_info alani yok');
+                    throw new App.AppError(App.ERR.PARSE, 'no hay campo user_info');
                 }
                 /* auth: 1 = basarili, 0 = hatali kullanici/sifre */
                 if (String(ui.auth) !== '1') {
@@ -123,7 +123,7 @@
                     serverProtocol: si.server_protocol || 'http',
                     timezone: si.timezone || ''
                 };
-                log.info('giris basarili:', info.username, '| bitis:', info.expiresText);
+                log.info('ingreso correcto:', info.username, '| bitis:', info.expiresText);
                 return { userInfo: info, raw: data };
             });
         },
@@ -315,7 +315,7 @@
                 key: 'live:' + id,
                 type: 'live',
                 id: id,
-                name: String(s.name || 'Kanal ' + id).trim(),
+                name: String(s.name || 'Canal ' + id).trim(),
                 logo: s.stream_icon || '',
                 num: U.toInt(s.num, i + 1),
                 categoryId: s.category_id !== undefined ? String(s.category_id) : '',
@@ -340,7 +340,7 @@
                 key: 'movie:' + id,
                 type: 'movie',
                 id: id,
-                name: String(s.name || 'Film ' + id).trim(),
+                name: String(s.name || 'Película ' + id).trim(),
                 logo: s.stream_icon || s.cover || '',
                 categoryId: s.category_id !== undefined ? String(s.category_id) : '',
                 rating: s.rating || s.rating_5based || '',
@@ -364,7 +364,7 @@
                 key: 'series:' + id,
                 type: 'series',
                 id: id,
-                name: String(s.name || 'Dizi ' + id).trim(),
+                name: String(s.name || 'Serie ' + id).trim(),
                 logo: s.cover || s.stream_icon || '',
                 categoryId: s.category_id !== undefined ? String(s.category_id) : '',
                 plot: s.plot || '',
@@ -408,7 +408,7 @@
                     seriesName: info.name || '',
                     season: U.toInt(sn, 0),
                     episodeNum: U.toInt(e.episode_num, j + 1),
-                    name: String(e.title || ('Bolum ' + (j + 1))).trim(),
+                    name: String(e.title || ('Episodio ' + (j + 1))).trim(),
                     containerExtension: e.container_extension || 'mp4',
                     plot: ei.plot || ei.overview || '',
                     durationSecs: U.toInt(ei.duration_secs, 0),
@@ -426,7 +426,7 @@
             }
             seasons.push({
                 number: U.toInt(sn, 0),
-                name: (meta && meta.name) || ('Sezon ' + sn),
+                name: (meta && meta.name) || ('Temporada  ' + sn),
                 cover: (meta && (meta.cover || meta.cover_big)) || info.cover || '',
                 overview: (meta && meta.overview) || '',
                 episodes: eps
@@ -458,7 +458,7 @@
         return {
             start: start,
             stop: stop,
-            title: U.b64decode(e.title) || 'Program bilgisi yok',
+            title: U.b64decode(e.title) || 'Sin información del programa',
             desc: U.b64decode(e.description || e.descr || ''),
             channelId: e.channel_id || '',
             hasArchive: U.toInt(e.has_archive, 0) === 1

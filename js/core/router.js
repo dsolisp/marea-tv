@@ -5,7 +5,7 @@
    BACK DAVRANISI (istenen davranis):
      oynatici  -> liste
      liste     -> ana menu
-     ana menu  -> "Cikmak istiyor musunuz?" onayi -> uygulamadan cikis
+     ana menu  -> "¿Quieres salir?" onayi -> uygulamadan cikis
    Bu, bir VIEW YIGINI (stack) ile saglanir. Back her zaman yiginin
    en ustundeki ekrani atar; yigin tek elemana dustugunde onay sorar.
 
@@ -79,7 +79,7 @@
     function mountEntry(id, params) {
         var factory = views[id];
         if (!factory) {
-            log.error('bilinmeyen view:', id);
+            log.error('view desconocido:', id);
             return Promise.reject(new App.AppError(App.ERR.NOT_FOUND, 'view ' + id));
         }
 
@@ -104,7 +104,7 @@
 
     function handleMountError(err, id) {
         var e = App.AppError.wrap(err);
-        log.error('view mount basarisiz', id, e.code, e.detail);
+        log.error('no se pudo montar la vista', id, e.code, e.detail);
         App.UI.Loading.hide();
         App.UI.Modal.alert('Ekran acilamadi', e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
     }
@@ -241,8 +241,8 @@
 
         confirmExit: function () {
             App.UI.Modal.confirm(
-                'Uygulamadan cikilsin mi?',
-                'IPTV Player kapatilacak.',
+                '¿Salir de la app?',
+                'Se cerrará Marea TV.',
                 { okText: 'Cik', cancelText: 'Vazgec', danger: true }
             ).then(function (yes) {
                 if (yes) { R.exitApp(); }
@@ -263,7 +263,7 @@
                     return;
                 }
             } catch (e3) {
-                log.error('exit basarisiz', e3 && e3.message);
+                log.error('no se pudo salir', e3 && e3.message);
             }
             /* PC tarayici fallback */
             try { window.close(); } catch (e4) { }

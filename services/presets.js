@@ -39,7 +39,7 @@
     var log = App.Logger.get('Presets');
     var U = App.Utils;
 
-    var FILE = 'hesaplar.txt';
+    var FILE = 'cuentas.txt';
     var K_IMPORTED = 'presets.imported';
     var K_SUBS = 'presets.subsApplied';    /* son uygulanan altyazi satirinin ozeti */
     var READ_TIMEOUT = 3000;
@@ -196,7 +196,7 @@
             if (!line || line.charAt(0) === '#' || line.indexOf('//') === 0) { continue; }
             var p = parseLine(line);
             if (p) { out.push(p); }
-            else { log.warn('hesaplar.txt satiri anlasilamadi (satir ' + (i + 1) + ')'); }
+            else { log.warn('linea de cuentas.txt no entendida (linea ' + (i + 1) + ')'); }
         }
         return out;
     }
@@ -320,13 +320,13 @@
                 var entries = parse(text);
                 var res = importAll(entries);
                 if (res.found) {
-                    log.info('hesaplar.txt:', res.found, 'hesap,', res.added, 'eklendi,',
-                             res.updated, 'guncellendi', res.activated ? '(etkinlestirildi)' : '');
+                    log.info('cuentas.txt:', res.found, 'cuenta(s),', res.added, 'anadida(s),',
+                             res.updated, 'actualizada(s)', res.activated ? '(activada)' : '');
                 }
-                if (res.subtitles) { log.info('hesaplar.txt: altyazi servisi ayarlandi'); }
+                if (res.subtitles) { log.info('cuentas.txt: servicio de subtítulos configurado'); }
                 return res;
             })['catch'](function (e) {
-                log.warn('hesaplar.txt okunamadi', e && e.message);
+                log.warn('no se pudo leer cuentas.txt', e && e.message);
                 return { found: 0, added: 0, updated: 0, activated: false, subtitles: false };
             });
         }

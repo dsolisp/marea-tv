@@ -391,7 +391,7 @@
             if (dataCapacityBytes(v, level) * 8 >= needBits) { version = v; break; }
         }
         if (!version) {
-            throw new Error('QR: metin cok uzun (' + bytes.length + ' bayt, en fazla ' +
+            throw new Error('QR: texto demasiado largo (' + bytes.length + ' bayt, en fazla ' +
                             dataCapacityBytes(MAX_VERSION, level) + ')');
         }
 
@@ -480,7 +480,7 @@
         try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
         if (!ctx) {
             /* Canvas kullanilamiyorsa cagiran taraf anlamli bir mesaj gosterebilsin */
-            throw new Error('QR: canvas 2d baglami kullanilamiyor');
+            throw new Error('QR: no se pudo obtener el contexto 2d del canvas');
         }
 
         ctx.fillStyle = light;

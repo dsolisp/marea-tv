@@ -21,11 +21,11 @@
    ------------
    M3U formatinda sezon/bolum yapisi YOKTUR; bolumler duz VOD satiri
    olarak gelir:
-       #EXTINF:-1 group-title="DIZILER",Dizi Adi S01 E05
+       #EXTINF:-1 group-title="SERIES",Dizi Adi S01 E05
    Bu cozumleyici asagidaki kaliplari taniyip bolumleri otomatik olarak
    dizilere gruplar:
        S01E05 / S01 E05 / S1.E5 / 1x05 / Sezon 1 Bolum 5 / Season 1 Episode 5
-   Boylece M3U kaynaklarinda da "Diziler" bolumu calisir ve bolumler
+   Boylece M3U kaynaklarinda da "Series" bolumu calisir ve bolumler
    Filmler icinde tek tek gorunmez.
    ============================================================ */
 (function (App) {
@@ -38,7 +38,7 @@
 
     /* --------- Dizi/bolum kaliplari (siralama onemli: ozelden genele) --------- */
     var EPISODE_PATTERNS = [
-        /* "Sezon 1 Bolum 5", "Sezon 1. Bolum 5" */
+        /* "Temporada 1 Episodio 5", "Temporada 1. Episodio 5" */
         { re: /\bsezon\s*(\d{1,2})\D{0,12}?b[öo]l[üu]m\s*(\d{1,3})\b/i, s: 1, e: 2 },
         /* "Season 1 Episode 5" */
         { re: /\bseason\s*(\d{1,2})\D{0,12}?episode\s*(\d{1,3})\b/i, s: 1, e: 2 },
@@ -46,7 +46,7 @@
         { re: /\bs\s*(\d{1,2})\s*[\s._x-]*\s*e\s*(\d{1,3})\b/i, s: 1, e: 2 },
         /* "1x05" */
         { re: /\b(\d{1,2})\s*x\s*(\d{1,3})\b/i, s: 1, e: 2 },
-        /* Yalnizca "Bolum 5" -> sezon 1 varsayilir */
+        /* Yalnizca "Episodio 5" -> sezon 1 varsayilir */
         { re: /\bb[öo]l[üu]m\s*(\d{1,3})\b/i, s: 0, e: 1 }
     ];
 
@@ -74,7 +74,7 @@
             if (seriesName.length < 2) { continue; }
 
             /* Eslesmenin SAGINDA kalan kisim varsa bolum basligidir:
-               "Dizi Adi S01 E05 - Kayip Sehir"  ->  "Kayip Sehir" */
+               "Nombre Serie S01 E05 - Ciudad Perdida"  ->  "Kayip Sehir" */
             var title = name.substr(m.index + m[0].length)
                 .replace(/^[\s._:|\-–—]+/, '')
                 .trim();
@@ -95,7 +95,7 @@
         return attrs;
     }
 
-    /** #EXTINF:-1 ...,Kanal Adi  ->  "Kanal Adi" */
+    /** #EXTINF:-1 ...,Kanal Adi  ->  "Nombre del canal" */
     function parseTitle(line) {
         var idx = line.lastIndexOf(',');
         if (idx === -1) { return ''; }
@@ -147,7 +147,7 @@
             if (!season) {
                 season = s.seasonMap[sn] = {
                     number: sn,
-                    name: 'Sezon ' + sn,
+                    name: 'Temporada  ' + sn,
                     cover: s.logo,
                     overview: '',
                     episodes: []
@@ -321,14 +321,14 @@
          */
         parse: function (text, onProgress) {
             if (!text || typeof text !== 'string') {
-                return Promise.reject(new App.AppError(App.ERR.PARSE, 'bos icerik'));
+                return Promise.reject(new App.AppError(App.ERR.PARSE, 'contenido vacío'));
             }
 
             var head = text.substr(0, 400).toUpperCase();
             if (head.indexOf('#EXTM3U') === -1 && head.indexOf('#EXTINF') === -1) {
                 /* Bazi saglayicilar basliksiz duz URL listesi dondurur - onu da kabul et */
                 if (!/^https?:\/\//im.test(text)) {
-                    return Promise.reject(new App.AppError(App.ERR.PARSE, '#EXTM3U basligi yok'));
+                    return Promise.reject(new App.AppError(App.ERR.PARSE, 'Falta la cabecera #EXTM3U'));
                 }
             }
 
@@ -355,7 +355,7 @@
                 /* Oncelik: satirin kendi group-title'i > #EXTGRP > "Diger" */
                 var group = (attrs['group-title'] || '').trim() || stickyGroup || 'Diger';
 
-                if (!name) { name = attrs['tvg-name'] || 'Kanal ' + (seq + 1); }
+                if (!name) { name = attrs['tvg-name'] || 'Canal ' + (seq + 1); }
 
                 var id = 'm3u' + (seq++);
                 var lower = url.toLowerCase();
@@ -408,10 +408,10 @@
                 pending = null;
             }
 
-            /* Bolum adi: playlistte bir baslik varsa onu kullan, yoksa "Bolum N".
+            /* Bolum adi: playlistte bir baslik varsa onu kullan, yoksa "Episodio N".
                (Dizi adi zaten ust ekranda gosterildigi icin tekrar edilmez.) */
             function buildEpisodeTitle(ep) {
-                return ep.title || ('Bolum ' + ep.episode);
+                return ep.title || ('Episodio ' + ep.episode);
             }
 
             function handleLine(rawLine) {
@@ -462,10 +462,10 @@
                     ms: Date.now() - t0
                 };
                 log.info('cozumlendi:', stats.items, 'oge /', stats.groups, 'grup /',
-                         stats.series, 'dizi /', stats.episodes, 'bolum /', stats.ms + 'ms');
+                         stats.series, 'serie / ', stats.episodes, 'episodio / ', stats.ms + 'ms');
 
                 if (!items.length) {
-                    throw new App.AppError(App.ERR.EMPTY, 'playlist icinde kanal bulunamadi');
+                    throw new App.AppError(App.ERR.EMPTY, 'no se encontraron canales en la lista');
                 }
 
                 return {
@@ -486,7 +486,7 @@
          */
         load: function (url, onStatus) {
             if (!url) {
-                return Promise.reject(new App.AppError(App.ERR.PARSE, 'M3U adresi bos'));
+                return Promise.reject(new App.AppError(App.ERR.PARSE, 'La dirección M3U está vacía'));
             }
             if (onStatus) { onStatus('Playlist indiriliyor...'); }
 

@@ -56,7 +56,7 @@
             for (var i = 0; i < info.seasons.length; i++) {
                 (function (s, idx) {
                     var chip = U.el('div', 'season-chip',
-                        'Sezon ' + s.number + '  (' + s.episodes.length + ')');
+                        'Temporada  ' + s.number + '  (' + s.episodes.length + ')');
                     App.Nav.bind(chip, function () {
                         selectSeason(idx);
                         App.Nav.focus(epHost);
@@ -75,7 +75,7 @@
                 U.toggleClass(seasonChips[i], 'is-selected', i === idx);
             }
             var eps = info.seasons[idx].episodes;
-            epList.setItems(eps, { emptyText: 'Bu sezonda bolum bulunamadi', emptyIcon: '📭' });
+            epList.setItems(eps, { emptyText: 'No se encontraron episodios en esta temporada', emptyIcon: '📭' });
         }
 
         function currentEpisodes() {
@@ -86,7 +86,7 @@
         /**
          * TUM sezonlarin bolumlerini tek diziye serer.
          * Oynatici baglami bu listedir; boylece bir sezon bitince
-         * "sonraki bolum" bir sonraki SEZONUN ilk bolumune gecebilir
+         * "siguiente episodio" bir sonraki SEZONUN ilk bolumune gecebilir
          * (oynatici sezon degisiminde kullaniciya sorar).
          * Ayrica her bolume dizi adi eklenir - oynaticida baslikta gorunur.
          */
@@ -119,8 +119,8 @@
 
             if (resumeSec > 0) {
                 App.UI.Modal.choose(item.name, [
-                    { label: 'Kaldigin yerden devam et  (' + U.duration(resumeSec) + ')', value: 'resume', icon: '▶' },
-                    { label: 'Bastan oynat', value: 'play', icon: '⏮' }
+                    { label: 'Continuar donde quedaste  (' + U.duration(resumeSec) + ')', value: 'resume', icon: '▶' },
+                    { label: 'Reproducir desde el inicio', value: 'play', icon: '⏮' }
                 ]).then(function (choice) {
                     if (!choice) { return; }
                     start(item, all, idx, choice === 'play' ? 0 : resumeSec * 1000);
@@ -143,7 +143,7 @@
             var item = epList && epList.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Favorilere eklendi' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
             epList.refreshIndex(epList.getIndex());
         }
 
@@ -152,14 +152,14 @@
             if (info.releaseDate) { meta.push(String(info.releaseDate).substr(0, 4)); }
             if (info.genre) { meta.push(info.genre); }
             if (info.rating) { meta.push('★ ' + info.rating); }
-            meta.push(info.seasons.length + ' sezon');
-            meta.push(info.episodeCount + ' bolum');
+            meta.push(info.seasons.length + ' temporada');
+            meta.push(info.episodeCount + ' episodio');
             return meta.join('  •  ');
         }
 
         return {
             id: 'seriesDetail',
-            title: 'Dizi Detayi',
+            title: 'Detalle de la serie',
 
             mount: function (container, params) {
                 root = container;
@@ -167,7 +167,7 @@
                 seriesItem = params && params.series;
 
                 if (!seriesItem) {
-                    return Promise.reject(new App.AppError(App.ERR.NOT_FOUND, 'dizi belirtilmedi'));
+                    return Promise.reject(new App.AppError(App.ERR.NOT_FOUND, 'no se indicó la serie'));
                 }
 
                 var bar = U.el('div', 'topbar');
@@ -183,7 +183,7 @@
 
                 var infoCol = U.el('div', 'sdet__info');
                 infoCol.appendChild(U.el('div', 'sdet__title', seriesItem.name));
-                var metaEl = U.el('div', 'sdet__meta', 'Yukleniyor...');
+                var metaEl = U.el('div', 'sdet__meta', 'Cargando...');
                 infoCol.appendChild(metaEl);
                 var plotEl = U.el('div', 'sdet__plot clamp-4', seriesItem.plot || '');
                 infoCol.appendChild(plotEl);
@@ -203,9 +203,9 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Bolumu oynat</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Favori</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Reproducir episodio</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 App.UI.ImageLoader.into(posterEl, seriesItem.logo, U.initials(seriesItem.name));
@@ -231,10 +231,10 @@
                 });
 
                 /* Veri yuklemesi router gecisini BLOKLAMAZ: ekran hemen acilir,
-                   liste "Yukleniyor..." gosterir. Boylece yavas bir sunucuda
+                   liste "Cargando..." gosterir. Boylece yavas bir sunucuda
                    kullanici RETURN ile hemen geri donebilir. */
                 App.Nav.focus(epHost);
-                App.UI.Loading.show('Sezon ve bolumler yukleniyor...');
+                App.UI.Loading.show('Cargando temporadas y episodios...');
 
                 App.Content.getSeriesInfo(seriesItem.id).then(function (data) {
                     App.UI.Loading.hide();
@@ -249,7 +249,7 @@
 
                     if (!info.seasons.length) {
                         epList.setItems([], {
-                            emptyText: 'Bu dizi icin bolum bilgisi bulunamadi',
+                            emptyText: 'No hay información de episodios para esta serie',
                             emptyIcon: '📭'
                         });
                         return;
@@ -262,7 +262,7 @@
                 }, function (err) {
                     App.UI.Loading.hide();
                     var e = App.AppError.wrap(err);
-                    log.error('dizi detayi', e.code, e.detail);
+                    log.error('detalle de la serie', e.code, e.detail);
                     App.UI.Modal.retry('Bolumler yuklenemedi', e.message).then(function (c) {
                         if (c === 'retry') { App.Router.replace('seriesDetail', { series: seriesItem }); }
                         else { App.Router.back(); }

@@ -44,7 +44,7 @@
             itemClass: 'list__item',
             create: null,        /* function(node) - iskeleti bir kez kurar */
             update: null,        /* function(node, item, index) - sadece gunceller */
-            emptyText: 'Liste bos',
+            emptyText: 'Lista vacía',
             emptyIcon: '📭',
             render: function () { },
             onSelect: null,
@@ -63,7 +63,7 @@
         if (!o.scrollMode) { o.scrollMode = o.columns > 1 ? 'anchor' : 'edge'; }
 
         var host = o.container;
-        if (!host) { throw new Error('VirtualList: container zorunlu'); }
+        if (!host) { throw new Error('VirtualList: hace falta el contenedor'); }
 
         var items = [];
         var index = 0;
@@ -215,7 +215,7 @@
             var bottom = top + o.itemHeight;
             var s;
             /* Kaydirma satir sinirina oturtulur: ustteki satir yarim
-               kesik gorunmez (yarim satir yalnizca altta, "devami var"
+               kesik gorunmez (yarim satir yalnizca altta, "hay más"
                ipucu olarak kalir). Odakli satiri kesecekse oturtulmaz. */
             if (top - pad < scrollTop) {
                 s = Math.floor((top - pad) / rowH) * rowH;
@@ -364,7 +364,7 @@
 
                 /* BOS LISTE: Onceden 'false' donuluyordu; bu durumda tuslar
                    genel spatial-nav'a dusuyor ve odak bambaska bir kolona
-                   kaciyordu ("kategori icinde secim sikintisi"). Artik
+                   kaciyordu ("problema de selección dentro de la categoría"). Artik
                    yukari/asagi yutulur, sag/sol ise kolon degistirmek icin
                    onEdge'e verilir. */
                 if (!items.length) {

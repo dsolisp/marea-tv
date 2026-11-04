@@ -57,7 +57,7 @@
         var img = document.getElementById('splash-img');
         if (img) {
             img.onerror = function () {
-                log.warn('acilis gorseli yuklenemedi: assets/splash.jpg');
+                log.warn('no se pudo cargar la imagen de apertura: assets/splash.jpg');
                 hideSplash(true);
             };
         }
@@ -162,7 +162,7 @@
            "resource limit" hatasi alinir. */
         document.addEventListener('visibilitychange', function () {
             if (document.hidden) {
-                log.info('uygulama arka planda - oynatici durduruluyor');
+                log.info('app en segundo plano: se detiene el reproductor');
                 try { App.Player.stop(); } catch (e) { }
             }
         });
@@ -174,22 +174,22 @@
 
         /* Ag durumu degisimi */
         window.addEventListener('offline', function () {
-            App.UI.Toast.error('Internet baglantisi kesildi');
+            App.UI.Toast.error('Se cortó la conexión a internet');
         });
         window.addEventListener('online', function () {
-            App.UI.Toast.success('Internet baglantisi geri geldi');
+            App.UI.Toast.success('Volvió la conexión a internet');
         });
 
         /* Yakalanmamis hatalar uygulamayi COKERTMESIN */
         window.onerror = function (msg, src, line, col, err) {
-            log.error('YAKALANMAMIS HATA:', msg, '@', (src || '').split('/').pop() + ':' + line);
-            try { App.UI.Toast.error('Beklenmeyen bir hata olustu'); } catch (e) { }
+            log.error('ERROR NO CAPTURADO:', msg, '@', (src || '').split('/').pop() + ':' + line);
+            try { App.UI.Toast.error('Ocurrió un error inesperado'); } catch (e) { }
             return true;   /* varsayilan tarayici davranisini engelle */
         };
 
         window.addEventListener('unhandledrejection', function (ev) {
             var e = App.AppError.wrap(ev.reason);
-            log.error('ISLENMEYEN PROMISE HATASI:', e.code, e.detail);
+            log.error('ERROR DE PROMESA NO MANEJADA:', e.code, e.detail);
             ev.preventDefault();
         });
     }
@@ -205,10 +205,10 @@
             if (App.Views[n]) {
                 App.Router.register(n, App.Views[n]);
             } else {
-                log.error('view bulunamadi:', n);
+                log.error('view no encontrado:', n);
             }
         }
-        log.info(names.length + ' ekran kaydedildi');
+        log.info(names.length + ' pantalla guardada');
     }
 
     /* ============================================================
@@ -221,10 +221,10 @@
            ekrani hic gorunmez. Dosya yoksa/bossa hicbir sey yapmaz. */
         return App.Presets.load().then(function (res) {
             var done = [];
-            if (res.added) { done.push(res.added === 1 ? 'hesap eklendi' : (res.added + ' hesap eklendi')); }
-            if (res.subtitles) { done.push('altyazi servisi ayarlandi'); }
+            if (res.added) { done.push(res.added === 1 ? 'cuenta agregada' : (res.added + ' cuenta agregada')); }
+            if (res.subtitles) { done.push('servicio de subtítulos configurado'); }
             if (done.length) {
-                App.UI.Toast.success('hesaplar.txt: ' + done.join(', '), 5000);
+                App.UI.Toast.success('cuentas.txt: ' + done.join(', '), 5000);
             }
             return proceed();
         });
@@ -232,7 +232,7 @@
 
     function proceed() {
         if (!App.Profile.isLoggedIn()) {
-            log.info('kayitli hesap yok -> giris ekrani');
+            log.info('no hay cuenta guardada -> pantalla de ingreso');
             return App.Router.reset('login');
         }
 
@@ -252,14 +252,14 @@
                     }
                 }, function (err) {
                     var e = App.AppError.wrap(err);
-                    log.warn('arka plan dogrulama basarisiz:', e.code);
+                    log.warn('la verificación en segundo plano falló:', e.code);
                     if (e.code === App.ERR.AUTH || e.code === App.ERR.EXPIRED) {
-                        App.UI.Modal.alert('Hesap Sorunu', e.message).then(function () {
+                        App.UI.Modal.alert('Problema de cuenta', e.message).then(function () {
                             App.Profile.logout();
                             App.Router.reset('login');
                         });
                     } else {
-                        App.UI.Toast.warn('Sunucuya ulasilamadi, onbellekten devam ediliyor');
+                        App.UI.Toast.warn('No se llegó al servidor, seguimos con la caché');
                     }
                 });
             }
@@ -271,11 +271,11 @@
         }, function (err) {
             App.UI.Loading.hide(true);
             var e = App.AppError.wrap(err);
-            log.error('acilis basarisiz', e.code, e.detail);
+            log.error('no se pudo abrir', e.code, e.detail);
 
             App.UI.Modal.choose('Baslatilamadi', [
-                { label: 'Tekrar Dene', value: 'retry', icon: '🔄' },
-                { label: 'Giris Ekranina Don', value: 'login', icon: '🚪' }
+                { label: 'Reintentar', value: 'retry', icon: '🔄' },
+                { label: 'Volver al ingreso', value: 'login', icon: '🚪' }
             ], { message: e.message }).then(function (choice) {
                 if (choice === 'retry') { start(); }
                 else { App.Router.reset('login'); }
@@ -291,7 +291,7 @@
         booted = true;
 
         var t0 = Date.now();
-        log.info('=== IPTV Player baslatiliyor ===');
+        log.info('=== Marea TV iniciando ===');
 
         /* Ayarlar (gunluk seviyesi dahil) */
         App.Settings.apply();
@@ -300,8 +300,8 @@
         initSplash();
 
         /* Ortam bilgisi - sorun bildiriminde cok ise yarar */
-        log.info('webapis:', (window.webapis ? 'VAR' : 'YOK'),
-                 '| tizen:', (window.tizen ? 'VAR' : 'YOK'),
+        log.info('webapis:', (window.webapis ? 'SÍ' : 'NO'),
+                 '| tizen:', (window.tizen ? 'SÍ' : 'NO'),
                  '| ekran:', document.documentElement.clientWidth + 'x' +
                              document.documentElement.clientHeight);
 

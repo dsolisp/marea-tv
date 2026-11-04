@@ -36,7 +36,7 @@
     var HEAD_BYTES = 65536;
     var CHUNK_FIRST = 1024 * 1024;     /* sarmadan sonra hizli baslangic */
     var CHUNK = 3 * 1024 * 1024;       /* sonraki parcalar (~2 sn goruntu) */
-    /* TV'nin SourceBuffer kotasi kucuk: 12 Mbit/sn'lik dosyada ~45 MB'ta
+    /* TV'el SourceBuffer es chico: 12 Mbit/s'lik dosyada ~45 MB'ta
        (~33 sn) doldu (olculdu). Tampon bayt butcesine gore ayarlanir:
        geride ~13 sn (10 sn geri sarma bellekten, aninda olsun), kalan
        butce ileriye. Yine dolarsa ikisi de kucultulur (bkz. _pump). */
@@ -160,7 +160,7 @@
                 if (tries >= FETCH_TRIES || session !== self._session) { throw err; }
                 /* Yonlendirilen adres suresi dolmus olabilir: asil adrese don */
                 if (err && err.status >= 400) { self.finalUrl = ''; }
-                log.warn('parca alinamadi, tekrar', tries, err && (err.status || (err.timeout ? 'zaman asimi' : 'ag')));
+                log.warn('no se pudo bajar la parte, otro intento', tries, err && (err.status || (err.timeout ? 'zaman asimi' : 'ag')));
                 return new Promise(function (r) { setTimeout(r, 800 * tries); }).then(attempt);
             });
         }
@@ -219,16 +219,16 @@
                 /* Istekler sirayla (tek baglanti) */
                 return need.reduce(function (p, f) { return p.then(function () { return f; }); }, Promise.resolve());
             }).then(function () {
-                if (!head.tracks || !head.tracks.length) { throw new Error('parca listesi yok'); }
+                if (!head.tracks || !head.tracks.length) { throw new Error('sin lista de fragmentos'); }
                 self.info = head.info || { timescale: 1000000, durationMs: 0 };
                 self.tracks = head.tracks;
                 var cp = seekPos(M.ID.CUES);
                 if (cp < 0 && head.cuesAt) { cp = head.cuesAt; }
-                if (cp < 0) { throw new Error('sarma dizini yok'); }
+                if (cp < 0) { throw new Error('sin índice de avance'); }
                 return self._readElement(cp, session, 262143).then(function (cb) {
                     var vt = self._pickVideo();
                     self.cues = M.parseCues(cb, M.header(cb, 0), head.segStart, self.info.timescale, vt ? vt.number : 0);
-                    if (!self.cues.length) { throw new Error('sarma dizini bos'); }
+                    if (!self.cues.length) { throw new Error('índice de avance vacío'); }
                     if (!self.info.durationMs) {
                         self.info.durationMs = self.cues[self.cues.length - 1].ms + 2000;
                     }
@@ -268,12 +268,12 @@
     MsePlayer.prototype._openSource = function (session) {
         var self = this;
         var vt = this._pickVideo();
-        if (!vt) { return Promise.reject(new Error('desteklenen goruntu parcasi yok')); }
+        if (!vt) { return Promise.reject(new Error('no hay pista de video compatible')); }
         var vinfo = App.Fmp4.codecFor(vt);
         vinfo.width = vt.width;
         vinfo.height = vt.height;
         if (!window.MediaSource.isTypeSupported(vinfo.mime)) {
-            return Promise.reject(new Error('kodek desteklenmiyor: ' + vinfo.mime));
+            return Promise.reject(new Error('códec no compatible:  ' + vinfo.mime));
         }
         this.video = { track: vt, info: vinfo };
         var at = this._pickAudio();
@@ -281,7 +281,7 @@
         for (var a = 0; a < this.tracks.length; a++) { if (this.tracks[a].type === 2) { hasAudio = true; } }
         if (hasAudio && !at) {
             /* Sessiz oynatmaktansa normal oynaticiya don (ornek: DTS ses) */
-            return Promise.reject(new Error('desteklenen ses parcasi yok'));
+            return Promise.reject(new Error('no hay pista de audio compatible'));
         }
         if (at) {
             this.audio = { track: at, info: App.Fmp4.codecFor(at) };
@@ -299,9 +299,9 @@
             var left = BUFFER_BUDGET - this.behindMs / 1000 * bps;
             this.aheadMs = Math.max(AHEAD_MIN_MS, Math.min(AHEAD_MS, left / bps * 1000));
         }
-        log.info('MSE: goruntu', vinfo.mime, '| ses', this.audio ? this.audio.info.mime + ' (' + at.lang + ')' : 'yok',
-                 '| altyazi', this.subTracks.length, '| dizin', this.cues.length, 'nokta',
-                 '| tampon ileri', Math.round(this.aheadMs / 1000) + ' sn, geri', Math.round(this.behindMs / 1000) + ' sn');
+        log.info('MSE: imagen', vinfo.mime, '| audio', this.audio ? this.audio.info.mime + ' (' + at.lang + ')' : 'no hay',
+                 '| subtítulos', this.subTracks.length, '| dizin', this.cues.length, 'nokta',
+                 '| tampon ileri', Math.round(this.aheadMs / 1000) + ' s, atrás', Math.round(this.behindMs / 1000) + ' sn');
 
         return new Promise(function (resolve, reject) {
             var ms = new window.MediaSource();
@@ -360,7 +360,7 @@
                 var now = this.el.currentTime;
                 this.aheadMs = Math.max(4000, Math.round(this.aheadMs * 0.75));
                 this.behindMs = Math.max(2000, Math.round(this.behindMs * 0.75));
-                log.warn('tampon dolu, eski kisim siliniyor; ileri', Math.round(this.aheadMs / 1000) + ' sn, geri',
+                log.warn('búfer lleno, se borra lo viejo; adelante', Math.round(this.aheadMs / 1000) + ' s, atrás',
                          Math.round(this.behindMs / 1000) + ' sn');
                 s.q.unshift({ remove: true, start: 0, end: Math.max(0, now - 5) });
                 var self = this;
@@ -369,7 +369,7 @@
             }
             log.error('ekleme hatasi', s.kind, e && (e.name || e.message));
             s.q = [];
-            this._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'Bu dosya cozumlenemedi.');
+            this._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'No se pudo abrir este archivo.');
         }
     };
 
@@ -607,8 +607,8 @@
                 loop();
             }, function (err) {
                 if (st.dead || session !== self._session || (err && err.aborted)) { return; }
-                log.error('indirme basarisiz', err && (err.status || err.message));
-                self._fatal('PLAYER_ERROR_NETWORK', 'Ag hatasi nedeniyle yayin kesildi.');
+                log.error('descarga fallida', err && (err.status || err.message));
+                self._fatal('PLAYER_ERROR_NETWORK', 'La emisión se cortó por un error de red.');
             });
         }
         loop();
@@ -696,7 +696,7 @@
         }
         this.eos = true;
         try { if (this.ms && this.ms.readyState === 'open') { this.ms.endOfStream(); } } catch (e) { }
-        log.info('dosyanin sonuna gelindi');
+        log.info('llegaste al final del archivo');
     };
 
     MsePlayer.prototype._updating = function () {
@@ -729,7 +729,7 @@
         v.addEventListener('error', function () {
             if (!self.prepared || !v.error) { return; }
             log.error('video hatasi', v.error.code, v.error.message || '');
-            self._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'Bu dosya cozumlenemedi.');
+            self._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'No se pudo abrir este archivo.');
         });
     };
 
@@ -786,14 +786,14 @@
         var startMs = Math.max(0, opts.startMs || 0);
 
         return this._loadHead(session).then(function () {
-            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'yerine yenisi acildi'); }
+            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva'); }
             return self._openSource(session);
         }).then(function () {
-            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'yerine yenisi acildi'); }
+            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva'); }
             try { self.el.currentTime = (startMs + OFFSET_MS) / 1000; } catch (e) { }
             return self._startStream(startMs);
         }).then(function () {
-            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'yerine yenisi acildi'); }
+            if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva'); }
             self.prepared = true;
             self._tick();
             log.info('hazir (MSE):', Math.round(self.info.durationMs / 1000) + ' sn');
@@ -942,7 +942,7 @@
             if (!s.buf.changeType) { return false; }
             try { s.buf.changeType(info.mime); s.mime = info.mime; } catch (e) { return false; }
         }
-        log.info('ses parcasi degisiyor:', t.lang || index);
+        log.info('cambiando la pista de audio:', t.lang || index);
         this.audio = { track: t, info: info };
         this.audioTrack = index;
         /* Ayni noktadan yeniden indir (yeni ses parcasiyla) */

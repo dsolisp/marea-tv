@@ -9,7 +9,7 @@
      webapis.productinfo.getFirmware()     -> firmware surumu
      webapis.productinfo.isUdPanelSupported() -> 4K panel mi
      tizen.systeminfo.getCapability(
-        'http://tizen.org/feature/platform.version') -> Tizen surumu
+        'http://tizen.org/feature/platform.versión') -> Tizen surumu
    Hepsi try/catch icindedir; PC tarayicisinda "-" gosterilir.
    ============================================================ */
 (function (App) {
@@ -22,17 +22,17 @@
     App.Views = App.Views || {};
 
     var DISPLAY_MODES = [
-        { value: 'PLAYER_DISPLAY_MODE_LETTER_BOX', label: 'Orani Koru (Letterbox)' },
+        { value: 'PLAYER_DISPLAY_MODE_LETTER_BOX', label: 'Mantener proporción (Letterbox)' },
         { value: 'PLAYER_DISPLAY_MODE_FULL_SCREEN', label: 'Ekrani Doldur' },
-        { value: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO', label: 'Otomatik' }
+        { value: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO', label: 'Automático' }
     ];
     var FORMATS = [
         { value: 'm3u8', label: 'HLS (.m3u8)' },
         { value: 'ts', label: 'MPEG-TS (.ts)' }
     ];
     var VOD_PLAYERS = [
-        { value: 'auto', label: 'Otomatik (onerilen)' },
-        { value: 'mse', label: 'Uygulama oynaticisi' }
+        { value: 'auto', label: 'Automático (recomendado)' },
+        { value: 'mse', label: 'Reproductor de la app' }
     ];
     var OSD_TIMES = [
         { value: 4, label: '4 saniye' },
@@ -58,7 +58,7 @@
         { value: 30, label: '30 saniye' }
     ];
     var SPLASH_TIMES = [
-        { value: 0, label: 'Kapali' },
+        { value: 0, label: 'Desactivado' },
         { value: 2, label: '2 saniye' },
         { value: 3, label: '3 saniye' },
         { value: 5, label: '5 saniye' },
@@ -69,7 +69,7 @@
         { value: 'info', label: 'Normal' },
         { value: 'debug', label: 'Ayrintili' },
         { value: 'warn', label: 'Sadece uyarilar' },
-        { value: 'none', label: 'Kapali' }
+        { value: 'none', label: 'Desactivado' }
     ];
 
     App.Views.settings = function () {
@@ -89,27 +89,27 @@
                     info['Firmware'] = webapis.productinfo.getFirmware();
                     info['4K Panel'] = webapis.productinfo.isUdPanelSupported() ? 'Evet' : 'Hayir';
                 }
-            } catch (e) { log.debug('productinfo yok'); }
+            } catch (e) { log.debug('sin productinfo'); }
 
             try {
                 if (window.tizen && tizen.systeminfo) {
                     info['Tizen Surumu'] = tizen.systeminfo.getCapability(
-                        'http://tizen.org/feature/platform.version');
+                        'http://tizen.org/feature/platform.versión');
                 }
             } catch (e2) { /* yoksay */ }
 
-            info['Oynatici Motoru'] = App.Player.engineName() === 'avplay'
-                ? 'Samsung AVPlay' : 'HTML5 video (test modu)';
+            info['Motor del reproductor'] = App.Player.engineName() === 'avplay'
+                ? 'Samsung AVPlay' : 'Video HTML5 (modo de prueba)';
             info['Ekran'] = (document.documentElement.clientWidth || 0) + ' x ' +
                             (document.documentElement.clientHeight || 0);
 
             var ks = App.Keys.status();
-            info['Kayitli Tuslar'] = ks.registered.length + ' adet';
+            info['Teclas registradas'] = ks.registered.length + ' cantidad';
 
             var cs = App.Cache.stats();
-            info['Onbellek'] = cs.disk + ' kayit  /  ' + cs.kb + ' KB';
-            info['Depolama'] = App.Storage.isPersistent() ? 'Kalici (localStorage)' : 'Gecici (bellek)';
-            info['Buyuk Veri Deposu'] = App.BigStore.backend();
+            info['Caché'] = cs.disk + ' kayit  /  ' + cs.kb + ' KB';
+            info['Almacenamiento'] = App.Storage.isPersistent() ? 'Kalici (localStorage)' : 'Gecici (bellek)';
+            info['Almacén grande'] = App.BigStore.backend();
 
             return info;
         }
@@ -119,18 +119,18 @@
             var out = {};
             if (!p) { return out; }
 
-            out['Kaynak Turu'] = p.type === 'xtream' ? 'Xtream Codes' : 'M3U Playlist';
+            out['Tipo de fuente'] = p.type === 'xtream' ? 'Xtream Codes' : 'M3U Playlist';
 
             if (p.type === 'xtream') {
-                out['Sunucu'] = p.host;
-                out['Kullanici'] = p.username;
+                out['Servidor'] = p.host;
+                out['Usuario'] = p.username;
                 var ui = App.Profile.getUserInfo();
                 if (ui) {
                     out['Durum'] = ui.status;
                     out['Bitis Tarihi'] = ui.expiresText;
-                    if (ui.daysLeft !== null) { out['Kalan Sure'] = ui.daysLeft + ' gun'; }
-                    out['Baglanti'] = ui.activeConnections + ' / ' + ui.maxConnections;
-                    if (ui.isTrial) { out['Hesap Tipi'] = 'Deneme'; }
+                    if (ui.daysLeft !== null) { out['Tiempo restante'] = ui.daysLeft + ' gun'; }
+                    out['Conexión'] = ui.activeConnections + ' / ' + ui.maxConnections;
+                    if (ui.isTrial) { out['Tipo de cuenta'] = 'Deneme'; }
                 }
             } else {
                 out['Playlist'] = U.truncate(p.m3uUrl, 60);
@@ -142,12 +142,12 @@
                 }
             }
 
-            out['Favoriler'] = App.Favorites.count() + ' oge';
-            out['Gecmis'] = App.History.count() + ' kayit';
+            out['Favoritos'] = App.Favorites.count() + ' oge';
+            out['Historial'] = App.History.count() + ' kayit';
 
             if (App.EPG.hasIndex()) {
                 var m = App.EPG.meta();
-                out['EPG Verisi'] = m.channels + ' kanal / ' + m.programmes + ' program';
+                out['EPG Verisi'] = m.channels + ' canal /  ' + m.programmes + ' program';
             }
             return out;
         }
@@ -165,196 +165,196 @@
             }
 
             return [
-                { id: 'refresh', glyph: '🔄', title: 'Icerigi Yenile',
-                  desc: 'Kategori, kanal ve film listelerini sunucudan tekrar indirir.',
-                  help: 'Yeni kanallar eklendiyse veya liste eksik gorunuyorsa kullanin.\n' +
-                        'Onbellek temizlenir ve her sey yeniden cekilir.' },
+                { id: 'refresh', glyph: '🔄', title: 'Actualizar contenido',
+                  desc: 'Vuelve a descargar del servidor las categorías y las listas de canales y películas.',
+                  help: 'Úsalo si agregaron canales o si la lista se ve incompleta.\n' +
+                        'Se borra la caché y todo se vuelve a descargar.' },
 
-                { id: 'epg', glyph: '📅', title: 'EPG (Program Rehberi) Yenile',
-                  desc: 'XMLTV rehberini indirir.',
-                  value: App.EPG.hasIndex() ? 'Yuklu' : 'Yuklu degil',
-                  help: 'Dikkat: XMLTV dosyasi 10-80 MB olabilir ve indirilmesi\n' +
-                        'birkac dakika surebilir. Xtream hesaplarinda kanal bazinda\n' +
-                        'rehber zaten otomatik cekilir; bu secenek tum kanallarin\n' +
-                        'rehberini bir kerede yukler ve listede hizli gosterir.' },
+                { id: 'epg', glyph: '📅', title: 'Actualizar guía (EPG)',
+                  desc: 'Descarga la guía XMLTV.',
+                  value: App.EPG.hasIndex() ? 'Cargado' : 'Sin cargar',
+                  help: 'Ojo: el archivo XMLTV puede pesar 10-80 MB y su descarga\n' +
+                        'puede tardar varios minutos. En cuentas Xtream, canal por canal\n' +
+                        'la guía ya se descarga sola; esta opción fuerza la de todos los canales\n' +
+                        'carga la guia completa de una vez y la muestra rápida en la lista.' },
 
-                { id: 'displayMode', glyph: '🖼', title: 'Goruntu Orani',
-                  desc: 'Videonun ekrana yerlesme bicimi.',
+                { id: 'displayMode', glyph: '🖼', title: 'Relación de aspecto',
+                  desc: 'Cómo se ajusta el video a la pantalla.',
                   value: labelOf(DISPLAY_MODES, s.displayMode),
-                  help: 'Orani Koru: goruntu bozulmaz, kenarlarda siyah bant olabilir.\n' +
-                        'Ekrani Doldur: goruntu gerilir, bant olmaz.\n' +
-                        'AVPlay setDisplayMethod() API cagrisina karsilik gelir.' },
+                  help: 'Mantener proporción: la imagen no se deforma, puede haber franjas negras.\n' +
+                        'Llenar pantalla: la imagen se estira, sin franjas.\n' +
+                        'Corresponde a la llamada AVPlay setDisplayMethod().' },
 
-                { id: 'preferredFormat', glyph: '📶', title: 'Tercih Edilen Yayin Formati',
-                  desc: 'Canli yayinlar icin ilk denenecek format.',
+                { id: 'preferredFormat', glyph: '📶', title: 'Formato de emisión preferido',
+                  desc: 'Formato que se prueba primero en canales en vivo.',
                   value: labelOf(FORMATS, s.preferredFormat),
-                  help: 'HLS (.m3u8): daha uyumlu, biraz daha yuksek gecikme.\n' +
-                        'MPEG-TS (.ts): daha dusuk gecikme, bazi sunucularda daha stabil.\n' +
-                        'Secilen format acilmazsa uygulama otomatik digerini dener.' },
+                  help: 'HLS (.m3u8): más compatible, algo más de retardo.\n' +
+                        'MPEG-TS (.ts): menos retardo y más estable en algunos servidores.\n' +
+                        'Si el formato elegido no abre, la app prueba el otro solo.' },
 
-                { id: 'vodPlayer', glyph: '🎬', title: 'Film/Dizi Oynaticisi',
-                  desc: 'MKV film ve dizilerde kullanilacak oynatici.',
+                { id: 'vodPlayer', glyph: '🎬', title: 'Reproductor de películas y series',
+                  desc: 'Reproductor que se usa con películas y series MKV.',
                   value: labelOf(VOD_PLAYERS, s.vodPlayer),
-                  help: 'Otomatik: Samsung oynaticisi (AVPlay). Yalnizca TV\'nin saramadigi MKV ' +
-                        'dosyalarinda uygulama oynaticisi kendiliginden devreye girer.\n\n' +
-                        'Uygulama oynaticisi: tum MKV film ve dizileri uygulama kendisi okur. ' +
-                        'Ileri/geri sarma tam istenen saniyeye gider; 10 sn gibi kisa sarmalar ' +
-                        'aninda olur.\n\n' +
-                        'Canli TV ve MKV disindaki dosyalar her zaman Samsung oynaticisiyla acilir. ' +
-                        'Uygulama oynaticisi bir dosyayi acamazsa o dosya Samsung oynaticisiyla acilir. ' +
-                        'Degisiklik bir sonraki acilista gecerli olur.' },
+                  help: 'Automático: reproductor de Samsung (AVPlay). Solo los MKV que el TV no puede avanzar ' +
+                        'entra solo el reproductor de la app.\n\n\n\n' +
+                        'Reproductor de la app: todas las películas y series MKV las lee la app.  ' +
+                        'Adelantar va exacto al segundo pedido; saltos cortos como 10 s ' +
+                        'es instantáneo.\n\n\n\n' +
+                        'Los canales en vivo y los archivos que no son MKV siempre se abren con el reproductor de Samsung.  ' +
+                        'Si el reproductor de la app no abre un archivo, ese archivo se abre con el reproductor de Samsung.  ' +
+                        'El cambio se aplica la próxima vez que abras la app.' },
 
                 { id: 'mode4K', glyph: '🎞', title: '4K Modu',
-                  desc: 'UHD yayinlar icin donanim hizlandirmasi.',
-                  value: s.mode4K ? 'Acik' : 'Kapali',
-                  help: 'AVPlay setStreamingProperty("SET_MODE_4K") cagrisini yapar.\n' +
-                        '4K yayinlarda takilma yasarsaniz kapatmayi deneyin.' },
+                  desc: 'Aceleración por hardware para transmisiones UHD.',
+                  value: s.mode4K ? 'Activado' : 'Desactivado',
+                  help: 'Llama a AVPlay setStreamingProperty("SET_MODE_4K").\n\n' +
+                        'Si notas cortes en transmisiones 4K, prueba desactivarlo.' },
 
-                { id: 'seekStep', glyph: '⏩', title: 'Ileri/Geri Sarma Adimi',
-                  desc: 'Ok tusuna ilk basista atlanacak sure.',
+                { id: 'seekStep', glyph: '⏩', title: 'Paso de adelanto y retroceso',
+                  desc: 'Tiempo que se salta al primer OK.',
                   value: labelOf(SEEK_STEPS, s.seekStep),
-                  help: 'Ard arda bastikca adim otomatik BUYUR:\n' +
-                        '  1-2. basis  -> temel adim\n' +
-                        '  3-4. basis  -> 3 kat\n' +
-                        '  5-7. basis  -> 6 kat\n' +
-                        '  8-10. basis -> 12 kat\n' +
-                        '  11+ basis   -> 30 kat (dakikalar)\n' +
-                        'Basmayi birakinca tek seferde atlanir; bu, tek tek\n' +
-                        'sarmaktan cok daha hizlidir.' },
+                  help: 'Mientras más lo presiones, más sube el paso:\n' +
+                        '    1-2 toques  -> paso base\n\n' +
+                        '    3-4 toques  -> x3\n\n' +
+                        '    5-7 toques  -> x6\n\n' +
+                        '    8-10 toques -> x12\n\n' +
+                        '    11+ toques  -> x30 (minutos)\n\n' +
+                        'Al soltar se salta de una sola vez; así es mucho\n\n' +
+                        'más rápido que ir toque por toque.' },
 
-                { id: 'autoNextEpisode', glyph: '⏭', title: 'Otomatik Sonraki Bolum',
-                  desc: 'Bolum bitince siradakine gec.',
-                  value: s.autoNextEpisode ? 'Acik' : 'Kapali',
-                  help: 'Bolumun son saniyelerinde geri sayimli bir kart cikar.\n' +
-                        'OK: hemen baslat, RETURN: iptal et.\n' +
-                        'SEZON DEGISIYORSA otomatik gecmez, once size sorar.' },
+                { id: 'autoNextEpisode', glyph: '⏭', title: 'Siguiente episodio automático',
+                  desc: 'Al terminar, pasar al siguiente.',
+                  value: s.autoNextEpisode ? 'Activado' : 'Desactivado',
+                  help: 'Al final del episodio sale una tarjeta con cuenta regresiva.\n' +
+                        'OK: empezar ahora, RETURN: cancelar.\n' +
+                        'Si CAMBIA LA TEMPORADA no avanza solo: te pregunta primero.' },
 
-                { id: 'nextEpisodeCountdown', glyph: '⏳', title: 'Sonraki Bolum Geri Sayimi',
-                  desc: 'Kart kac saniye once ciksin.',
+                { id: 'nextEpisodeCountdown', glyph: '⏳', title: 'Cuenta regresiva al siguiente episodio',
+                  desc: 'Con cuántos segundos de anticipación sale la tarjeta.',
                   value: labelOf(COUNTDOWNS, s.nextEpisodeCountdown),
-                  help: 'Bolumun bitmesine bu kadar sure kalinca "sonraki bolum"\n' +
-                        'karti gorunur ve geri sayim baslar.' },
+                  help: 'Cuando falte este tiempo para terminar, aparece\n' +
+                        'aparece la tarjeta y arranca la cuenta regresiva.' },
 
-                { id: 'subtitleService', glyph: '💬', title: 'Altyazi Servisi (OpenSubtitles)',
+                { id: 'subtitleService', glyph: '💬', title: 'Servicio de subtítulos (OpenSubtitles)',
                   desc: App.OpenSubtitles.isConfigured()
                         ? ('Yapilandirildi' + (App.OpenSubtitles.hasAccount() ? '' : ' (hesap eksik)'))
                         : 'Yapilandirilmadi',
-                  help: 'Kaynaktaki altyazi bozuk, eksik veya goruntu tabanliysa\n' +
-                        'oynaticidan SARI tusla internetten altyazi indirebilirsiniz.\n\n' +
-                        'UCRETSIZDIR. Tek gereken BIR DEFALIK bir API anahtari:\n' +
-                        'opensubtitles.com > Hesabim > API Consumers > New Consumer\n\n' +
-                        'Kullanici adi/sifre ZORUNLU DEGIL - girerseniz gunluk\n' +
-                        'indirme kotaniz artar.\n\n' +
-                        'Anahtar uygulamaya gomulu degildir cunku kota anahtarin\n' +
-                        'sahibine yazilir. Bilgiler yalnizca bu televizyonda saklanir.' },
+                  help: 'Si el subtítulo de la fuente falla, falta o es de imagen,\n' +
+                        'desde el reproductor puedes bajar subtítulos con AMARILLO.\n\n' +
+                        'ES GRATIS. Solo hace falta una clave de API, UNA SOLA VEZ:\n\n' +
+                        'opensubtitles.com > Mi cuenta > API Consumers > New Consumer\n\n\n\n' +
+                        'Usuario y contraseña son OPCIONALES; si los pones,\n' +
+                        'sube tu cuota de descargas.\n\n\n\n' +
+                        'La key no viene en la app porque la cuota queda a nombre\n' +
+                        'del usuario. Los datos se guardan solo en este televisor.' },
 
-                { id: 'showIntroSkip', glyph: '⏭', title: 'Intro Atlama Onerisi',
-                  desc: 'Bolum basinda "Intro\'yu Atla" goster.',
-                  value: s.showIntroSkip ? 'Acik' : 'Kapali',
-                  help: 'DIKKAT: Xtream ve M3U kaynaklari intro baslangic/bitis\n' +
-                        'zamani BILDIRMEZ. Bu yuzden atlama suresi tahmin degil,\n' +
-                        'asagida sectiginiz SABIT deger kadardir.' },
+                { id: 'showIntroSkip', glyph: '⏭', title: 'Sugerir saltar el intro',
+                  desc: 'Mostrar "Saltar intro" al empezar el episodio.',
+                  value: s.showIntroSkip ? 'Activado' : 'Desactivado',
+                  help: 'OJO: las fuentes Xtream y M3U no dicen donde empieza ni donde termina\n\n' +
+                        'el intro. Por eso el salto no es una estimacion: usa el valor fijo\n\n' +
+                        'que eliges abajo.' },
 
-                { id: 'introSkipSeconds', glyph: '⏱', title: 'Intro Uzunlugu',
-                  desc: 'Atla denince nereye gidilecek.',
+                { id: 'introSkipSeconds', glyph: '⏱', title: 'Duración del intro',
+                  desc: 'A donde se salta al pulsar Saltar intro.',
                   value: labelOf(INTRO_LENGTHS, s.introSkipSeconds),
-                  help: 'Cogu dizide jenerik 60-120 saniye arasindadir.\n' +
-                        'Izlediginiz diziye gore ayarlayin.' },
+                  help: 'En la mayoría de las series el intro dura entre 60 y 120 segundos.\n' +
+                        'Ajustalo según la serie que estes viendo.' },
 
-                { id: 'osdTimeout', glyph: '⏱', title: 'Bilgi Seridi Suresi',
-                  desc: 'Oynaticida ust bilgi seridinin ekranda kalma suresi.',
+                { id: 'osdTimeout', glyph: '⏱', title: 'Duración del cartel de info',
+                  desc: 'Cuánto tiempo se queda el cartel de info en pantalla.',
                   value: labelOf(OSD_TIMES, s.osdTimeout),
-                  help: 'Oynaticida OK tusuna basildiginda cikan kanal/program\n' +
-                        'bilgisinin kac saniye sonra kaybolacagi.' },
+                  help: 'Cuántos segundos queda el cartel de canal o programa\n' +
+                        'antes de desaparecer de la pantalla.' },
 
-                { id: 'splashSeconds', glyph: '🖼', title: 'Acilis Gorseli',
-                  desc: 'Uygulama acilirken gosterilen karsilama gorseli.',
+                { id: 'splashSeconds', glyph: '🖼', title: 'Imagen de apertura',
+                  desc: 'Imagen de bienvenida que se muestra al abrir la app.',
                   value: labelOf(SPLASH_TIMES, s.splashSeconds),
-                  help: 'Gorsel dosyasi: assets/splash.jpg\n' +
-                        'Kendi fotografinizi koymak icin bu dosyayi degistirin\n' +
-                        '(1920x1080 onerilir).\n\n' +
-                        'Sure dolmadan herhangi bir tusa basarak da gecebilirsiniz.' },
+                  help: 'Archivo de imagen: assets/splash.jpg\n' +
+                        'Reemplaza este archivo para poner tu propia foto\n' +
+                        '(se recomienda 1920x1080).\n\n' +
+                        'También puedes pasar con cualquier tecla antes de que termine.' },
 
-                { id: 'showChannelNumbers', glyph: '🔢', title: 'Kanal Numaralarini Goster',
-                  desc: 'Listede kanal numarasi sutunu.',
-                  value: s.showChannelNumbers ? 'Acik' : 'Kapali',
-                  help: 'Kapatirsaniz kanal adlari icin daha genis alan kalir.' },
+                { id: 'showChannelNumbers', glyph: '🔢', title: 'Mostrar números de canal',
+                  desc: 'Columna con el número de canal en la lista.',
+                  value: s.showChannelNumbers ? 'Activado' : 'Desactivado',
+                  help: 'Si lo apagas, queda más espacio para los nombres de canal.' },
 
-                { id: 'autoResume', glyph: '⏯', title: 'Kaldigi Yerden Devam',
-                  desc: 'Film ve bolumlerde izleme konumunu hatirla.',
-                  value: s.autoResume ? 'Acik' : 'Kapali',
-                  help: 'Acikken film/bolum acildiginda kaldiginiz saniyeden devam eder.' },
+                { id: 'autoResume', glyph: '⏯', title: 'Continuar donde quedaste',
+                  desc: 'Recordar dónde quedaste en películas y episodios.',
+                  value: s.autoResume ? 'Activado' : 'Desactivado',
+                  help: 'Si está activo, las películas y episodios siguen desde el segundo donde quedaste.' },
 
-                { id: 'logLevel', glyph: '🐞', title: 'Gunluk Ayrinti Seviyesi',
-                  desc: 'Sorun giderme kayitlari.',
+                { id: 'logLevel', glyph: '🐞', title: 'Nivel de detalle del registro',
+                  desc: 'Registros para diagnosticar problemas.',
                   value: labelOf(LOG_LEVELS, s.logLevel),
-                  help: 'Ayrintili secilirse Tizen Studio Log sekmesinde tum\n' +
-                        'ag istekleri ve oynatici olaylari gorunur.' },
+                  help: 'Si eliges Detallado, en la pestaña Log de Tizen Studio se ven todas\n\n' +
+                        'las peticiones de red y los eventos del reproductor.' },
 
-                { id: 'clearFav', glyph: '⭐', title: 'Favorileri Temizle',
-                  desc: App.Favorites.count() + ' favori kayitli.',
-                  help: 'Tum favori kanal, film ve dizileri siler. Geri alinamaz.' },
+                { id: 'clearFav', glyph: '⭐', title: 'Borrar favoritos',
+                  desc: App.Favorites.count() + ' favorito guardado.',
+                  help: 'Borra todos los canales, películas y series favoritas. No se puede deshacer.' },
 
-                { id: 'clearHistory', glyph: '🕒', title: 'Izleme Gecmisini Temizle',
+                { id: 'clearHistory', glyph: '🕒', title: 'Borrar historial de reproducción',
                   desc: App.History.count() + ' kayit.',
-                  help: 'Son izlenenler listesini ve kaldiginiz yer bilgilerini siler.' },
+                  help: 'Borra la lista de vistos y los puntos donde te quedaste.' },
 
-                { id: 'backup', glyph: '💾', title: 'USB\'ye Yedekle',
-                  desc: 'Playlistler, favoriler ve gecmis.',
+                { id: 'backup', glyph: '💾', title: 'Copia al USB',
+                  desc: 'Listas, favoritos e historial.',
                   value: App.Backup.isAvailable() ? '' : 'Kullanilamiyor',
-                  help: 'ONEMLI: Uygulamayi yeniden kurdugunuzda (yeni .wgt)\n' +
-                        'Tizen kayitli verilerin TAMAMINI siler. Bu yuzden yeni\n' +
-                        'bir surum yuklemeden ONCE yedek alin.\n\n' +
-                        'Yedek "' + App.Backup.FILE_NAME + '" adiyla once takili USB\n' +
-                        'bellege, USB yoksa TV\'nin Indirilenler klasorune yazilir.\n' +
-                        'Bu klasorler uygulama kaldirilsa bile silinmez.\n\n' +
-                        '⚠ Yedek dosyasi sifrelerinizi duz metin icerir.' },
+                  help: 'IMPORTANTE: al reinstalar la app (nuevo .wgt),\n' +
+                        'Tizen borra TODOS los datos guardados. Por eso, tras una\n' +
+                        'Saca una copia ANTES de instalar otra versión.\n\n' +
+                        'Copia de seguridad "' + App.Backup.FILE_NAME + '" adiyla once takili USB\n' +
+                        'o, si no hay USB, en la carpeta Descargas del televisor.\n\n' +
+                        'Estas carpetas no se borran aunque desinstales la app.\n\n' +
+                        '⚠ La copia de seguridad guarda tus contraseñas sin cifrar.' },
 
-                { id: 'restore', glyph: '📥', title: 'Yedekten Geri Yukle',
+                { id: 'restore', glyph: '📥', title: 'Restaurar desde copia',
                   desc: App.Backup.FILE_NAME + ' dosyasindan.',
                   value: App.Backup.isAvailable() ? '' : 'Kullanilamiyor',
-                  help: 'USB bellekte veya Indirilenler klasorunde bulunan yedek\n' +
-                        'dosyasini okur. Zaten kayitli olan playlistler tekrar\n' +
-                        'eklenmez; yalnizca eksikler tamamlanir.' },
+                  help: 'La copia de seguridad del pendrive o de la carpeta Descargas\n' +
+                        'se leera el archivo. Las listas ya guardadas no se\n\n' +
+                        'duplican: solo se agrega lo que falta.' },
 
-                { id: 'clearSubs', glyph: '💬', title: 'Altyazi Onbellegini Temizle',
+                { id: 'clearSubs', glyph: '💬', title: 'Limpiar caché de subtítulos',
                   desc: (function () {
                       var st = App.SubtitleCache.stats();
-                      return st.count ? (st.count + ' altyazi, ' + st.kb + ' KB') : 'Kayitli altyazi yok';
+                      return st.count ? (st.count + ' subtítulo,  ' + st.kb + ' KB') : 'No hay subtítulos guardados';
                   })(),
-                  help: 'Internetten indirilen altyazilar cihazda saklanir; ayni bolumu\n' +
-                        'tekrar actiginizda YENIDEN INDIRILMEZ ve OpenSubtitles gunluk\n' +
-                        'hakkiniz harcanmaz.\n\n' +
-                        'Bir altyazi bozuksa oynaticida SARI tus > "Yeniden indir"\n' +
-                        'diyebilirsiniz; buradan ise tumunu birden silersiniz.' },
+                  help: 'Los subtítulos descargados quedan en el televisor; si repites\n' +
+                        'al reabrirlo NO SE DESCARGA OTRA VEZ y el límite diario de OpenSubtitles\n' +
+                        'no se te descuenta.\n\n\n\n' +
+                        'Si un subtítulo falla, en el reproductor usa AMARILLO > "Descargar de nuevo"\n' +
+                        'o borrarlos todos de golpe aquí.' },
 
-                { id: 'clearCache', glyph: '🧹', title: 'Onbellegi Temizle',
+                { id: 'clearCache', glyph: '🧹', title: 'Limpiar caché',
                   desc: App.Cache.stats().kb + ' KB kullaniliyor.',
-                  help: 'Indirilen kanal/film listelerini siler. Hesap bilgileri ve\n' +
-                        'favoriler KORUNUR. Uygulama yavaslarsa veya liste guncel\n' +
-                        'degilse kullanin.' },
+                  help: 'Borra las listas descargadas de canales y películas. Los datos de cuenta y\n' +
+                        'SE MANTIENEN. Si la app se pone lenta o la lista no está\n' +
+                        'completa, usa esto.' },
 
-                { id: 'playlists', glyph: '📄', title: 'Kayitli Playlistler',
-                  desc: App.Profiles.count() + ' playlist kayitli.',
-                  help: 'Birden fazla Xtream hesabi veya M3U listesi kaydedip\n' +
-                        'aralarinda tek tusla gecis yapabilirsiniz.\n' +
-                        'Her playlist icin telefona aktarim QR kodu da bu ekranda.' },
+                { id: 'playlists', glyph: '📄', title: 'Listas guardadas',
+                  desc: App.Profiles.count() + ' lista guardada.',
+                  help: 'Puedes guardar varias cuentas Xtream o listas M3U y\n' +
+                        'puedes cambiar de una a otra con una tecla.\n\n' +
+                        'El código QR para pasar cada lista al teléfono también está en esta pantalla.' },
 
-                { id: 'logout', glyph: '🚪', title: 'Aktif Hesaptan Cik',
-                  desc: 'Giris ekranina don.',
-                  help: 'Yalnizca AKTIF secim kaldirilir; kayitli playlistleriniz\n' +
-                        'SILINMEZ. Favoriler ve izleme gecmisi de korunur.\n' +
-                        'Playlistleri silmek icin "Kayitli Playlistler" ekranini kullanin.' },
+                { id: 'logout', glyph: '🚪', title: 'Salir de la cuenta activa',
+                  desc: 'Volver a la pantalla de ingreso.',
+                  help: 'Solo se quita la selección ACTIVA; tus listas guardadas\n' +
+                        'NO SE BORRA. Los favoritos y el historial también se mantienen.\n' +
+                        'Para borrar listas entra a "Listas guardadas".' },
 
-                { id: 'wipe', glyph: '⚠', title: 'Uygulama Verilerini Sifirla',
-                  desc: 'Her seyi fabrika ayarlarina dondur.',
-                  help: 'Hesap bilgileri, favoriler, gecmis, ayarlar ve onbellek\n' +
-                        'dahil TUM veriler silinir. Bu islem geri alinamaz.' },
+                { id: 'wipe', glyph: '⚠', title: 'Restablecer datos de la app',
+                  desc: 'Devolver todo a como viene de fabrica.',
+                  help: 'Cuenta, favoritos, historial, ajustes y caché\n' +
+                        'inclusive, se borran TODOS los datos. No se puede deshacer.' },
 
-                { id: 'about', glyph: 'ℹ', title: 'Sistem Bilgisi',
-                  desc: 'TV modeli, Tizen surumu, oynatici motoru.',
-                  help: 'Sag panelde teknik bilgiler gosterilir.\n' +
-                        'Destek isterken bu bilgileri paylasin.' }
+                { id: 'about', glyph: 'ℹ', title: 'Info del sistema',
+                  desc: 'Modelo de TV, versión de Tizen, motor del reproductor.',
+                  help: 'En el panel derecho se muestran los datos técnicos.\n\n' +
+                        'Compártelos si pides soporte.' }
             ];
         }
 
@@ -394,7 +394,7 @@
             }
 
             var data = (item.id === 'about') ? systemInfo() : accountInfo();
-            var title = (item.id === 'about') ? 'SISTEM' : 'HESAP';
+            var title = (item.id === 'about') ? 'SISTEM' : 'CUENTA';
             sideEl.appendChild(U.el('div', 'side__sec', title));
 
             for (var k in data) {
@@ -421,11 +421,11 @@
             switch (item.id) {
 
                 case 'refresh':
-                    App.UI.Loading.show('Icerik yenileniyor...', { delay: 0 });
+                    App.UI.Loading.show('Actualizando contenido...', { delay: 0 });
                     App.Content.refresh(function (t) { App.UI.Loading.setProgress(t); })
                         .then(function () {
                             App.UI.Loading.hide(true);
-                            App.UI.Toast.success('Icerik yenilendi');
+                            App.UI.Toast.success('Contenido actualizado');
                             refreshRows(true);
                         }, function (err) {
                             App.UI.Loading.hide(true);
@@ -440,7 +440,7 @@
                 case 'displayMode':
                     var dm = App.Settings.cycle('displayMode', DISPLAY_MODES);
                     App.Player.setDisplayMode(dm.value);
-                    App.UI.Toast.info('Goruntu orani: ' + dm.label);
+                    App.UI.Toast.info('Relación de aspecto:  ' + dm.label);
                     refreshRows(true);
                     return;
 
@@ -452,31 +452,31 @@
 
                 case 'vodPlayer':
                     var vp = App.Settings.cycle('vodPlayer', VOD_PLAYERS);
-                    App.UI.Toast.info('Film/dizi oynaticisi: ' + vp.label);
+                    App.UI.Toast.info('Reproductor de películas y series:  ' + vp.label);
                     refreshRows(true);
                     return;
 
                 case 'osdTimeout':
                     var ot = App.Settings.cycle('osdTimeout', OSD_TIMES);
-                    App.UI.Toast.info('Bilgi seridi: ' + ot.label);
+                    App.UI.Toast.info('Cartel de info: ' + ot.label);
                     refreshRows(true);
                     return;
 
                 case 'logLevel':
                     var lv = App.Settings.cycle('logLevel', LOG_LEVELS);
-                    App.UI.Toast.info('Gunluk: ' + lv.label);
+                    App.UI.Toast.info('Registro: ' + lv.label);
                     refreshRows(true);
                     return;
 
                 case 'nextEpisodeCountdown':
                     var nc = App.Settings.cycle('nextEpisodeCountdown', COUNTDOWNS);
-                    App.UI.Toast.info('Geri sayim: ' + nc.label);
+                    App.UI.Toast.info('Cuenta regresiva:  ' + nc.label);
                     refreshRows(true);
                     return;
 
                 case 'introSkipSeconds':
                     var il = App.Settings.cycle('introSkipSeconds', INTRO_LENGTHS);
-                    App.UI.Toast.info('Intro uzunlugu: ' + il.label);
+                    App.UI.Toast.info('Duración del intro: ' + il.label);
                     refreshRows(true);
                     return;
 
@@ -510,30 +510,30 @@
                 case 'autoNextEpisode':
                 case 'showIntroSkip':
                     var on = App.Settings.toggle(item.id);
-                    App.UI.Toast.info(item.title + ': ' + (on ? 'Acik' : 'Kapali'));
+                    App.UI.Toast.info(item.title + ': ' + (on ? 'Activado' : 'Desactivado'));
                     refreshRows(true);
                     return;
 
                 case 'clearFav':
-                    App.UI.Modal.confirm('Favoriler silinsin mi?',
-                        App.Favorites.count() + ' kayit silinecek. Bu islem geri alinamaz.',
-                        { danger: true, okText: 'Sil' })
+                    App.UI.Modal.confirm('¿Borrar los favoritos?',
+                        App.Favorites.count() + ' se borrará el registro. Esta acción no se puede deshacer.',
+                        { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.Favorites.clear();
-                            App.UI.Toast.success('Favoriler temizlendi');
+                            App.UI.Toast.success('Favoritos borrados');
                             refreshRows(true);
                         });
                     return;
 
                 case 'clearHistory':
-                    App.UI.Modal.confirm('Izleme gecmisi silinsin mi?',
+                    App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
                         'Kaldiginiz yer bilgileri de silinecek.',
-                        { danger: true, okText: 'Sil' })
+                        { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.History.clear();
-                            App.UI.Toast.success('Gecmis temizlendi');
+                            App.UI.Toast.success('Historial borrado');
                             refreshRows(true);
                         });
                     return;
@@ -541,57 +541,57 @@
                 case 'clearSubs':
                     var subSt = App.SubtitleCache.stats();
                     if (!subSt.count) {
-                        App.UI.Toast.info('Kayitli altyazi yok');
+                        App.UI.Toast.info('No hay subtítulos guardados');
                         return;
                     }
-                    App.UI.Modal.confirm('Altyazi onbellegi silinsin mi?',
-                        subSt.count + ' altyazi (' + subSt.kb + ' KB) silinecek.\n' +
-                        'Tekrar ihtiyac duyarsaniz yeniden indirmeniz gerekir\n' +
-                        've bu gunluk hakkinizdan dusulur.',
-                        { danger: true, okText: 'Sil' })
+                    App.UI.Modal.confirm('¿Borrar la caché de subtítulos?',
+                        subSt.count + ' subtítulo (' + subSt.kb + '  KB) se borrarán.\n\n' +
+                        'Si lo necesitas otra vez, tendrás que descargarlo de nuevo\n' +
+                        'y se descuenta de tu cuota diaria.',
+                        { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.SubtitleCache.clear().then(function () {
-                                App.UI.Toast.success('Altyazi onbellegi temizlendi');
+                                App.UI.Toast.success('Caché de subtítulos limpia');
                                 refreshRows(true);
                             });
                         });
                     return;
 
                 case 'clearCache':
-                    App.UI.Modal.confirm('Onbellek temizlensin mi?',
-                        'Kanal ve film listeleri bir sonraki aciliste yeniden indirilir.\n' +
-                        'Hesap bilgileriniz ve favorileriniz KORUNUR.',
-                        { okText: 'Temizle' })
+                    App.UI.Modal.confirm('¿Limpiar la caché?',
+                        'Las listas de canales y películas se descargan de nuevo la próxima vez.\n' +
+                        'Tus datos de cuenta y tus favoritos SE MANTIENEN.',
+                        { okText: 'Limpiar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             var n = App.Cache.clear();
                             App.EPG.clear();
                             App.BigStore.clear();     /* buyuk playlist deposu */
-                            App.UI.Toast.success(n + ' onbellek kaydi silindi');
+                            App.UI.Toast.success(n + ' registro de caché borrado');
                             refreshRows(true);
                         });
                     return;
 
                 case 'logout':
-                    App.UI.Modal.confirm('Aktif hesaptan cikilsin mi?',
-                        'Kayitli playlistleriniz SILINMEZ, yalnizca aktif secim kaldirilir.\n' +
-                        'Favorileriniz ve gecmisiniz korunur.',
-                        { danger: true, okText: 'Cikis Yap' })
+                    App.UI.Modal.confirm('¿Salir de la cuenta activa?',
+                        'Tus listas NO SE BORRAN, solo se quita la selección activa.\n' +
+                        'Tus favoritos y tu historial se mantienen.',
+                        { danger: true, okText: 'Salir' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.Profile.logout();
                             App.EPG.clear();
-                            App.UI.Toast.info('Cikis yapildi');
+                            App.UI.Toast.info('Sesión cerrada');
                             App.Router.reset('login');
                         });
                     return;
 
                 case 'wipe':
-                    App.UI.Modal.confirm('TUM VERILER SILINSIN MI?',
-                        'Hesap bilgileri, favoriler, izleme gecmisi, ayarlar ve\n' +
-                        'onbellek dahil her sey silinecek.\n\nBu islem GERI ALINAMAZ.',
-                        { danger: true, okText: 'Hepsini Sil', defaultIndex: 1 })
+                    App.UI.Modal.confirm('¿BORRAR TODOS LOS DATOS?',
+                        'Cuenta, favoritos, historial de reproducción, ajustes y\n' +
+                        'la cache incluida.\n\nEsta accion NO SE PUEDE DESHACER.',
+                        { danger: true, okText: 'Borrar todo', defaultIndex: 1 })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.Profile.wipe();
@@ -599,7 +599,7 @@
                             App.History.invalidate();
                             App.Settings.reset();
                             App.EPG.clear();
-                            App.UI.Toast.success('Uygulama sifirlandi');
+                            App.UI.Toast.success('App restablecida');
                             App.Router.reset('login');
                         });
                     return;
@@ -618,24 +618,24 @@
 
         function doBackup() {
             if (!App.Backup.isAvailable()) {
-                App.UI.Modal.alert('Yedekleme kullanilamiyor',
-                    'Bu ozellik yalnizca televizyonda calisir (tizen.filesystem).\n' +
-                    'PC tarayicisinda test ediyorsaniz beklenen bir durumdur.');
+                App.UI.Modal.alert('La copia no está disponible',
+                    'Esta función solo funciona en el televisor (tizen.filesystem).\n' +
+                    'Si estás probando en un navegador de PC, es normal.');
                 return;
             }
 
-            App.UI.Modal.confirm('Yedek alinsin mi?',
-                'Kayitli playlistler, favoriler, izleme gecmisi ve ayarlar\n' +
+            App.UI.Modal.confirm('¿Crear una copia de seguridad?',
+                'Listas guardadas, favoritos, historial y ajustes\n' +
                 '"' + App.Backup.FILE_NAME + '" dosyasina yazilacak.\n\n' +
-                'Once takili USB bellege, USB yoksa Indirilenler klasorune.\n\n' +
-                '⚠ Dosya sifrelerinizi duz metin icerir.',
+                'Primero al USB conectado y, si no hay, a la carpeta Descargas.\n\n\n\n' +
+                '⚠ El archivo guarda tus contraseñas sin cifrar.',
                 { okText: 'Yedekle' })
                 .then(function (yes) {
                     if (!yes) { return; }
-                    App.UI.Loading.show('Yedek yaziliyor...', { delay: 0 });
+                    App.UI.Loading.show('Escribiendo la copia...', { delay: 0 });
                     App.Backup.save().then(function (res) {
                         App.UI.Loading.hide(true);
-                        App.UI.Modal.alert('Yedek alindi',
+                        App.UI.Modal.alert('Copia creada',
                             'Konum: ' + res.label + '\n' +
                             'Dosya: ' + App.Backup.FILE_NAME + '\n' +
                             'Boyut: ' + Math.round(res.bytes / 1024) + ' KB');
@@ -643,10 +643,10 @@
                     }, function (err) {
                         App.UI.Loading.hide(true);
                         var e = App.AppError.wrap(err);
-                        App.UI.Modal.alert('Yedek alinamadi',
+                        App.UI.Modal.alert('No se pudo crear la copia',
                             e.message + '\n\n' +
-                            'USB bellek takili mi? Bazi TV modellerinde yazma\n' +
-                            'yalnizca USB bellege izinlidir.' +
+                            '¿Está conectado el pendrive? En algunos modelos de TV la\n' +
+                            'solo se permite en un USB.' +
                             (e.detail ? '\n\n(' + e.detail + ')' : ''));
                     });
                 });
@@ -654,33 +654,33 @@
 
         function doRestore() {
             if (!App.Backup.isAvailable()) {
-                App.UI.Modal.alert('Geri yukleme kullanilamiyor',
-                    'Bu ozellik yalnizca televizyonda calisir (tizen.filesystem).');
+                App.UI.Modal.alert('La restauración no está disponible',
+                    'Esta función solo esta disponible en el televisor (tizen.filesystem).');
                 return;
             }
 
-            App.UI.Modal.confirm('Yedekten geri yuklensin mi?',
-                'USB bellekte veya Indirilenler klasorunde bulunan\n' +
-                '"' + App.Backup.FILE_NAME + '" dosyasi okunacak.\n\n' +
-                'Zaten kayitli playlistler TEKRAR EKLENMEZ.',
-                { okText: 'Geri Yukle' })
+            App.UI.Modal.confirm('¿Restaurar desde la copia?',
+                'En el pendrive o en la carpeta Descargas del televisor\n' +
+                'Se leerá el archivo "' + App.Backup.FILE_NAME + '".\n\n' +
+                'Las listas ya guardadas NO SE AGREGAN OTRA VEZ.',
+                { okText: 'Restaurar' })
                 .then(function (yes) {
                     if (!yes) { return; }
-                    App.UI.Loading.show('Yedek okunuyor...', { delay: 0 });
+                    App.UI.Loading.show('Leyendo la copia...', { delay: 0 });
                     App.Backup.restore().then(function (sum) {
                         App.UI.Loading.hide(true);
-                        App.UI.Modal.alert('Geri yukleme tamamlandi',
-                            'Kaynak: ' + sum.label + '\n' +
-                            (sum.createdAt ? ('Yedek tarihi: ' + U.ddmmyyyy(new Date(sum.createdAt)) + '\n') : '') +
+                        App.UI.Modal.alert('Restauración completada',
+                            'Fuente:  ' + sum.label + '\n' +
+                            (sum.createdAt ? ('Fecha de la copia:  ' + U.ddmmyyyy(new Date(sum.createdAt)) + '\n') : '') +
                             '\n' +
                             'Eklenen playlist: ' + sum.profiles + '\n' +
-                            'Eklenen favori: ' + sum.favorites + '\n' +
-                            'Gecmis kaydi: ' + sum.history);
+                            'Favorito agregado:  ' + sum.favorites + '\n' +
+                            'Registro del historial:  ' + sum.history);
                         refreshRows(true);
                     }, function (err) {
                         App.UI.Loading.hide(true);
                         var e = App.AppError.wrap(err);
-                        App.UI.Modal.alert('Geri yuklenemedi',
+                        App.UI.Modal.alert('No se pudo restaurar',
                             e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
                     });
                 });
@@ -689,16 +689,16 @@
         function loadEpg() {
             var url = App.Content.epgUrl();
             if (!url) {
-                App.UI.Modal.alert('EPG adresi yok',
-                    'Bu kaynak icin bir XMLTV rehber adresi bulunamadi.\n' +
-                    'M3U kullaniyorsaniz giris ekranindan EPG adresini girebilirsiniz.');
+                App.UI.Modal.alert('No hay dirección de EPG',
+                    'No se encontró una dirección de guía XMLTV para esta fuente.\n' +
+                    'Si usas M3U, puedes poner la dirección del EPG en la pantalla de ingreso.');
                 return;
             }
 
-            App.UI.Modal.confirm('EPG indirilsin mi?',
-                'XMLTV dosyasi buyuk olabilir (10-80 MB) ve indirilmesi\n' +
-                'birkac dakika surebilir. Devam edilsin mi?',
-                { okText: 'Indir' })
+            App.UI.Modal.confirm('¿Descargar la guía?',
+                'El archivo XMLTV puede ser grande (10-80 MB) y su descarga\n' +
+                'puede tardar varios minutos. ¿Seguimos?',
+                { okText: 'Descargar' })
                 .then(function (yes) {
                     if (!yes) { return; }
                     App.UI.Loading.show('EPG hazirlaniyor...', { delay: 0 });
@@ -710,7 +710,7 @@
                         });
                     }).then(function (meta) {
                         App.UI.Loading.hide(true);
-                        App.UI.Toast.success('EPG yuklendi: ' + meta.channels + ' kanal, ' +
+                        App.UI.Toast.success('Guía cargada: ' + meta.channels + ' canal,  ' +
                                              meta.programmes + ' program');
                         refreshRows(true);
                     }, function (err) {
@@ -724,13 +724,13 @@
 
         return {
             id: 'settings',
-            title: 'Ayarlar',
+            title: 'Ajustes',
 
             mount: function (container) {
                 root = container;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '⚙ Ayarlar'));
+                bar.appendChild(U.el('div', 'topbar__title', '⚙ Ajustes'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -748,8 +748,8 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Sec / Degistir</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Elegir / Cambiar</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 list = App.UI.VirtualList.create({

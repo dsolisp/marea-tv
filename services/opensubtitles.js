@@ -65,7 +65,7 @@
     function requireKey() {
         if (!apiKey()) {
             throw new App.AppError(App.ERR.AUTH,
-                'OpenSubtitles API anahtari girilmemis');
+                'No se ingresó la clave de la API de OpenSubtitles');
         }
     }
 
@@ -98,7 +98,7 @@
             App.Storage.setSecret(K_PASS, cfg.password || '');
             App.Storage.remove(K_TOKEN);      /* bilgiler degisti -> jetonu at */
             if (cfg.language) { App.Settings.set('subtitleSearchLang', cfg.language); }
-            log.info('OpenSubtitles yapilandirmasi kaydedildi');
+            log.info('Configuración de OpenSubtitles guardada');
         },
 
         clearConfig: function () {
@@ -123,7 +123,7 @@
             }
             if (!OS.hasAccount()) {
                 return Promise.reject(new App.AppError(App.ERR.AUTH,
-                    'OpenSubtitles kullanici adi/sifresi girilmemis'));
+                    'No se puso usuario ni contraseña de OpenSubtitles'));
             }
 
             return App.Http.request(BASE + '/login', {
@@ -141,7 +141,7 @@
                     throw new App.AppError(App.ERR.AUTH, 'jeton alinamadi');
                 }
                 App.Storage.trySet(K_TOKEN, { token: d.token, at: Date.now() });
-                log.info('OpenSubtitles oturumu acildi');
+                log.info('Sesión de OpenSubtitles abierta');
                 return d.token;
             });
         },
@@ -167,9 +167,9 @@
             if (q.season || q.episode) { params.type = 'episode'; }
 
             var url = BASE + '/subtitles?' + U.buildQuery(params);
-            log.info('arama:', params.query,
+            log.info('búsqueda:', params.query,
                      params.season_number ? ('S' + params.season_number + 'B' + params.episode_number) : '',
-                     '| dil:', params.languages);
+                     '| idioma:', params.languages);
 
             return App.Http.request(url, {
                 method: 'GET',
@@ -179,7 +179,7 @@
             }).then(function (res) {
                 var d;
                 try { d = JSON.parse(res.text); }
-                catch (e) { throw new App.AppError(App.ERR.PARSE, 'arama yaniti okunamadi'); }
+                catch (e) { throw new App.AppError(App.ERR.PARSE, 'no se pudo leer la respuesta de búsqueda'); }
                 return normalizeResults(d);
             });
         },
@@ -216,14 +216,14 @@
             }).then(function (res) {
                 var d;
                 try { d = JSON.parse(res.text); }
-                catch (e) { throw new App.AppError(App.ERR.PARSE, 'indirme yaniti okunamadi'); }
+                catch (e) { throw new App.AppError(App.ERR.PARSE, 'no se pudo leer la respuesta de descarga'); }
 
                 if (!d || !d.link) {
-                    var msg = (d && d.message) || 'indirme baglantisi alinamadi';
+                    var msg = (d && d.message) || 'no se pudo obtener el enlace de descarga';
                     /* Kota dolduysa servis bunu mesajda bildirir */
                     if (/quota|limit/i.test(msg)) {
                         throw new App.AppError(App.ERR.HTTP,
-                            'gunluk indirme kotasi doldu' +
+                            'se agotó la cuota diaria de descargas' +
                             (OS.hasAccount() ? '' : ' (hesap girerseniz kota artar)') +
                             ': ' + msg);
                     }
@@ -231,16 +231,16 @@
                 }
 
                 var remaining = (d.remaining !== undefined) ? d.remaining : null;
-                var fileName = d.file_name || 'altyazi.srt';
+                var fileName = d.file_name || 'subtítulo.srt';
 
                 /* Dosyanin kendisi ayri bir adresten cekilir (Api-Key gerekmez) */
                 return App.Http.getText(d.link, { timeout: 30000, retries: 1 })
                     .then(function (text) {
                         if (!text || text.length < 20) {
-                            throw new App.AppError(App.ERR.EMPTY, 'altyazi dosyasi bos');
+                            throw new App.AppError(App.ERR.EMPTY, 'el archivo de subtítulos está vacío');
                         }
-                        log.info('altyazi indirildi:', fileName,
-                                 '| kalan hak:', remaining);
+                        log.info('subtítulo descargado:', fileName,
+                                 '| descargas restantes:', remaining);
                         return { text: text, fileName: fileName, remaining: remaining };
                     });
             });
@@ -255,7 +255,7 @@
 
             if (item.type === 'episode') {
                 /* Sirasiyla: ogenin dizi adi -> disaridan verilen ad ->
-                   ogenin kendi adi. Sonuncusu cogu zaman "Bolum 1" gibi
+                   ogenin kendi adi. Sonuncusu cogu zaman "Episodio 1" gibi
                    yalnizca bolum etiketidir; o durumda arama YAPILMAZ. */
                 var name = item.seriesName || fallbackTitle || item.name || '';
                 var q = cleanTitle(name);
@@ -287,7 +287,7 @@
     };
 
     /**
-     * Metin YALNIZCA bir bolum etiketi mi? ("Bolum 1", "S01E02", "3")
+     * Metin YALNIZCA bir bolum etiketi mi? ("Episodio 1", "S01E02", "3")
      * Boyle bir metinle arama yapmak anlamsizdir; dizi adi gerekir.
      */
     function isEpisodeLabelOnly(t) {

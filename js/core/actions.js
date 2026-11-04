@@ -1,6 +1,6 @@
 /* ============================================================
    js/core/actions.js
-   Ekranlar arasi ortak eylemler - "bir icerik secildiginde ne olur"
+   Ekranlar arasi ortak eylemler - "qué pasa cuando se elige un contenido"
    mantiginin tek yerde toplanmasi.
    ============================================================ */
 (function (App) {
@@ -30,8 +30,8 @@
                 var sec = App.History.resumeOf(item.key);
                 if (sec > 0) {
                     App.UI.Modal.choose(item.name, [
-                        { label: 'Kaldigin yerden devam et  (' + U.duration(sec) + ')', value: 'resume', icon: '▶' },
-                        { label: 'Bastan oynat', value: 'play', icon: '⏮' }
+                        { label: 'Continuar donde quedaste  (' + U.duration(sec) + ')', value: 'resume', icon: '▶' },
+                        { label: 'Reproducir desde el inicio', value: 'play', icon: '⏮' }
                     ]).then(function (choice) {
                         if (!choice) { return; }
                         App.Router.go('player', {
@@ -52,11 +52,11 @@
         /** Icerik turunun okunabilir adi */
         typeName: function (type) {
             return ({
-                live: 'Kanal',
-                movie: 'Film',
-                series: 'Dizi',
-                episode: 'Bolum'
-            })[type] || 'Icerik';
+                live: 'Canal',
+                movie: 'Película',
+                series: 'Serie',
+                episode: 'Episodio'
+            })[type] || 'Contenido';
         },
 
         typeGlyph: function (type) {

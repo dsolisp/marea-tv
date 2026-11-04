@@ -20,14 +20,14 @@
         var cards = [];
 
         var DEFS = [
-            { id: 'live', title: 'Canli TV', desc: 'Kanallar ve program rehberi', glyph: '📡', view: 'live' },
-            { id: 'movies', title: 'Filmler', desc: 'Film arsivi', glyph: '🎬', view: 'movies' },
-            { id: 'series', title: 'Diziler', desc: 'Sezon ve bolumler', glyph: '📺', view: 'series' },
-            { id: 'favorites', title: 'Favoriler', desc: 'Kaydettikleriniz', glyph: '⭐', view: 'favorites' },
-            { id: 'recent', title: 'Son Izlenenler', desc: 'Kaldiginiz yerden devam', glyph: '🕒', view: 'recent' },
-            { id: 'search', title: 'Arama', desc: 'Kanal, film, dizi ara', glyph: '🔍', view: 'search' },
-            { id: 'playlists', title: 'Playlistler', desc: 'Kayitli listeler arasi gecis', glyph: '📄', view: 'playlists' },
-            { id: 'settings', title: 'Ayarlar', desc: 'Hesap ve oynatici', glyph: '⚙', view: 'settings' }
+            { id: 'live', title: 'Canli TV', desc: 'Canales y guía de programación', glyph: '📡', view: 'live' },
+            { id: 'movies', title: 'Películas', desc: 'Catálogo de películas', glyph: '🎬', view: 'movies' },
+            { id: 'series', title: 'Series', desc: 'Temporadas y episodios', glyph: '📺', view: 'series' },
+            { id: 'favorites', title: 'Favoritos', desc: 'Kaydettikleriniz', glyph: '⭐', view: 'favorites' },
+            { id: 'recent', title: 'Son Izlenenler', desc: 'Continuar donde quedaste', glyph: '🕒', view: 'recent' },
+            { id: 'search', title: 'Buscar', desc: 'Buscar canal, película o serie', glyph: '🔍', view: 'search' },
+            { id: 'playlists', title: 'Playlistler', desc: 'Cambio entre listas guardadas', glyph: '📄', view: 'playlists' },
+            { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', glyph: '⚙', view: 'settings' }
         ];
 
         function tickClock() {
@@ -42,7 +42,7 @@
 
             if (p.type === 'm3u') {
                 var st = App.Content.stats();
-                return 'M3U Listesi' + (st ? '  •  ' + st.items + ' oge  •  ' + st.groups + ' grup' : '');
+                return 'Lista M3U' + (st ? '  •  ' + st.items + ' oge  •  ' + st.groups + ' grup' : '');
             }
 
             var ui = App.Profile.getUserInfo();
@@ -52,15 +52,15 @@
             if (ui.expiresAt) {
                 parts.push('Bitis: ' + U.ddmmyyyy(ui.expiresAt));
                 if (ui.daysLeft !== null && ui.daysLeft <= 7) {
-                    parts.push(ui.daysLeft > 0 ? (ui.daysLeft + ' gun kaldi') : 'SURESI DOLMUS');
+                    parts.push(ui.daysLeft > 0 ? (ui.daysLeft + ' gun kaldi') : 'VENCIDA');
                 }
             } else {
                 parts.push('Sinirsiz');
             }
             if (ui.maxConnections) {
-                parts.push('Baglanti: ' + ui.activeConnections + '/' + ui.maxConnections);
+                parts.push('Conexión:  ' + ui.activeConnections + '/' + ui.maxConnections);
             }
-            if (ui.isTrial) { parts.push('Deneme hesabi'); }
+            if (ui.isTrial) { parts.push('Cuenta de prueba'); }
             return parts.join('  •  ');
         }
 
@@ -75,10 +75,10 @@
             }
             if (def.id === 'playlists') {
                 var c = App.Profiles.count();
-                return c > 1 ? (c + ' liste') : '';
+                return c > 1 ? (c + ' lista') : '';
             }
-            if (def.id === 'series' && !App.Content.supports('series')) { return 'Bulunamadi'; }
-            if (def.id === 'movies' && !App.Content.supports('movies')) { return 'Bulunamadi'; }
+            if (def.id === 'series' && !App.Content.supports('series')) { return 'No encontrado'; }
+            if (def.id === 'movies' && !App.Content.supports('movies')) { return 'No encontrado'; }
             return '';
         }
 
@@ -113,15 +113,15 @@
         function open(def) {
             /* M3U kaynaginda dizi/film olmayabilir - kullaniciya net mesaj */
             if (def.id === 'series' && !App.Content.supports('series')) {
-                App.UI.Modal.alert('Dizi bulunamadi',
-                    'Bu kaynakta dizi icerigi tespit edilemedi.\n\n' +
-                    'M3U listelerinde bolumler "Dizi Adi S01 E05" gibi bir kalipla\n' +
-                    'adlandirilmissa otomatik olarak dizilere gruplanir.');
+                App.UI.Modal.alert('No se encontraron series',
+                    'No se detectó contenido de series en esta fuente.\n\n' +
+                    'En listas M3U, si los episodios vienen con un patrón como "Nombre Serie S01 E05"\n' +
+                    'vienen con ese patrón, se agrupan solas en series.');
                 return;
             }
             if (def.id === 'movies' && !App.Content.supports('movies')) {
-                App.UI.Modal.alert('Film bulunamadi',
-                    'Yuklu playlist icinde film (VOD) icerigi tespit edilemedi.');
+                App.UI.Modal.alert('No se encontraron películas',
+                    'No se detectaron películas (VOD) en la lista cargada.');
                 return;
             }
             App.Router.go(def.view);
@@ -182,7 +182,7 @@
                 if (p && p.type === 'xtream' && p.username) { name = ', ' + p.username; }
                 hero.appendChild(U.el('div', 'home__hello', 'Hos geldiniz' + name));
                 hero.appendChild(U.el('div', 'home__acct',
-                    'Bir bolum secmek icin yon tuslarini, acmak icin OK tusunu kullanin.'));
+                    'Mueve con las flechas y abre con OK.'));
                 body.appendChild(hero);
 
                 body.appendChild(buildCards());
@@ -191,10 +191,10 @@
                 /* --- Alt ipuclari --- */
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Ac</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Cikis</span>' +
-                    '<span class="hint"><span class="hint__key">KIRMIZI</span> Yenile</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Ara</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Abrir</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Salir</span>' +
+                    '<span class="hint"><span class="hint__key">ROJO</span> Actualizar</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Buscar</span>';
                 root.appendChild(hints);
 
                 tickClock();
@@ -215,11 +215,11 @@
 
             onKey: function (code) {
                 if (code === KEY.RED) {
-                    App.UI.Loading.show('Liste yenileniyor...', { delay: 0 });
+                    App.UI.Loading.show('Actualizando lista...', { delay: 0 });
                     App.Content.refresh(function (t) { App.UI.Loading.setProgress(t); })
                         .then(function () {
                             App.UI.Loading.hide(true);
-                            App.UI.Toast.success('Icerik yenilendi');
+                            App.UI.Toast.success('Contenido actualizado');
                             refreshBadges();
                         }, function (err) {
                             App.UI.Loading.hide(true);

@@ -51,7 +51,7 @@
         var id = newId();
         var entry = {
             id: id,
-            name: old.name || (old.type === 'xtream' ? (old.username || 'Xtream') : 'M3U Listesi'),
+            name: old.name || (old.type === 'xtream' ? (old.username || 'Xtream') : 'Lista M3U'),
             type: old.type,
             host: old.host || '',
             username: old.username || '',
@@ -72,7 +72,7 @@
         App.Storage.remove(K_OLD_SECRET);
         App.Storage.remove(K_OLD_USERINFO);
 
-        log.info('eski profil yeni playlist listesine tasindi');
+        log.info('el perfil anterior pasó a la lista nueva');
         return true;
     }
 
@@ -138,7 +138,7 @@
             var entry = {
                 id: id,
                 name: (p.name || '').trim() ||
-                      (p.type === 'xtream' ? (p.username || 'Xtream Hesabi') : 'M3U Listesi'),
+                      (p.type === 'xtream' ? (p.username || 'Cuenta Xtream') : 'Lista M3U'),
                 type: p.type,
                 host: p.type === 'xtream' ? U.normalizeHost(p.host) : '',
                 username: p.username || '',
@@ -156,7 +156,7 @@
                 App.Storage.setSecret(K_SECRET + id, p.password || '');
             }
             activeCache = null;
-            log.info(isNew ? 'playlist eklendi:' : 'playlist guncellendi:', entry.name);
+            log.info(isNew ? 'lista agregada:' : 'playlist guncellendi:', entry.name);
             return id;
         },
 

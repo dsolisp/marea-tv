@@ -100,7 +100,7 @@
         function renderSide(item) {
             U.empty(sideEl);
             if (!item) {
-                sideEl.appendChild(U.el('div', 'empty__desc', 'Kanal secin'));
+                sideEl.appendChild(U.el('div', 'empty__desc', 'Elige un canal'));
                 return;
             }
 
@@ -115,12 +115,12 @@
                 if (categories[i].id === item.categoryId) { catName = categories[i].name; }
             }
             sideEl.appendChild(U.el('div', 'side__cat',
-                (item.num ? ('Kanal ' + item.num + '  •  ') : '') + (catName || '')));
+                (item.num ? ('Canal ' + item.num + '  •  ') : '') + (catName || '')));
 
             var epgWrap = U.el('div', '');
             epgWrap.setAttribute('data-epg', '1');
             epgWrap.appendChild(U.el('div', 'side__sec', 'Program Rehberi'));
-            epgWrap.appendChild(U.el('div', 'side__prog', 'Yukleniyor...'));
+            epgWrap.appendChild(U.el('div', 'side__prog', 'Cargando...'));
             sideEl.appendChild(epgWrap);
 
             if (App.Favorites.has(item)) {
@@ -135,7 +135,7 @@
             wrap.appendChild(U.el('div', 'side__sec', 'Simdi'));
 
             if (!nn || !nn.now) {
-                wrap.appendChild(U.el('div', 'side__prog c-mute', 'Program bilgisi bulunamadi'));
+                wrap.appendChild(U.el('div', 'side__prog c-mute', 'No hay información del programa'));
             } else {
                 wrap.appendChild(U.el('div', 'side__prog', nn.now.title));
                 wrap.appendChild(U.el('div', 'side__time', App.EPG.timeRange(nn.now)));
@@ -154,7 +154,7 @@
             }
 
             if (nn && nn.next) {
-                wrap.appendChild(U.el('div', 'side__sec', 'Sonraki'));
+                wrap.appendChild(U.el('div', 'side__sec', 'Siguiente'));
                 wrap.appendChild(U.el('div', 'side__next', nn.next.title));
                 wrap.appendChild(U.el('div', 'side__time', App.EPG.timeRange(nn.next)));
             }
@@ -186,9 +186,9 @@
             return App.Content.getLiveCategories().then(function (cats) {
                 categories = cats.slice();
                 /* Favoriler sanal kategorisi */
-                /* "Tum Kanallar" ilk sirada kalmali; Favoriler onun ARDINA eklenir.
+                /* "Todos los canales" ilk sirada kalmali; Favoriler onun ARDINA eklenir.
                    Aksi halde uygulamayi ilk acan kullanici bos bir liste gorur. */
-                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Favoriler' });
+                categories.splice(1, 0, { id: App.Content.FAV_ID, name: '★ Favoritos' });
                 catList.setItems(categories, { silent: true });
 
                 var lastId = App.Storage.get(K_LAST_CAT, null);
@@ -207,7 +207,7 @@
             if (!cat) { return Promise.resolve(); }
             App.Storage.trySet(K_LAST_CAT, cat.id);
             loadedCatId = cat.id;
-            chHeadEl.textContent = 'Kanallar  —  ' + cat.name;
+            chHeadEl.textContent = 'CANALES  —    ' + cat.name;
 
             App.UI.ImageLoader.flush();
 
@@ -219,10 +219,10 @@
 
             /* ONEMLI: Liste BOSALTILMAZ.
                Onceden her kategori degisiminde liste once bosaltilip
-               "Yukleniyor..." gosteriliyordu; bu, hizli gezinirken
+               "Cargando..." gosteriliyordu; bu, hizli gezinirken
                titremeye ve odagin kaybolmasina yol aciyordu. Artik eski
                icerik yerinde kalir, yalnizca baslikta durum belirtilir. */
-            chHeadEl.textContent += '  •  yukleniyor...';
+            chHeadEl.textContent += '  •  cargando...';
 
             return App.Content.getLiveChannels(cat.id).then(function (list) {
                 if (destroyed) { return; }
@@ -231,7 +231,7 @@
             }, function (err) {
                 if (destroyed) { return; }
                 var e = App.AppError.wrap(err);
-                log.error('kanal listesi', e.code, e.detail);
+                log.error('lista de canales', e.code, e.detail);
                 loadedCatId = null;      /* tekrar denenebilsin */
                 allChannels = [];
                 channels = [];
@@ -239,13 +239,13 @@
                     emptyText: e.message.split('\n')[0],
                     emptyIcon: '⚠'
                 });
-                App.UI.Toast.fromError(e, 'Kanallar yuklenemedi:');
+                App.UI.Toast.fromError(e, 'No se pudieron cargar los canales:');
             });
         }
 
         /**
          * Arama kutusundaki metne gore kanallari suzer ve listeyi tazeler.
-         * Turkce karakter duyarsizdir: "guclu" ile "GÜÇLÜ" eslesir.
+         * Turkce karakter duyarsizdir: "guclu" ile "FUERTE" eslesir.
          * Oynatici baglami da (kanal degistirme) EKRANDA GORUNEN listedir.
          */
         function applyFilter() {
@@ -264,12 +264,12 @@
             }
 
             chList.setItems(channels, {
-                emptyText: q ? ('"' + raw + '" icin kanal bulunamadi') : 'Bu kategoride kanal yok',
+                emptyText: q ? ('"' + raw + '" no tiene canales') : 'No hay canales en esta categoría',
                 emptyIcon: q ? '🔍' : '📭'
             });
 
             var cat = catList && catList.getItem();
-            chHeadEl.textContent = 'Kanallar  —  ' + ((cat && cat.name) || '') +
+            chHeadEl.textContent = 'CANALES  —    ' + ((cat && cat.name) || '') +
                 '  (' + channels.length + (q ? (' / ' + allChannels.length) : '') + ')';
 
             var cur = chList.getItem();
@@ -313,7 +313,7 @@
             var item = chList && chList.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? ('★ ' + item.name + ' favorilere eklendi')
+            App.UI.Toast.info(on ? ('★ ' + item.name + ' agregado a favoritos')
                                  : (item.name + ' favorilerden cikarildi'));
             chList.refreshIndex(chList.getIndex());
             renderSide(item);
@@ -348,7 +348,7 @@
                     chList.setIndex(n - 1, { jump: true });
                     found = n - 1;
                 }
-                if (found === -1) { App.UI.Toast.warn(n + ' numarali kanal bulunamadi'); }
+                if (found === -1) { App.UI.Toast.warn(n + ' no se encontró el canal número'); }
                 else { App.Nav.focus(chHost); }
             }, 1200);
         }
@@ -388,12 +388,12 @@
                 /* Kanallar (+ kolon ici arama) */
                 var colCh = U.el('div', 'col col--channels');
                 var chHead = U.el('div', 'col__head');
-                chHeadEl = U.el('span', 'col__title', 'KANALLAR');
+                chHeadEl = U.el('span', 'col__title', 'CANALES');
                 chHead.appendChild(chHeadEl);
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Bu kategoride ara...',
+                    placeholder: '🔍  Buscar en esta categoría...',
                     onChange: function () { applyFilter(); },
                     onSubmit: function () {
                         applyFilter();
@@ -410,7 +410,7 @@
 
                 /* EPG paneli */
                 var colSide = U.el('div', 'col col--side');
-                colSide.appendChild(U.el('div', 'col__head', 'KANAL BILGISI'));
+                colSide.appendChild(U.el('div', 'col__head', 'DATOS DEL CANAL'));
                 var sideBody = U.el('div', 'col__body');
                 sideEl = U.el('div', 'side');
                 sideBody.appendChild(sideEl);
@@ -423,12 +423,12 @@
                 /* --- Ipuclari --- */
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Izle</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Favori</span>' +
-                    '<span class="hint"><span class="hint__key">0-9</span> Kanal no</span>' +
-                    '<span class="hint"><span class="hint__key">▲</span> Kategoride ara</span>' +
-                    '<span class="hint"><span class="hint__key">CH+/-</span> Sayfa</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Ver</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
+                    '<span class="hint"><span class="hint__key">0-9</span> N.º de canal</span>' +
+                    '<span class="hint"><span class="hint__key">▲</span> Buscar en la categoría</span>' +
+                    '<span class="hint"><span class="hint__key">CH+/-</span> Página</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 /* --- Sanal listeler --- */
@@ -443,7 +443,7 @@
                         if (dir === 'right') { selectCategory(catList.getItem()); return true; }
                         return false;
                     },
-                    emptyText: 'Kategori bulunamadi'
+                    emptyText: 'No se encontraron categorías'
                 });
 
                 chList = App.UI.VirtualList.create({
@@ -461,7 +461,7 @@
                         if (dir === 'up') { filterField.focusBox(); return true; }
                         return true;   /* saga cikis yok - odak kaymasin */
                     },
-                    emptyText: 'Kanal bulunamadi'
+                    emptyText: 'No se encontraron canales'
                 });
 
                 App.Nav.bind(catHost, function () { catList.select(); }, {
@@ -477,10 +477,10 @@
                 App.Bus.on('favorites:change', onFavChange);
 
                 /* Veri yuklemesi router gecisini BLOKLAMAZ: ekran hemen acilir,
-                   liste "Yukleniyor..." gosterir. Boylece yavas bir sunucuda
+                   liste "Cargando..." gosterir. Boylece yavas bir sunucuda
                    kullanici RETURN ile hemen geri donebilir. */
                 App.Nav.focus(chHost);
-                App.UI.Loading.show('Kategoriler yukleniyor...');
+                App.UI.Loading.show('Cargando categorías...');
                 loadCategories().then(function () {
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
@@ -490,10 +490,10 @@
                     App.UI.Loading.hide();
                     if (destroyed) { return; }
                     var e = App.AppError.wrap(err);
-                    App.UI.Modal.retry('Kanallar yuklenemedi', e.message)
+                    App.UI.Modal.retry('No se pudieron cargar los canales', e.message)
                         .then(function (c) {
                             if (c === 'retry') {
-                                App.UI.Loading.show('Yeniden deneniyor...');
+                                App.UI.Loading.show('Reintentando...');
                                 loadCategories().then(function () { App.UI.Loading.hide(); },
                                                       function () { App.UI.Loading.hide(); App.Router.back(); });
                             } else {
@@ -530,7 +530,7 @@
                     var cat = catList.getItem();
                     if (!cat) { return true; }
                     if (cat.id === App.Content.FAV_ID) { loadChannels(cat); return true; }
-                    App.UI.Loading.show('Kanallar yenileniyor...');
+                    App.UI.Loading.show('Actualizando canales...');
                     App.Content.getLiveChannels(cat.id, true).then(function (list) {
                         App.UI.Loading.hide();
                         if (destroyed) { return; }
@@ -538,7 +538,7 @@
                            (hata firlatiyordu) ve arama filtresi yok sayiliyordu. */
                         allChannels = list || [];
                         applyFilter();
-                        App.UI.Toast.success('Kanal listesi yenilendi');
+                        App.UI.Toast.success('Lista de canales actualizada');
                     }, function (err) {
                         App.UI.Loading.hide();
                         App.UI.Toast.fromError(err, 'Yenilenemedi:');

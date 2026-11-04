@@ -54,13 +54,13 @@
 
         function save() {
             if (!f.apiKey.getValue()) {
-                App.UI.Modal.alert('API anahtari gerekli',
-                    'Altyazi aramak icin OpenSubtitles API anahtari zorunludur.\n\n' +
-                    'Nasil alinir:\n' +
-                    '1. opensubtitles.com adresinde ucretsiz hesap acin\n' +
-                    '2. Giris yapip Hesabim > API Consumers bolumune girin\n' +
-                    '3. "New Consumer" ile bir anahtar olusturun\n' +
-                    '4. Olusan anahtari buraya yapistirin');
+                App.UI.Modal.alert('Hace falta la clave de API',
+                    'Para buscar subtítulos hace falta una API key de OpenSubtitles.\n\n' +
+                    'Como obtenerla:\n\n' +
+                    '1. Crea una cuenta gratis en opensubtitles.com\n' +
+                    '2. Entra y ve a Mi cuenta > API Consumers\n' +
+                    '3. Crea una key con "New Consumer"\n' +
+                    '4. Pega aquí la clave que aparece');
                 return;
             }
 
@@ -74,47 +74,47 @@
             /* Hesap girilmediyse de calisir; yalnizca kota daha dusuktur. */
             if (!App.OpenSubtitles.hasAccount()) {
                 App.UI.Toast.success(
-                    'Kaydedildi. Artik oynaticida SARI tusla altyazi indirebilirsiniz. ' +
-                    '(Kullanici adi/sifre girerseniz gunluk kotaniz artar.)', 7000);
+                    'Guardado. Ya puedes descargar subtítulos con AMARILLO en el reproductor. ' +
+                    '(Si agregas usuario y contraseña, tu cuota diaria sube.)', 7000);
                 App.Router.back();
                 return;
             }
 
-            App.UI.Loading.show('Hesap dogrulaniyor...', { delay: 0 });
+            App.UI.Loading.show('Verificando cuenta...', { delay: 0 });
             App.OpenSubtitles.login(true).then(function () {
                 App.UI.Loading.hide(true);
-                App.UI.Toast.success('OpenSubtitles hesabi dogrulandi');
+                App.UI.Toast.success('Cuenta de OpenSubtitles verificada');
                 App.Router.back();
             }, function (err) {
                 App.UI.Loading.hide(true);
                 var e = App.AppError.wrap(err);
                 App.UI.Modal.alert('Dogrulanamadi',
                     e.message + '\n\n' +
-                    'API anahtarini, kullanici adini ve sifreyi kontrol edin.' +
+                    'Revisa la API key, el usuario y la contraseña.' +
                     (e.detail ? '\n\n(' + e.detail + ')' : ''));
             });
         }
 
         function clearAll() {
-            App.UI.Modal.confirm('Bilgiler silinsin mi?',
-                'API anahtari, kullanici adi ve sifre silinecek.',
-                { danger: true, okText: 'Sil' }).then(function (yes) {
+            App.UI.Modal.confirm('¿Borrar los datos?',
+                'Se borrarán la API key, el usuario y la contraseña.',
+                { danger: true, okText: 'Borrar' }).then(function (yes) {
                     if (!yes) { return; }
                     App.OpenSubtitles.clearConfig();
-                    App.UI.Toast.info('Altyazi servisi bilgileri silindi');
+                    App.UI.Toast.info('Datos del servicio de subtítulos borrados');
                     App.Router.back();
                 });
         }
 
         return {
             id: 'opensubtitles',
-            title: 'Altyazi Servisi',
+            title: 'Servicio de subtítulos',
 
             mount: function (container) {
                 root = container;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '💬 Altyazi Servisi'));
+                bar.appendChild(U.el('div', 'topbar__title', '💬 Servicio de subtítulos'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -127,15 +127,15 @@
 
                 aside.appendChild(U.el('div', 't-h1', 'OpenSubtitles'));
                 aside.appendChild(U.el('div', 'login__sub',
-                    'Kaynaktaki altyazi bozuk veya eksik oldugunda internetten altyazi ' +
-                    'indirebilmek icin kullanilir. Yalnizca API ANAHTARI yeterlidir; ' +
-                    'bir kez girilir, bilgiler bu televizyonda saklanir.'));
+                    'Cuando el subtítulo de la fuente falla o falta, busca subtítulos ' +
+                    'se usa para descargar. Con la API KEY basta; ' +
+                    'se pide una sola vez y los datos se guardan en este televisor.'));
 
                 aside.appendChild(U.el('div', 'login__tip',
-                    'Anahtar nasil alinir (bir defalik, ucretsiz): opensubtitles.com adresinde ' +
-                    'hesap acin > Hesabim > API Consumers > "New Consumer" > cikan API Key\'i ' +
-                    'buraya yapistirin. Kullanici adi ve sifre ZORUNLU DEGILDIR; girerseniz ' +
-                    'gunluk indirme kotaniz artar.'));
+                    'Cómo obtener la clave (una sola vez, gratis): en opensubtitles.com  ' +
+                    'crea una cuenta > Mi cuenta > API Consumers > "New Consumer" > la API Key ' +
+                    'pégalo aquí. Usuario y contraseña son OPCIONALES; si los pones  ' +
+                    'sube tu cuota diaria de descargas.'));
                 card.appendChild(aside);
 
                 f.apiKey = App.UI.Field.create({
@@ -144,12 +144,12 @@
                     isDefault: true
                 });
                 f.username = App.UI.Field.create({
-                    label: 'Kullanici Adi  -  istege bagli',
-                    placeholder: 'opensubtitles.com kullanici adiniz',
-                    hint: 'Bos birakabilirsiniz. Girerseniz gunluk indirme kotaniz artar.'
+                    label: 'Usuario  -  opcional',
+                    placeholder: 'tu usuario de opensubtitles.com',
+                    hint: 'Puedes dejarlo vacío. Si lo llenas, sube tu cuota diaria de descargas.'
                 });
                 f.password = App.UI.Field.create({
-                    label: 'Sifre  -  istege bagli',
+                    label: 'Contraseña  -  opcional',
                     placeholder: 'Sifreniz',
                     type: 'password',
                     onSubmit: save
@@ -166,15 +166,15 @@
                 App.Nav.bind(eyeRow, function () {
                     var secret = !f.password.isSecret();
                     f.password.setSecret(secret);
-                    eyeLbl.textContent = secret ? '👁  Sifreyi goster' : '🙈  Sifreyi gizle';
+                    eyeLbl.textContent = secret ? '👁  Mostrar contraseña' : '🙈  Ocultar contraseña';
                 });
                 main.appendChild(eyeRow);
 
                 /* Arama dili (OK ile siradaki dile gecer) */
                 langRow = U.el('div', 'srow');
                 var langText = U.el('div', 'srow__text');
-                langText.appendChild(U.el('div', 'srow__title', 'Altyazi Dili'));
-                langText.appendChild(U.el('div', 'srow__desc', 'Degistirmek icin OK'));
+                langText.appendChild(U.el('div', 'srow__title', 'Idioma de subtítulos'));
+                langText.appendChild(U.el('div', 'srow__desc', 'OK para cambiar'));
                 langRow.appendChild(langText);
                 langRow.appendChild(U.el('div', 'srow__value', ''));
                 App.Nav.bind(langRow, cycleLang);
@@ -182,9 +182,9 @@
 
                 /* Dugmeler */
                 var actions = U.el('div', 'login__actions');
-                var btnSave = U.el('button', 'btn btn--primary', 'Kaydet ve Dogrula');
+                var btnSave = U.el('button', 'btn btn--primary', 'Guardar y verificar');
                 App.Nav.bind(btnSave, save);
-                var btnClear = U.el('button', 'btn btn--danger', 'Bilgileri Sil');
+                var btnClear = U.el('button', 'btn btn--danger', 'Borrar datos');
                 App.Nav.bind(btnClear, clearAll);
                 actions.appendChild(btnSave);
                 actions.appendChild(btnClear);
@@ -196,8 +196,8 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Yaziyi duzenle</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Editar texto</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 /* Kayitli degerleri doldur */

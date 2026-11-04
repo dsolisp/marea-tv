@@ -135,7 +135,7 @@
                 var retryable = (err.code === App.ERR.TIMEOUT || err.code === App.ERR.NETWORK ||
                                  (err.code === App.ERR.HTTP && err.status >= 500));
                 if (retryable && attempt <= opts.retries) {
-                    log.warn('yeniden deneniyor (' + attempt + '/' + opts.retries + ')', err.code, U.truncate(url, 90));
+                    log.warn('reintentando (' + attempt + '/' + opts.retries + ')', err.code, U.truncate(url, 90));
                     return new Promise(function (r) { setTimeout(r, opts.retryDelay); }).then(run);
                 }
                 log.error(err.code, err.detail, U.truncate(url, 110));
@@ -161,7 +161,7 @@
             return request(url, opts).then(function (r) {
                 var t = (r.text || '').trim();
                 if (!t) {
-                    throw new App.AppError(App.ERR.EMPTY, 'bos yanit');
+                    throw new App.AppError(App.ERR.EMPTY, 'respuesta vacía');
                 }
                 /* Bazi paneller basina BOM veya bosluk ekler */
                 if (t.charCodeAt(0) === 0xFEFF) { t = t.substr(1); }
@@ -170,7 +170,7 @@
                 } catch (e) {
                     /* HTML dondu mu? */
                     if (t.charAt(0) === '<') {
-                        throw new App.AppError(App.ERR.PARSE, 'JSON yerine HTML dondu');
+                        throw new App.AppError(App.ERR.PARSE, 'llegó HTML en vez de JSON');
                     }
                     throw new App.AppError(App.ERR.PARSE, 'JSON.parse: ' + (e && e.message));
                 }
@@ -190,7 +190,7 @@
                 var x = activeRequests.pop();
                 try { x.abort(); } catch (e) { /* yoksay */ }
             }
-            if (n) { log.info(n + ' istek iptal edildi'); }
+            if (n) { log.info(n + ' solicitud cancelada'); }
         },
 
         isOnline: isOnline,

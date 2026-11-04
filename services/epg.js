@@ -9,7 +9,7 @@
 
    2) XMLTV (xmltv.php veya M3U'daki x-tvg-url) -> TUM kanallarin
       rehberi tek dosyada. 10-80 MB olabilir. Yalnizca kullanici
-      "EPG Yenile" derse veya M3U modunda indirilir.
+      "Actualizar guía" derse veya M3U modunda indirilir.
 
    XMLTV BELLEK STRATEJISI (TV'de RAM sinirlidir):
      - DOMParser KULLANILMAZ. 50 MB XML icin DOM agaci ~500 MB RAM
@@ -67,7 +67,7 @@
         };
     }
 
-    /** Bir program listesinde "su an" ve "sonraki" programi bulur */
+    /** Bir program listesinde "su an" ve "siguiente" programi bulur */
     function pickNowNext(list, atMs) {
         var now = atMs || Date.now();
         var cur = null, next = null;
@@ -109,7 +109,7 @@
                     .then(function (list2) { return pickNowNext(list2 || []); })
                     .catch(function (err) {
                         /* EPG bulunamamasi KRITIK DEGILDIR - sessizce bos don */
-                        log.debug('short_epg alinamadi', channel.id, App.AppError.wrap(err).code);
+                        log.debug('no se pudo obtener el short_epg', channel.id, App.AppError.wrap(err).code);
                         return { now: null, next: null, list: [] };
                     });
             }
@@ -133,7 +133,7 @@
             var onStatus = opts.onStatus || function () { };
 
             if (!url) {
-                return Promise.reject(new App.AppError(App.ERR.NOT_FOUND, 'EPG adresi tanimli degil'));
+                return Promise.reject(new App.AppError(App.ERR.NOT_FOUND, 'No hay dirección de EPG configurada'));
             }
 
             /* Ilgilenilen kanal kimlikleri (yoksa hepsi) */
@@ -145,7 +145,7 @@
                 }
             }
 
-            onStatus('EPG dosyasi indiriliyor...');
+            onStatus('Descargando archivo EPG...');
             var t0 = Date.now();
 
             return App.Http.getText(url, {
@@ -168,7 +168,7 @@
                     source: url,
                     ms: Date.now() - t0
                 };
-                log.info('XMLTV yuklendi:', indexMeta.channels, 'kanal /',
+                log.info('XMLTV cargado:', indexMeta.channels, 'canal / ',
                          indexMeta.programmes, 'program /', indexMeta.ms + 'ms');
                 App.Bus.emit('epg:loaded', indexMeta);
                 return indexMeta;
@@ -182,7 +182,7 @@
         parseXmltv: function (xml, wanted, onStatus) {
             return new Promise(function (resolve, reject) {
                 if (!xml || xml.indexOf('<tv') === -1) {
-                    return reject(new App.AppError(App.ERR.PARSE, 'gecerli bir XMLTV dosyasi degil'));
+                    return reject(new App.AppError(App.ERR.PARSE, 'no es un archivo XMLTV válido'));
                 }
 
                 var idx = {};

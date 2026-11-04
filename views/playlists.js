@@ -2,7 +2,7 @@
    views/playlists.js
    PLAYLISTLERIM  -  birden fazla hesap/liste kaydet ve aralarinda gec
 
-   Sol  : kayitli playlistler (+ "Yeni playlist ekle" satiri)
+   Sol  : kayitli playlistler (+ "Agregar lista" satiri)
    Sag  : secili playlistin bilgileri + QR KODU
 
    QR KODU NE ISE YARAR?
@@ -58,8 +58,8 @@
 
             if (item.__add) {
                 r.glyph.textContent = '➕';
-                r.name.textContent = 'Yeni playlist ekle';
-                r.sub.textContent = 'Xtream Codes hesabi veya M3U adresi';
+                r.name.textContent = 'Agregar lista';
+                r.sub.textContent = 'Cuenta Xtream Codes o dirección M3U';
                 r.mark.textContent = '';
                 return;
             }
@@ -81,10 +81,10 @@
             if (item.__add) {
                 var e = U.el('div', 'empty');
                 e.appendChild(U.el('div', 'empty__icon', '➕'));
-                e.appendChild(U.el('div', 'empty__title', 'Yeni playlist ekle'));
+                e.appendChild(U.el('div', 'empty__title', 'Agregar lista'));
                 e.appendChild(U.el('div', 'empty__desc',
-                    'Birden fazla hesap veya M3U listesi kaydedebilir, aralarinda ' +
-                    'tek tusla gecis yapabilirsiniz. Kayitli playlistler televizyonda saklanir.'));
+                    'Puedes guardar varias cuentas o listas M3U y cambiar entre ellas ' +
+                    'cambias de lista con una tecla. Las listas quedan guardadas en el televisor.'));
                 sideEl.appendChild(e);
                 return;
             }
@@ -94,14 +94,14 @@
             var info = {};
             info['Tur'] = item.type === 'xtream' ? 'Xtream Codes' : 'M3U Playlist';
             if (item.type === 'xtream') {
-                info['Sunucu'] = item.host;
-                info['Kullanici'] = item.username;
+                info['Servidor'] = item.host;
+                info['Usuario'] = item.username;
             } else {
                 info['Adres'] = U.truncate(item.m3uUrl, 60);
                 if (item.epgUrl) { info['EPG'] = U.truncate(item.epgUrl, 60); }
             }
-            info['Eklendi'] = U.ddmmyyyy(new Date(item.createdAt));
-            info['Durum'] = (item.id === App.Profiles.activeId()) ? 'Aktif' : 'Kayitli';
+            info['Agregado'] = U.ddmmyyyy(new Date(item.createdAt));
+            info['Durum'] = (item.id === App.Profiles.activeId()) ? 'Aktif' : 'Guardado';
 
             if (item.id === App.Profiles.activeId()) {
                 var ui = App.Profile.getUserInfo();
@@ -126,7 +126,7 @@
             sideEl.appendChild(box);
 
             if (!url) {
-                box.appendChild(U.el('div', 't-sm', 'Bu playlist icin paylasilabilir adres uretilemedi.'));
+                box.appendChild(U.el('div', 't-sm', 'No se pudo generar un enlace para compartir esta lista.'));
                 return;
             }
 
@@ -145,15 +145,15 @@
                 log.warn('QR uretilemedi', e && e.message);
                 U.empty(canvasWrap);
                 canvasWrap.appendChild(U.el('div', 't-sm c-danger',
-                    'Adres QR koda sigmayacak kadar uzun.'));
+                    'La dirección es muy larga para el código QR.'));
                 return;
             }
 
             box.appendChild(U.el('div', 't-xs',
-                'Telefonunuzun kamerasiyla okutun. Playlist adresi telefonunuza gecer; ' +
-                'baska bir cihazda kullanmak veya yedeklemek icin kaydedebilirsiniz.'));
+                'Escanea con la camara del telefono. La dirección de la lista pasa a tu telefono;  ' +
+                'puedes guardarlo para usarlo en otro equipo o como respaldo.'));
             box.appendChild(U.el('div', 't-xs c-gold',
-                '⚠  Bu kod kullanici adinizi ve sifrenizi icerir. Baskalarina gostermeyin.'));
+                '⚠  Este código incluye tu usuario y contraseña. No lo compartas.'));
         }
 
         /* ---------------- Veri ---------------- */
@@ -175,14 +175,14 @@
                 return;
             }
             if (item.id === App.Profiles.activeId() && App.Content.sourceType()) {
-                App.UI.Toast.info('Bu playlist zaten aktif');
+                App.UI.Toast.info('Esta lista ya está activa');
                 return;
             }
             activate(item);
         }
 
         function activate(item) {
-            App.UI.Loading.show('"' + item.name + '" yukleniyor...', { delay: 0 });
+            App.UI.Loading.show('"' + item.name + '" cargando...', { delay: 0 });
 
             App.Profiles.setActive(item.id);
             App.EPG.clear();
@@ -195,7 +195,7 @@
                     App.Profile.setUserInfo(res.userInfo);
                 }, function (err) {
                     /* Dogrulama basarisiz olsa da onbellekten calisabiliriz */
-                    log.warn('dogrulama basarisiz', App.AppError.wrap(err).code);
+                    log.warn('verificación fallida', App.AppError.wrap(err).code);
                     throw err;
                 });
             }).then(function () {
@@ -206,8 +206,8 @@
                 App.UI.Loading.hide(true);
                 var e = App.AppError.wrap(err);
                 App.UI.Modal.choose('Playlist acilamadi', [
-                    { label: 'Bilgileri duzenle', value: 'edit', icon: '✏' },
-                    { label: 'Tekrar dene', value: 'retry', icon: '🔄' },
+                    { label: 'Editar datos', value: 'edit', icon: '✏' },
+                    { label: 'Reintentar', value: 'retry', icon: '🔄' },
                     { label: 'Vazgec', value: 'cancel', icon: '✖' }
                 ], { message: item.name + '\n\n' + e.message }).then(function (c) {
                     if (c === 'edit') { App.Router.go('login', { editId: item.id }); }
@@ -227,15 +227,15 @@
             var item = list.getItem();
             if (!item || item.__add) { return; }
 
-            App.UI.Modal.confirm('Playlist silinsin mi?',
-                item.name + '\n\nBu playlistin kayitli bilgileri ve onbellegi silinecek.\n' +
-                'Favorileriniz ve izleme gecmisiniz korunur.',
-                { danger: true, okText: 'Sil' })
+            App.UI.Modal.confirm('¿Borrar la lista?',
+                item.name + '\n\nSe borrarán los datos guardados y la cache de esta lista.\n' +
+                'Tus favoritos y tu historial se mantienen.',
+                { danger: true, okText: 'Borrar' })
                 .then(function (yes) {
                     if (!yes) { return; }
                     var wasActive = (item.id === App.Profiles.activeId());
                     App.Profiles.remove(item.id);
-                    App.UI.Toast.info(item.name + ' silindi');
+                    App.UI.Toast.info(item.name + ' eliminada');
 
                     if (wasActive) {
                         var remaining = App.Profiles.list();
@@ -289,11 +289,11 @@
 
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Bu playliste gec</span>' +
-                    '<span class="hint"><span class="hint__key">YESIL</span> Yeni ekle</span>' +
-                    '<span class="hint"><span class="hint__key">SARI</span> Duzenle</span>' +
-                    '<span class="hint"><span class="hint__key">KIRMIZI</span> Sil</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Cambiar a esta lista</span>' +
+                    '<span class="hint"><span class="hint__key">VERDE</span> Agregar</span>' +
+                    '<span class="hint"><span class="hint__key">AMARILLO</span> Editar</span>' +
+                    '<span class="hint"><span class="hint__key">ROJO</span> Borrar</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
                 root.appendChild(hints);
 
                 list = App.UI.VirtualList.create({

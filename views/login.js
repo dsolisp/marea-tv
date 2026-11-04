@@ -4,7 +4,7 @@
      1) Xtream Codes : Server URL + Kullanici Adi + Sifre
      2) M3U / M3U8   : Playlist adresi (+ istege bagli EPG adresi)
 
-   Sifre varsayilan olarak GIZLIDIR; "Sifreyi goster" satiri ile
+   Sifre varsayilan olarak GIZLIDIR; "Mostrar contraseña" satiri ile
    acilip kapatilabilir.
 
    NOT: Bu dosyada hicbir gercek sunucu adresi veya ornek hesap
@@ -33,7 +33,7 @@
 
             var defs = [
                 { id: 'xtream', label: 'Xtream Codes' },
-                { id: 'm3u', label: 'M3U / M3U8 Liste' }
+                { id: 'm3u', label: 'Lista M3U / M3U8' }
             ];
 
             for (var i = 0; i < defs.length; i++) {
@@ -63,21 +63,21 @@
             p.setAttribute('data-pane', 'xtream');
 
             f.host = App.UI.Field.create({
-                label: 'Sunucu Adresi',
+                label: 'Dirección del servidor',
                 placeholder: 'http://SERVER:PORT',
-                hint: 'Ornek bicim: http://sunucu-adresi:8080  (http:// yazmazsaniz otomatik eklenir)',
+                hint: 'Ejemplo: http://mi-servidor:8080  (si no escribes http:// se agrega solo)',
                 name: 'host',
                 isDefault: true
             });
 
             f.username = App.UI.Field.create({
-                label: 'Kullanici Adi',
+                label: 'Usuario',
                 placeholder: 'USERNAME',
                 name: 'username'
             });
 
             f.password = App.UI.Field.create({
-                label: 'Sifre',
+                label: 'Contraseña',
                 placeholder: 'PASSWORD',
                 type: 'password',
                 name: 'password',
@@ -97,7 +97,7 @@
             App.Nav.bind(showPassRow, function () {
                 var nowSecret = !f.password.isSecret();
                 f.password.setSecret(nowSecret);
-                lbl.textContent = nowSecret ? ' Sifreyi goster' : ' Sifreyi gizle';
+                lbl.textContent = nowSecret ? ' Mostrar contraseña' : ' Ocultar contraseña';
                 eye.textContent = nowSecret ? '👁' : '🙈';
             });
             p.appendChild(showPassRow);
@@ -110,16 +110,16 @@
             p.setAttribute('data-pane', 'm3u');
 
             f.m3uUrl = App.UI.Field.create({
-                label: 'M3U / M3U8 Playlist Adresi',
+                label: 'Dirección de la lista M3U / M3U8',
                 placeholder: 'http://SERVER:PORT/get.php?username=USERNAME&password=PASSWORD&type=m3u_plus',
-                hint: 'Saglayicinizin verdigi tam playlist baglantisini girin.',
+                hint: 'Escribe la dirección completa de la lista que te dio tu proveedor.',
                 name: 'm3uUrl'
             });
 
             f.epgUrl = App.UI.Field.create({
-                label: 'EPG (XMLTV) Adresi  -  istege bagli',
+                label: 'Dirección EPG (XMLTV)  -  opcional',
                 placeholder: 'http://SERVER:PORT/xmltv.php?username=USERNAME&password=PASSWORD',
-                hint: 'Bos birakabilirsiniz. Playlist icinde x-tvg-url varsa otomatik kullanilir.',
+                hint: 'Déjalo vacío si no lo tienes. Si la lista trae x-tvg-url, se usa sola.',
                 name: 'epgUrl',
                 onSubmit: function () { submit(); }
             });
@@ -132,10 +132,10 @@
         function buildActions() {
             actions = U.el('div', 'login__actions');
 
-            var connect = U.el('button', 'btn btn--primary', 'Baglan');
+            var connect = U.el('button', 'btn btn--primary', 'Conectar');
             App.Nav.bind(connect, submit);
 
-            var help = U.el('button', 'btn', 'Yardim');
+            var help = U.el('button', 'btn', 'Ayuda');
             App.Nav.bind(help, showHelp);
 
             actions.appendChild(connect);
@@ -145,16 +145,16 @@
 
         function showHelp() {
             App.UI.Modal.alert(
-                'Baglanti Yardimi',
+                'Ayuda de conexión',
                 'XTREAM CODES\n' +
-                '  Sunucu Adresi : http://SERVER:PORT bicimindedir (ornek: http://ornek-sunucu:8080)\n' +
-                '  Kullanici Adi / Sifre : saglayicinizin verdigi bilgiler.\n\n' +
+                '  La dirección del servidor tiene el formato http://SERVIDOR:PUERTO (ejemplo: http://mi-servidor:8080)\n' +
+                '  Usuario / Contraseña: los datos que te dio tu proveedor.\n\n' +
                 'M3U / M3U8\n' +
-                '  Saglayicinizin verdigi tam playlist baglantisini yapistirin.\n\n' +
-                'Yazi girmek icin bir kutuya gelip OK tusuna basin; TV klavyesi acilir.\n' +
-                'Yaziyi bitirince tekrar OK (veya Return) tusuna basin.\n\n' +
-                'Bu uygulama hicbir kanal veya icerik saglamaz; yalnizca sizin\n' +
-                'yasal erisim hakkina sahip oldugunuz yayinlari oynatir.'
+                '  Pega la dirección completa de la lista que te dio tu proveedor.\n\n\n\n' +
+                'Pon el foco en un campo y presiona OK; se abre el teclado del TV.\n' +
+                'Al terminar, presiona OK (o Return) otra vez.\n\n' +
+                'Esta app no entrega canales ni contenido; solo abre tu\n' +
+                'reproduce las señales para las que tienes derecho de acceso legal.'
             );
         }
 
@@ -168,18 +168,18 @@
                 f.username.markInvalid(false);
                 f.password.markInvalid(false);
 
-                if (!f.host.getValue()) { errors.push('Sunucu adresi bos olamaz.'); f.host.markInvalid(true); }
+                if (!f.host.getValue()) { errors.push('La dirección del servidor no puede quedar vacía.'); f.host.markInvalid(true); }
                 else if (!/^(https?:\/\/)?[^\s\/]+/.test(f.host.getValue())) {
-                    errors.push('Sunucu adresi gecersiz.'); f.host.markInvalid(true);
+                    errors.push('La dirección del servidor no es válida.'); f.host.markInvalid(true);
                 }
-                if (!f.username.getValue()) { errors.push('Kullanici adi bos olamaz.'); f.username.markInvalid(true); }
-                if (!f.password.getValue()) { errors.push('Sifre bos olamaz.'); f.password.markInvalid(true); }
+                if (!f.username.getValue()) { errors.push('El usuario no puede quedar vacío.'); f.username.markInvalid(true); }
+                if (!f.password.getValue()) { errors.push('La contraseña no puede quedar vacía.'); f.password.markInvalid(true); }
             } else {
                 f.m3uUrl.markInvalid(false);
                 var url = f.m3uUrl.getValue();
-                if (!url) { errors.push('Playlist adresi bos olamaz.'); f.m3uUrl.markInvalid(true); }
+                if (!url) { errors.push('La dirección de la lista no puede quedar vacía.'); f.m3uUrl.markInvalid(true); }
                 else if (!/^https?:\/\//i.test(url)) {
-                    errors.push('Playlist adresi http:// veya https:// ile baslamalidir.');
+                    errors.push('La dirección de la lista debe empezar con http:// o https://.');
                     f.m3uUrl.markInvalid(true);
                 }
             }
@@ -210,7 +210,7 @@
                     epgUrl: f.epgUrl.getValue()
                 };
 
-            App.UI.Loading.show(mode === 'xtream' ? 'Hesap dogrulaniyor...' : 'Playlist yukleniyor...', { delay: 0 });
+            App.UI.Loading.show(mode === 'xtream' ? 'Verificando cuenta...' : 'Cargando lista...', { delay: 0 });
 
             /* Yeni kayit mi, var olanin duzenlenmesi mi? Basarisiz olursa
                yeni olusturulan yarim kayit geri alinir (asagida). */
@@ -226,7 +226,7 @@
                     return App.Xtream.login();
                 }).then(function (res) {
                     App.Profile.setUserInfo(res.userInfo);
-                    App.UI.Loading.setMessage('Kanal listesi hazirlaniyor...');
+                    App.UI.Loading.setMessage('Preparando la lista de canales...');
                     /* Kategorileri onden cekerek ana ekrani hizli acalim */
                     return App.Content.getLiveCategories(true).then(function () { return res; },
                         function () { return res; });
@@ -240,7 +240,7 @@
 
             chain.then(function () {
                 App.UI.Loading.hide(true);
-                App.UI.Toast.success('Baglanti basarili - playlist kaydedildi');
+                App.UI.Toast.success('Conexión correcta, lista guardada');
                 App.Router.reset('home');
             }, function (err) {
                 App.UI.Loading.hide(true);
@@ -249,7 +249,7 @@
         }
 
         function onLoginError(e, wasNew) {
-            log.error('giris basarisiz', e.code, e.detail);
+            log.error('no se pudo ingresar', e.code, e.detail);
 
             /* Aktif secim kaldirilir ki uygulama hatali hesapla acilmaya
                calismasin. Kayit YENI olusturulduysa yarim kalmis girdiyi de
@@ -264,20 +264,20 @@
 
             var extra = '';
             if (e.code === App.ERR.NETWORK || e.code === App.ERR.OFFLINE) {
-                extra = '\n\nKontrol edin:\n' +
-                        '  • TV internete bagli mi?\n' +
-                        '  • Sunucu adresi ve port dogru mu?\n' +
-                        '  • Adres http:// ile mi baslamali, https:// ile mi?';
+                extra = '\n\nRevisa:\n' +
+                        '  • ¿El televisor tiene internet?\n' +
+                        '  • ¿La dirección y el puerto del servidor están bien?\n' +
+                        '  • ¿La dirección va con http:// o con https://?';
             } else if (e.code === App.ERR.AUTH) {
-                extra = '\n\nKullanici adi ve sifreyi buyuk/kucuk harfe dikkat ederek tekrar girin.';
+                extra = '\n\nRevisa mayusculas y minusculas del usuario y la contraseña, e intentalo de nuevo.';
             } else if (e.code === App.ERR.PARSE) {
-                extra = '\n\nGirdiginiz adres bir Xtream Codes paneli olmayabilir.\n' +
-                        'M3U listesi kullaniyorsaniz "M3U / M3U8 Liste" sekmesini deneyin.';
+                extra = '\n\nPuede que la dirección no sea un panel Xtream Codes.\n' +
+                        'Si usas una lista M3U, prueba la pestaña "Lista M3U / M3U8".';
             } else if (e.code === App.ERR.EMPTY) {
-                extra = '\n\nPlaylist bos gorunuyor. Adresi ve hesabinizin aktif oldugunu kontrol edin.';
+                extra = '\n\nLa lista se ve vacía. Revisa la dirección y que tu cuenta esté activa.';
             }
 
-            App.UI.Modal.retry('Baglanti Basarisiz', e.message + extra)
+            App.UI.Modal.retry('No se pudo conectar', e.message + extra)
                 .then(function (choice) {
                     if (choice === 'retry') { submit(); }
                     else if (f.host && mode === 'xtream') { f.host.focusBox(); }
@@ -287,13 +287,13 @@
         /* ---------------- View arayuzu ---------------- */
         return {
             id: 'login',
-            title: 'Giris',
+            title: 'Ingresar',
 
             mount: function (container, params) {
                 root = container;
 
                 /* Iki kolonlu kart: solda marka + aciklamalar, sagda form.
-                   (Tek kolonda kart ekrandan uzundu; ustu ve "Baglan"
+                   (Tek kolonda kart ekrandan uzundu; ustu ve "Conectar"
                    butonu kesiliyordu.) */
                 var wrap = U.el('div', 'login');
                 card = U.el('div', 'login__card login__card--split');
@@ -317,32 +317,32 @@
                 brand.appendChild(U.el('div', 't-h1', 'IPTV Player'));
                 aside.appendChild(brand);
                 aside.appendChild(U.el('div', 'login__sub',
-                    'Hesap bilgilerinizi girerek baslayin. Bilgileriniz yalnizca bu televizyonda saklanir.'));
+                    'Empieza con los datos de tu cuenta. Se guardan solo en este televisor.'));
 
                 /* Uzun adresleri kumandayla yazmak zordur. Samsung TV'lerde
                    telefonu klavye olarak kullanmak mumkundur (SmartThings);
                    bu tamamen TV'nin kendi ozelligidir, ek kod gerektirmez. */
                 aside.appendChild(U.el('div', 'login__tip',
-                    'Ipucu: Uzun adresi telefonunuzdan yapistirabilirsiniz. Bir kutuya gelip OK ' +
-                    'tusuna basin, ardindan telefonunuzdaki SmartThings uygulamasindan TV\'nizi secip ' +
-                    'klavye simgesine dokunun.'));
+                    'Tip: puedes pegar la dirección larga desde el telefono. Entra a un campo y pulsa OK  ' +
+                    'y luego, desde la app SmartThings del teléfono, elige tu TV ' +
+                    'y toca el ícono del teclado.'));
                 /* Uygulama her yeniden kurulumda kayitli hesaplari siler;
                    linki bir kez dosyaya yazmak bunu kalici cozer
                    (services/presets.js). */
                 aside.appendChild(U.el('div', 'login__tip login__tip--info',
-                    'Her build\'de yeniden yazmamak icin: linkinizi bilgisayarda proje ' +
-                    'klasorundeki hesaplar.txt dosyasina bir kez yapistirin. Uygulama ' +
-                    'her kurulumda hesabi kendisi ekler.'));
+                    'Para no reescribirlo en cada build, pega tu enlace en el archivo ' +
+                    'una vez en el archivo cuentas.txt de la carpeta. La app  ' +
+                    'agrega la cuenta sola en cada instalación.'));
                 aside.appendChild(U.el('div', 'login__note',
-                    'Bu uygulama hicbir kanal veya icerik saglamaz; yalnizca yasal erisim ' +
-                    'hakkiniz olan yayinlari oynatir.'));
+                    'Esta app no entrega canales ni contenido; solo abre tu acceso legal ' +
+                    'reproduce las señales a las que tienes derecho.'));
                 card.appendChild(aside);
 
                 /* Playlist adi - listede bu adla gorunur */
                 f.name = App.UI.Field.create({
                     label: 'Playlist Adi',
-                    placeholder: 'Ornek: Ev Hesabi',
-                    hint: 'Bos birakirsaniz kullanici adi veya "M3U Listesi" kullanilir.',
+                    placeholder: 'Ejemplo: Cuenta de casa',
+                    hint: 'Si lo dejas vacío se usa el usuario o "Lista M3U".',
                     name: 'name'
                 });
                 main.appendChild(f.name.root);
@@ -362,9 +362,9 @@
                 /* Alt ipucu cubugu */
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Yaziyi duzenle</span>' +
-                    '<span class="hint"><span class="hint__key">◀ ▶ ▲ ▼</span> Gezin</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Geri / Klavyeyi kapat</span>';
+                    '<span class="hint"><span class="hint__key">OK</span> Editar texto</span>' +
+                    '<span class="hint"><span class="hint__key">◀ ▶ ▲ ▼</span> Moverse</span>' +
+                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás / Cerrar teclado</span>';
                 root.appendChild(hints);
 
                 /* Son kullanilan sekme + varsa kayitli degerler */

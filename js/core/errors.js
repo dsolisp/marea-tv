@@ -26,20 +26,20 @@
     };
 
     var MESSAGES = {
-        NETWORK:     'Sunucuya baglanilamadi.\nInternet baglantinizi ve sunucu adresini kontrol edin.',
-        TIMEOUT:     'Sunucu zamaninda yanit vermedi.\nBaglanti yavas olabilir, lutfen tekrar deneyin.',
-        HTTP:        'Sunucu beklenmeyen bir yanit dondurdu.',
-        PARSE:       'Sunucudan gelen veri okunamadi.\nAdresin dogru bir IPTV sunucusu oldugundan emin olun.',
-        AUTH:        'Kullanici adi veya sifre hatali.\nBilgilerinizi kontrol edip tekrar deneyin.',
-        EXPIRED:     'Hesabinizin suresi dolmus veya hesap devre disi birakilmis.\nLutfen servis saglayiciniz ile iletisime gecin.',
-        EMPTY:       'Gosterilecek icerik bulunamadi.',
-        NOT_FOUND:   'Istenen icerik bulunamadi.',
-        PLAYER:      'Yayin baslatilamadi.\nKanal gecici olarak yayinda olmayabilir.',
-        UNSUPPORTED: 'Bu ozellik secili kaynak turu icin desteklenmiyor.',
-        OFFLINE:     'Televizyon internete bagli degil.\nAg ayarlarini kontrol edin.',
-        STORAGE:     'Cihaz depolama alani dolu.\nAyarlar bolumunden onbellegi temizleyebilirsiniz.',
-        ABORTED:     'Islem iptal edildi.',
-        UNKNOWN:     'Beklenmeyen bir hata olustu.'
+        NETWORK:     'No se pudo conectar con el servidor.\nRevisa tu conexión a internet y la dirección del servidor.',
+        TIMEOUT:     'El servidor no respondió a tiempo.\nLa conexión puede estar lenta, intentalo de nuevo.',
+        HTTP:        'El servidor devolvió una respuesta inesperada.',
+        PARSE:       'No se pudo leer la respuesta del servidor.\nConfirma que la dirección sea de un servidor IPTV valido.',
+        AUTH:        'Usuario o contraseña incorrectos.\nRevisa los datos e intentalo de nuevo.',
+        EXPIRED:     'Tu cuenta venció o fue desactivada.\nContacta con tu proveedor del servicio.',
+        EMPTY:       'No hay contenido para mostrar.',
+        NOT_FOUND:   'No se encontró el contenido pedido.',
+        PLAYER:      'No se pudo iniciar la emisión.\nPuede que el canal esté fuera de línea por un momento.',
+        UNSUPPORTED: 'Esta función no está disponible para el tipo de fuente elegido.',
+        OFFLINE:     'El televisor no tiene internet.\nRevisa la configuración de red.',
+        STORAGE:     'El almacenamiento del televisor está lleno.\nPuedes limpiar la caché desde Ajustes.',
+        ABORTED:     'Acción cancelada.',
+        UNKNOWN:     'Ocurrió un error inesperado.'
     };
 
     /**

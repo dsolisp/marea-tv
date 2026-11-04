@@ -156,7 +156,7 @@
             return open({
                 title: title,
                 message: message,
-                buttons: [{ text: okText || 'Tamam', value: true, className: 'btn--primary' }],
+                buttons: [{ text: okText || 'Aceptar', value: true, className: 'btn--primary' }],
                 cancelValue: true
             });
         },
@@ -194,15 +194,15 @@
             });
         },
 
-        /** Hata + "Tekrar Dene" kalibi */
+        /** Hata + "Reintentar" kalibi */
         retry: function (title, message, opts) {
             opts = opts || {};
             return open({
                 title: title,
                 message: message,
                 buttons: [
-                    { text: 'Tekrar Dene', value: 'retry', className: 'btn--primary' },
-                    { text: opts.secondText || 'Geri Don', value: 'back' }
+                    { text: 'Reintentar', value: 'retry', className: 'btn--primary' },
+                    { text: opts.secondText || 'Volver', value: 'back' }
                 ],
                 cancelValue: 'back'
             });

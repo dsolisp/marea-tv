@@ -18,7 +18,7 @@
         root = document.getElementById('overlay-root');
         box = U.el('div', 'loading hidden');
         var sp = U.el('div', 'spinner');
-        msgEl = U.el('div', 'loading__msg', 'Yukleniyor...');
+        msgEl = U.el('div', 'loading__msg', 'Cargando...');
         subEl = U.el('div', 'loading__sub hidden');
         box.appendChild(sp);
         box.appendChild(msgEl);
@@ -50,7 +50,7 @@
             msgEl.textContent = msg || '';
         },
 
-        /** Alt satirda ilerleme metni (ornek: "12.480 kanal islendi") */
+        /** Alt satirda ilerleme metni (ornek: "12.480 canales procesados") */
         setProgress: function (text) {
             build();
             if (!text) { subEl.classList.add('hidden'); return; }
