@@ -1,0 +1,16 @@
+Marea TV
+========
+
+Marea TV is a fork of iptv-player-tizen, a Tizen IPTV player for the Xtream
+Codes API.
+
+  Upstream:    https://github.com/muratcode/iptv-player-tizen
+  Base commit: f01017d ("Add app player for unseekable MKV files, precise seeking")
+  License:     MIT (see LICENSE)
+
+Copyright (c) 2026 muratcelik - original work.
+Modifications and Spanish localization: Copyright (c) 2026 Daniel Solis.
+
+The MIT license and the original copyright notice are preserved verbatim in
+LICENSE, as the license requires. The `upstream` remote keeps the original
+history, so any file can be compared with `git diff upstream/main -- <path>`.
