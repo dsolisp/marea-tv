@@ -20,13 +20,13 @@
     App.Views = App.Views || {};
 
     var LANGS = [
-        { code: 'tr', label: 'Turkce' },
-        { code: 'en', label: 'Ingilizce' },
-        { code: 'de', label: 'Almanca' },
-        { code: 'fr', label: 'Fransizca' },
-        { code: 'es', label: 'Ispanyolca' },
-        { code: 'ar', label: 'Arapca' },
-        { code: 'ru', label: 'Rusca' }
+        { code: 'es', label: 'Español' },
+        { code: 'en', label: 'Inglés' },
+        { code: 'pt', label: 'Portugués' },
+        { code: 'fr', label: 'Francés' },
+        { code: 'de', label: 'Alemán' },
+        { code: 'ar', label: 'Árabe' },
+        { code: 'ru', label: 'Ruso' }
     ];
 
     App.Views.opensubtitles = function () {
@@ -127,19 +127,19 @@
 
                 aside.appendChild(U.el('div', 't-h1', 'OpenSubtitles'));
                 aside.appendChild(U.el('div', 'login__sub',
-                    'Cuando el subtítulo de la fuente falla o falta, busca subtítulos ' +
-                    'se usa para descargar. Con la API KEY basta; ' +
-                    'se pide una sola vez y los datos se guardan en este televisor.'));
+                    'Si el subtítulo que trae el video falla o falta, la app baja otro. ' +
+                    'Con la clave de API basta, se pide una sola vez y queda guardada ' +
+                    'en este televisor.'));
 
                 aside.appendChild(U.el('div', 'login__tip',
-                    'Cómo obtener la clave (una sola vez, gratis): en opensubtitles.com  ' +
-                    'crea una cuenta > Mi cuenta > API Consumers > "New Consumer" > la API Key ' +
-                    'pégalo aquí. Usuario y contraseña son OPCIONALES; si los pones  ' +
-                    'sube tu cuota diaria de descargas.'));
+                    'Cómo obtener la clave (una sola vez, gratis): en opensubtitles.com ' +
+                    'crea una cuenta > Mi cuenta > API Consumers > "New Consumer" y copia la ' +
+                    'clave aquí. Usuario y contraseña son opcionales; si los pones, sube ' +
+                    'tu cuota diaria de descargas.'));
                 card.appendChild(aside);
 
                 f.apiKey = App.UI.Field.create({
-                    label: 'API Anahtari',
+                    label: 'Clave de API',
                     placeholder: 'OpenSubtitles API key',
                     isDefault: true
                 });
@@ -150,7 +150,7 @@
                 });
                 f.password = App.UI.Field.create({
                     label: 'Contraseña  -  opcional',
-                    placeholder: 'Sifreniz',
+                    placeholder: 'Tu contraseña',
                     type: 'password',
                     onSubmit: save
                 });

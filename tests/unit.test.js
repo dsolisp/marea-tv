@@ -111,27 +111,6 @@ function report(title, ok, extra) {
     await new Promise(r => setTimeout(r, 50));
     report('modal cancel closes', !App.UI.Modal.isOpen());
 
-    // --- M3U parser ---
-    const m3u = `#EXTM3U x-tvg-url="http://SERVER:PORT/xmltv.php?username=U&password=P"
-#EXTINF:-1 tvg-id="ch1" tvg-name="Kanal Bir" tvg-logo="http://SERVER/logo1.png" group-title="Ulusal",Kanal Bir
-http://SERVER:PORT/live/U/P/1.m3u8
-#EXTINF:-1 tvg-id="ch2" tvg-logo="http://SERVER/logo2.png" group-title="Spor",Spor 1 HD
-http://SERVER:PORT/live/U/P/2.ts
-#EXTGRP:Filmler
-#EXTINF:-1 tvg-name="Bir Film",Bir Film (2024)
-http://SERVER:PORT/movie/U/P/99.mp4
-#EXTVLCOPT:http-user-agent=Test
-#EXTINF:-1 group-title="Ulusal",Kanal Iki
-http://SERVER:PORT/live/U/P/3.m3u8`;
-    const parsed = await App.M3U.parse(m3u);
-    report('m3u parse count', parsed.items.length === 4, 'got ' + parsed.items.length);
-    report('m3u attrs', parsed.items[0].name === 'Kanal Bir' &&
-        parsed.items[0].logo === 'http://SERVER/logo1.png' &&
-        parsed.items[0].categoryName === 'Ulusal', JSON.stringify(parsed.items[0]));
-    report('m3u vod detection', parsed.items[2].type === 'movie', parsed.items[2].type);
-    report('m3u EXTGRP group', parsed.items[2].categoryName === 'Filmler', parsed.items[2].categoryName);
-    report('m3u epgUrl', parsed.epgUrl.indexOf('xmltv.php') > -1, parsed.epgUrl);
-
     // --- XMLTV parser ---
     const now = Date.now();
     function xd(offsetMin) {
@@ -283,28 +262,22 @@ http://SERVER:PORT/live/U/P/3.m3u8`;
 
     // --- error messages are Turkish + typed ---
     const e1 = new App.AppError('AUTH', 'auth=0');
-    report('AppError turkish message', e1.message.indexOf('Kullanici adi veya sifre hatali') === 0, e1.message);
+    report('AppError en espanol', e1.message.indexOf('Usuario o contraseña incorrectos') === 0, e1.message);
     report('AppError wrap', App.AppError.wrap(new Error('x')).code === 'UNKNOWN');
 
-    // --- router stack / back behaviour ---
-    // EXTGRP written AFTER #EXTINF (the other common ordering)
-    const m3u2 = `#EXTM3U
-#EXTINF:-1,Kanal A
-#EXTGRP:Haber
-http://SERVER:PORT/live/U/P/10.ts
-#EXTINF:-1,Kanal B
-http://SERVER:PORT/live/U/P/11.ts`;
-    const p2 = await App.M3U.parse(m3u2);
-    report('extgrp after extinf', p2.items[0].categoryName === 'Haber', p2.items[0].categoryName);
-    report('extgrp sticky to next', p2.items[1].categoryName === 'Haber', p2.items[1].categoryName);
-
-    // Content.init rejection must be a typed AppError, never an uncaught crash
-    App.Profile.save({ type: 'm3u', m3uUrl: 'http://bad host/get.php' });
+    // --- Content: solo Xtream ---
+    App.Profile.save({ type: 'xtream', host: 'http://SERVER:8080', username: 'U', password: 'P' });
+    report('content.init acepta la cuenta', (await App.Content.init()) === true, 'init');
+    report('content.sourceType es xtream', App.Content.sourceType() === 'xtream', App.Content.sourceType());
+    report('streamUrl de canal en vivo',
+        App.Content.streamUrl({ type: 'live', id: 12 }, 'ts') === 'http://SERVER:8080/live/U/P/12.ts',
+        App.Content.streamUrl({ type: 'live', id: 12 }, 'ts'));
     let caught = null;
-    await App.Content.init().catch(e => { caught = e; });
-    report('content.init rejects with AppError', !!caught && !!caught.code && !!caught.message,
+    App.Profile.logout();
+    await App.Content.init();
+    await App.Content.getLiveChannels('__all__').catch(e => { caught = e; });
+    report('sin cuenta las peticiones dan AppError', !!caught && caught.code === 'UNSUPPORTED',
         caught ? caught.code : 'none');
-    await new Promise(r => setTimeout(r, 50));
 
     console.log('\n--- collected errors (' + errors.length + ') ---');
     errors.slice(0, 25).forEach(e => console.log('  ! ' + e));

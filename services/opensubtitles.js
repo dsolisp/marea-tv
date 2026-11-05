@@ -88,7 +88,7 @@
                 apiKey: apiKey(),
                 username: username(),
                 password: password(),
-                language: App.Settings.get('subtitleSearchLang') || 'tr'
+                language: App.Settings.get('subtitleSearchLang') || 'es'
             };
         },
 
@@ -135,10 +135,10 @@
             }).then(function (res) {
                 var d;
                 try { d = JSON.parse(res.text); }
-                catch (e) { throw new App.AppError(App.ERR.PARSE, 'login yaniti okunamadi'); }
+                catch (e) { throw new App.AppError(App.ERR.PARSE, 'no se pudo leer la respuesta del inicio de sesión'); }
 
                 if (!d || !d.token) {
-                    throw new App.AppError(App.ERR.AUTH, 'jeton alinamadi');
+                    throw new App.AppError(App.ERR.AUTH, 'no se pudo obtener el token');
                 }
                 App.Storage.trySet(K_TOKEN, { token: d.token, at: Date.now() });
                 log.info('Sesión de OpenSubtitles abierta');
@@ -157,7 +157,7 @@
 
             var params = {
                 query: (q.query || '').trim(),
-                languages: q.languages || App.Settings.get('subtitleSearchLang') || 'tr',
+                languages: q.languages || App.Settings.get('subtitleSearchLang') || 'es',
                 order_by: 'download_count',
                 order_direction: 'desc'
             };

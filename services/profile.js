@@ -10,9 +10,7 @@
                       yalnizca bunu kullanir; boylece coklu playlist
                       destegi diger dosyalari etkilemez.
 
-   Desteklenen kaynak turleri:
-     type = 'xtream'  -> host + username + password
-     type = 'm3u'     -> m3uUrl (+ istege bagli epgUrl)
+   Un solo tipo de cuenta: Xtream Codes (host + usuario + contrasena).
 
    SIFRE: App.Storage.setSecret() ile profil basina ayri saklanir
    (bkz. js/core/storage.js). Bu SIFRELEME degildir; duz metin
@@ -45,17 +43,16 @@
     /** Eski surumun tek profilini yeni listeye tasi (bir kez calisir) */
     function migrate() {
         var old = App.Storage.get(K_OLD_PROFILE, null);
-        if (!old || !old.type) { return false; }
+        if (!old || old.type !== 'xtream') { return false; }
 
         var pass = App.Storage.getSecret(K_OLD_SECRET) || '';
         var id = newId();
         var entry = {
             id: id,
-            name: old.name || (old.type === 'xtream' ? (old.username || 'Xtream') : 'Lista M3U'),
-            type: old.type,
+            name: old.name || (old.username || 'Cuenta Xtream'),
+            type: 'xtream',
             host: old.host || '',
             username: old.username || '',
-            m3uUrl: old.m3uUrl || '',
             epgUrl: old.epgUrl || '',
             createdAt: old.savedAt || Date.now(),
             lastUsedAt: Date.now()
@@ -80,6 +77,17 @@
         if (listCache) { return listCache; }
         if (!App.Storage.has(K_LIST)) { migrate(); }
         listCache = App.Storage.get(K_LIST, []) || [];
+
+        /* Versiones anteriores aceptaban listas M3U. Ese formato ya no
+           existe: se descartan para que la app no abra una cuenta vacia. */
+        var kept = [];
+        for (var i = 0; i < listCache.length; i++) {
+            if (listCache[i].type === 'xtream') { kept.push(listCache[i]); }
+        }
+        if (kept.length !== listCache.length) {
+            listCache = kept;
+            App.Storage.set(K_LIST, listCache);
+        }
         return listCache;
     }
 
@@ -127,7 +135,7 @@
 
         /**
          * Ekle veya guncelle.
-         * @param {object} p {id?, name, type, host, username, password, m3uUrl, epgUrl}
+         * @param {object} p {id?, name, host, username, password, epgUrl}
          * @returns {string} id
          */
         save: function (p) {
@@ -137,12 +145,10 @@
 
             var entry = {
                 id: id,
-                name: (p.name || '').trim() ||
-                      (p.type === 'xtream' ? (p.username || 'Cuenta Xtream') : 'Lista M3U'),
-                type: p.type,
-                host: p.type === 'xtream' ? U.normalizeHost(p.host) : '',
+                name: (p.name || '').trim() || (p.username || 'Cuenta Xtream'),
+                type: 'xtream',
+                host: U.normalizeHost(p.host),
                 username: p.username || '',
-                m3uUrl: (p.m3uUrl || '').trim(),
                 epgUrl: (p.epgUrl || '').trim(),
                 createdAt: isNew ? Date.now() : (Profiles.meta(id).createdAt || Date.now()),
                 lastUsedAt: Date.now()
@@ -156,7 +162,7 @@
                 App.Storage.setSecret(K_SECRET + id, p.password || '');
             }
             activeCache = null;
-            log.info(isNew ? 'lista agregada:' : 'playlist guncellendi:', entry.name);
+            log.info(isNew ? 'cuenta agregada:' : 'cuenta actualizada:', entry.name);
             return id;
         },
 
@@ -207,8 +213,7 @@
         cacheIdOf: function (id) {
             var m = Profiles.meta(id);
             if (!m) { return 'none'; }
-            var base = m.type === 'xtream' ? (m.host + '|' + m.username) : m.m3uUrl;
-            return m.type + '_' + U.hash(base);
+            return 'xtream_' + U.hash(m.host + '|' + m.username);
         },
 
         /**
@@ -220,7 +225,6 @@
         shareUrl: function (id) {
             var p = Profiles.get(id);
             if (!p) { return ''; }
-            if (p.type === 'm3u') { return p.m3uUrl; }
             if (!p.host || !p.username) { return ''; }
             return p.host + '/get.php?' + U.buildQuery({
                 username: p.username,
@@ -248,10 +252,7 @@
 
         isLoggedIn: function () {
             var p = loadActive();
-            if (!p) { return false; }
-            if (p.type === 'xtream') { return !!(p.host && p.username); }
-            if (p.type === 'm3u') { return !!p.m3uUrl; }
-            return false;
+            return !!(p && p.host && p.username);
         },
 
         /** Kaydet + aktif yap (giris ekrani bunu kullanir) */

@@ -201,17 +201,17 @@
             }
 
             opts.push({
-                label: App.Favorites.has(item) ? 'Favorilerden cikar' : 'Agregar a favoritos',
+                label: App.Favorites.has(item) ? 'Quitar de favoritos' : 'Agregar a favoritos',
                 value: 'fav', icon: '★'
             });
 
             var lines = [];
             if (info) {
-                if (info.releaseDate) { lines.push('Yil: ' + String(info.releaseDate).substr(0, 4)); }
-                if (info.genre) { lines.push('Tur: ' + info.genre); }
+                if (info.releaseDate) { lines.push('Año: ' + String(info.releaseDate).substr(0, 4)); }
+                if (info.genre) { lines.push('Género: ' + info.genre); }
                 if (info.duration) { lines.push('Duración:  ' + info.duration); }
                 else if (info.durationSecs) { lines.push('Duración:  ' + U.duration(info.durationSecs)); }
-                if (info.rating) { lines.push('Puan: ' + info.rating); }
+                if (info.rating) { lines.push('Puntuación: ' + info.rating); }
                 if (info.director) { lines.push('Yonetmen: ' + info.director); }
                 if (info.cast) { lines.push('Oyuncular: ' + U.truncate(info.cast, 120)); }
                 if (info.plot) { lines.push('\n' + U.truncate(info.plot, 340)); }
@@ -243,7 +243,7 @@
             var item = grid && grid.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
             grid.refreshIndex(grid.getIndex());
             var cat = catList.getItem();
             if (cat && cat.id === App.Content.FAV_ID && !on) { loadMovies(cat); }

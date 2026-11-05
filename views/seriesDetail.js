@@ -143,7 +143,7 @@
             var item = epList && epList.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
             epList.refreshIndex(epList.getIndex());
         }
 
@@ -152,8 +152,10 @@
             if (info.releaseDate) { meta.push(String(info.releaseDate).substr(0, 4)); }
             if (info.genre) { meta.push(info.genre); }
             if (info.rating) { meta.push('★ ' + info.rating); }
-            meta.push(info.seasons.length + ' temporada');
-            meta.push(info.episodeCount + ' episodio');
+            var nSeasons = info.seasons.length;
+            var nEps = info.episodeCount;
+            meta.push(nSeasons + (nSeasons === 1 ? ' temporada' : ' temporadas'));
+            meta.push(nEps + (nEps === 1 ? ' episodio' : ' episodios'));
             return meta.join('  •  ');
         }
 
@@ -263,7 +265,7 @@
                     App.UI.Loading.hide();
                     var e = App.AppError.wrap(err);
                     log.error('detalle de la serie', e.code, e.detail);
-                    App.UI.Modal.retry('Bolumler yuklenemedi', e.message).then(function (c) {
+                    App.UI.Modal.retry('No se pudieron cargar los episodios', e.message).then(function (c) {
                         if (c === 'retry') { App.Router.replace('seriesDetail', { series: seriesItem }); }
                         else { App.Router.back(); }
                     });

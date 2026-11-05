@@ -167,7 +167,7 @@
             var item = grid && grid.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
             grid.refreshIndex(grid.getIndex());
             var cat = catList.getItem();
             if (cat && cat.id === App.Content.FAV_ID && !on) { loadSeries(cat); }

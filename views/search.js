@@ -75,14 +75,14 @@
                 return;
             }
 
-            list.setItems([], { emptyText: 'Araniyor...', emptyIcon: '⏳' });
+            list.setItems([], { emptyText: 'Buscando...', emptyIcon: '⏳' });
 
             searchTimer = setTimeout(function () {
                 if (destroyed) { return; }
                 App.Content.search(q, scope).then(function (r) {
                     if (destroyed) { return; }
                     results = [].concat(r.live, r.movies, r.series);
-                    headEl.textContent = 'SONUCLAR  (' + results.length + ')';
+                    headEl.textContent = 'RESULTADOS  (' + results.length + ')';
                     list.setItems(results, {
                         emptyText: '"' + q + '" no tiene resultados',
                         emptyIcon: '🔍'
@@ -123,7 +123,7 @@
                 /* --- Arama cubugu --- */
                 var barRow = U.el('div', 'search__bar');
                 field = App.UI.Field.create({
-                    label: 'Aranacak kelime',
+                    label: 'Buscar',
                     placeholder: 'Nombre de canal, película o serie',
                     isDefault: true,
                     onChange: doSearch,
@@ -190,7 +190,7 @@
                     var item = list && list.getItem();
                     if (item && App.Nav.get() === listHost) {
                         var on = App.Favorites.toggle(item);
-                        App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
+                        App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
                         list.refreshIndex(list.getIndex());
                     }
                     return true;

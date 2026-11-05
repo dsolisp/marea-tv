@@ -34,7 +34,7 @@
            dosyada degisir). '' = sin preferencia, 'off' = altyazi kapali. */
         preferredAudioLang: '',
         preferredSubtitleLang: '',
-        subtitleSearchLang: 'tr',  /* OpenSubtitles aramasinda tercih edilen dil */
+        subtitleSearchLang: 'es',  /* idioma preferido al buscar en OpenSubtitles */
         autoLoadCachedSubtitle: true,  /* daha once indirilmis altyaziyi otomatik yukle */
 
         /* --- Arayuz --- */

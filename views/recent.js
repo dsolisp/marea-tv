@@ -70,7 +70,7 @@
 
         function reload() {
             items = App.History.list();
-            headEl.textContent = 'SON IZLENENLER  (' + items.length + ')';
+            headEl.textContent = 'VISTOS HACE POCO  (' + items.length + ')';
             App.UI.ImageLoader.flush();
             list.setItems(items, {
                 emptyText: 'Todavía no has visto nada',
@@ -84,19 +84,19 @@
 
         return {
             id: 'recent',
-            title: 'Son Izlenenler',
+            title: 'Vistos hace poco',
 
             mount: function (container) {
                 root = container;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '🕒 Son Izlenenler'));
+                bar.appendChild(U.el('div', 'topbar__title', '🕒 Vistos hace poco'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
                 var body = U.el('div', 'body');
                 var col = U.el('div', 'col fill');
-                headEl = U.el('div', 'col__head', 'SON IZLENENLER');
+                headEl = U.el('div', 'col__head', 'VISTOS HACE POCO');
                 col.appendChild(headEl);
                 listHost = U.el('div', 'col__body');
                 col.appendChild(listHost);

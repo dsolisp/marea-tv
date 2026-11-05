@@ -1,33 +1,30 @@
 /* ============================================================
    services/presets.js
-   HAZIR HESAPLAR  (proje klasorundeki hesaplar.txt)
+   CUENTAS DE EJEMPLO  (archivo cuentas.txt en la carpeta del proyecto)
 
-   NEDEN GEREKLI?
-   Tizen uygulamayi yeniden kurdugunuzda (her yeni build) kayitli
-   playlistleri SILER. Uzun bir M3U linkini her seferinde kumandayla
-   yazmak cok zahmetli.
+   PARA QUE SIRVE
+   Cada vez que se reinstala la app, Tizen borra las cuentas guardadas.
+   Volver a escribir servidor, usuario y contrasena con el control remoto
+   es lento.
 
-   COZUM: Kullanici linkini bilgisayarda hesaplar.txt dosyasina BIR KEZ
-   yazar. Dosya paketin parcasidir; her build'e otomatik girer. Uygulama
+   SOLUCION: se escriben los datos UNA VEZ en cuentas.txt desde la
+   computadora. Dosya paketin parcasidir; her build'e otomatik girer. Uygulama
    acilisinda dosyayi okur ve kayitli olmayan hesaplari ekler. Hic
    aktif hesap yoksa ilkini etkinlestirir; boylece giris ekrani hic
    gorunmeden dogrudan ana ekran acilir.
 
-   DOSYA BICIMI (her satir bir hesap, "#" ile baslayan satirlar aciklama)
-     http://sunucu:8080/get.php?username=U&password=P&type=m3u_plus
-     Ev Hesabi | http://sunucu:8080/get.php?username=U&password=P
-     Ev Hesabi | http://sunucu:8080 | KULLANICI | SIFRE
-     m3u | http://...           (get.php linkini Xtream'e CEVIRME)
-     m3u | Liste Adi | http://...
-     opensubtitles | API_ANAHTARI [| KULLANICI | SIFRE] [| dil=tr]
+   FORMATO (una cuenta por linea; las lineas con "#" son comentarios)
+     http://servidor:8080 | USUARIO | CONTRASENA
+     Cuenta de casa | http://servidor:8080 | USUARIO | CONTRASENA
+     http://servidor:8080/get.php?username=U&password=P
+     opensubtitles | CLAVE_API [| USUARIO | CONTRASENA] [| dil=es]
 
    ALTYAZI SERVISI (OpenSubtitles) satiri da her kurulumda otomatik
    kaydedilir. Ayarlar ekranindan elle degistirilirse, dosyadaki satir
    DEGISENE kadar elle girilen korunur (her acilista ezilmez).
 
-   get.php / player_api.php linkleri Xtream hesabina cevrilir: Xtream
-   API'si filmleri, dizileri ve rehberi kategorili verir ve dev bir M3U
-   dosyasini indirip cozmekten cok daha hizlidir.
+   Los enlaces get.php / player_api.php se convierten en cuenta Xtream:
+   la API entrega peliculas, series y guia por categorias.
 
    Kullanici uygulama icinden bir hazir hesabi SILERSE, ayni kurulum
    suresince geri eklenmez (hangi hesaplarin eklendigi hatirlanir).
@@ -136,11 +133,8 @@
             return parseSubtitleLine(parts.slice(1));
         }
 
-        /* Bastaki "m3u" / "xtream" sozcugu tur belirtir, ad degildir */
-        var forced = '';
-        if (/^(m3u|xtream)$/i.test(parts[0])) {
-            forced = parts.shift().toLowerCase();
-        }
+        /* Un "xtream" al inicio solo marca el tipo, no es el nombre */
+        if (/^xtream$/i.test(parts[0])) { parts.shift(); }
 
         /* Xtream: [ad |] sunucu | kullanici | sifre */
         if (parts.length >= 3 && isUrl(parts[parts.length - 3]) && !isUrl(parts[parts.length - 1])) {
@@ -158,11 +152,10 @@
         if (!isUrl(url)) { return null; }
         var name = parts.length >= 2 ? parts[0] : '';
 
-        var xt = (forced !== 'm3u') ? xtreamFromUrl(url) : null;
-        if (xt) {
-            return { type: 'xtream', name: name, host: xt.host, username: xt.username, password: xt.password };
-        }
-        return { type: 'm3u', name: name, m3uUrl: url, epgUrl: '' };
+        /* Solo se aceptan enlaces de panel Xtream (get.php / player_api) */
+        var xt = xtreamFromUrl(url);
+        if (!xt) { return null; }
+        return { type: 'xtream', name: name, host: xt.host, username: xt.username, password: xt.password };
     }
 
     /** @returns {object|null} {type:'opensubtitles', apiKey, username, password, language} */
@@ -204,9 +197,7 @@
     /* ---------------- Ice aktar ---------------- */
 
     function signature(p) {
-        return p.type === 'xtream'
-            ? ('x|' + U.normalizeHost(p.host).toLowerCase() + '|' + p.username)
-            : ('m|' + String(p.m3uUrl || '').trim());
+        return 'x|' + U.normalizeHost(p.host).toLowerCase() + '|' + p.username;
     }
 
     function findExisting(sig) {

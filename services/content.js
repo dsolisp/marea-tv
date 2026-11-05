@@ -1,86 +1,25 @@
 /* ============================================================
    services/content.js
-   ICERIK CEPHESI (facade).
+   FACHADA DE CONTENIDO.
 
-   Ekranlar (views/*) Xtream mi M3U mu kullanildigini BILMEZ.
-   Hepsi App.Content uzerinden ayni sekilde veri ister:
+   Las pantallas (views/*) no hablan con el servidor: piden todo aqui:
 
        App.Content.getLiveCategories()
        App.Content.getLiveChannels(categoryId)
        App.Content.streamUrl(item)
 
-   Boylece ileride yeni bir kaynak turu (ornek: Stalker portal)
-   eklenmek istenirse yalnizca bu dosya genisletilir.
+   La unica fuente es Xtream Codes (live, peliculas y series).
    ============================================================ */
 (function (App) {
     'use strict';
 
-    var log = App.Logger.get('Content');
+
     var U = App.Utils;
 
-    var type = null;              /* 'xtream' | 'm3u' */
-    var m3uData = null;           /* {items, groups, epgUrl, stats} */
+    var type = null;              /* 'xtream' cuando hay cuenta activa */
 
     var ALL_ID = '__all__';
     var FAV_ID = '__fav__';
-
-    function requireM3U() {
-        if (!m3uData) {
-            throw new App.AppError(App.ERR.EMPTY, 'la lista M3U no está cargada');
-        }
-        return m3uData;
-    }
-
-    /** M3U ogelerini turune gore suz */
-    function m3uFilter(kind, categoryId) {
-        var d = requireM3U();
-        var out = [];
-        for (var i = 0; i < d.items.length; i++) {
-            var it = d.items[i];
-            if (it.type !== kind) { continue; }
-            if (categoryId && categoryId !== ALL_ID && it.categoryId !== categoryId) { continue; }
-            out.push(it);
-        }
-        return out;
-    }
-
-    /**
-     * Belirli bir turdeki (live/movie/series) ogelerin gruplarini dondurur.
-     *
-     * SIRALAMA: Gruplar ALFABETIK SIRALANMAZ. Saglayici playlisti bilerek
-     * siralar (Turkce kanallar genelde en ustte olur) ve alfabetik siralama
-     * bu duzeni bozar. Bu yuzden playlistteki ilk gorulme sirasi korunur.
-     */
-    function m3uGroupsFor(kind) {
-        var d = requireM3U();
-        var counts = {};
-        var list = (kind === 'series') ? d.series : d.items;
-
-        for (var i = 0; i < list.length; i++) {
-            var it = list[i];
-            if (kind !== 'series' && it.type !== kind) { continue; }
-            counts[it.categoryId] = (counts[it.categoryId] || 0) + 1;
-        }
-
-        var out = [];
-        for (var g = 0; g < d.groups.length; g++) {
-            var grp = d.groups[g];
-            if (!counts[grp.id]) { continue; }
-            out.push({ id: grp.id, name: grp.name, count: counts[grp.id] });
-        }
-        return out;
-    }
-
-    /** M3U dizilerini kategoriye gore suz */
-    function m3uSeries(categoryId) {
-        var d = requireM3U();
-        if (!categoryId || categoryId === ALL_ID) { return d.series.slice(); }
-        var out = [];
-        for (var i = 0; i < d.series.length; i++) {
-            if (d.series[i].categoryId === categoryId) { out.push(d.series[i]); }
-        }
-        return out;
-    }
 
     var C = {
         ALL_ID: ALL_ID,
@@ -89,224 +28,108 @@
         sourceType: function () { return type; },
 
         /**
-         * Kaydedilmis profile gore servisleri hazirlar.
-         * Uygulama acilisinda ve giris sonrasinda cagrilir.
-         * M3U modunda playlist onbellekten gelir veya indirilir.
+         * Prepara el cliente con la cuenta guardada.
+         * Se llama al arrancar y despues de ingresar.
          */
-        init: function (opts) {
-            opts = opts || {};
+        init: function () {
             var p = App.Profile.get();
             if (!p) {
                 type = null;
                 return Promise.resolve(false);
             }
-            type = p.type;
-
-            if (type === 'xtream') {
-                App.Xtream.configure(p);
-                return Promise.resolve(true);
-            }
-
-            if (type === 'm3u') {
-                var key = App.Profile.key('m3u.packed');
-
-                /* Indir + cozumle + KALICI depoya yaz.
-                   Depo olarak IndexedDB kullanilir (localStorage'in ~5 MB
-                   kotasi buyuk playlistlere yetmiyordu); IndexedDB yoksa
-                   BigStore sessizce localStorage'a duser. */
-                function downloadAndStore() {
-                    return App.M3U.load(p.m3uUrl, opts.onStatus).then(function (data) {
-                        m3uData = data;
-                        var small = App.M3U.pack(data);
-
-                        return App.BigStore.set(key, small, App.Cache.TTL.WEEK).then(function () {
-                            log.info('M3U guardada en el almacenamiento persistente (' + App.BigStore.backend() +
-                                     '); no se descargará en las próximas aperturas');
-                        }, function (err) {
-                            var e = App.AppError.wrap(err);
-                            log.warn('no se pudo guardar la M3U en el almacenamiento persistente:', e.detail);
-                            App.UI.Toast.warn(
-                                'No se pudo guardar la lista en el TV; se descargará en cada apertura. ' +
-                                'Puedes probar Ajustes > Limpiar caché.', 7000);
-                        }).then(function () {
-                            /* Playlist kendi EPG adresini bildirmisse profile yaz */
-                            if (data.epgUrl && !p.epgUrl) {
-                                p.epgUrl = data.epgUrl;
-                                App.Profile.save(p);
-                            }
-                            return true;
-                        });
-                    });
-                }
-
-                if (opts.force) { return downloadAndStore(); }
-
-                /* Kalici depoda varsa HIC indirme yapma */
-                return App.BigStore.get(key).then(function (packed) {
-                    /* Eski surumden kalan localStorage onbellegi de kabul edilir */
-                    if (!packed) { packed = App.Cache.get(key); }
-
-                    if (packed) {
-                        var restored = App.M3U.unpack(packed);
-                        if (restored) {
-                            m3uData = restored;
-                            log.info('M3U restaurada desde el almacenamiento:',
-                                     m3uData.items.length, 'elemento (sin descarga)');
-                            return true;
-                        }
-                    }
-                    return downloadAndStore();
-                }, downloadAndStore);
-            }
-
-            return Promise.resolve(false);
+            type = 'xtream';
+            App.Xtream.configure(p);
+            return Promise.resolve(true);
         },
 
-        /** Hangi ozellikler destekleniyor */
-        supports: function (feature) {
-            if (type === 'xtream') { return true; }
-            if (type === 'm3u') {
-                /* Diziler M3U'da da desteklenir: bolumler baslik kalibindan
-                   (S01E05, 1x05, "Temporada 1 Episodio 5") tespit edilip gruplanir. */
-                if (feature === 'series') { return !!(m3uData && m3uData.series.length); }
-                if (feature === 'movies') { return !!(m3uData && m3uFilter('movie').length); }
-                if (feature === 'epg') { return !!(App.Profile.get() && App.Profile.get().epgUrl); }
-                return true;
-            }
-            return false;
+        /** Si la cuenta activa tiene contenido en esa seccion */
+        supports: function () {
+            return type === 'xtream';
         },
 
-        /* ==================== CANLI TV ==================== */
+        /* ==================== CANALES EN VIVO ==================== */
 
         getLiveCategories: function (force) {
-            if (type === 'xtream') {
-                return App.Xtream.getLiveCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Todos los canales' }].concat(cats);
-                });
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
-            if (type === 'm3u') {
-                return Promise.resolve()
-                    .then(function () {
-                        return [{ id: ALL_ID, name: 'Todos los canales' }].concat(m3uGroupsFor('live'));
-                    });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
-        },
-
-        getLiveChannels: function (categoryId, force) {
-            if (type === 'xtream') {
-                var cid = (categoryId === ALL_ID) ? '' : categoryId;
-                return App.Xtream.getLiveStreams(cid, force);
-            }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () { return m3uFilter('live', categoryId); });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
-        },
-
-        /* ==================== FILMLER ==================== */
-
-        getMovieCategories: function (force) {
-            if (type === 'xtream') {
-                return App.Xtream.getVodCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Todas las películas' }].concat(cats);
-                });
-            }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () {
-                    var g = m3uGroupsFor('movie');
-                    if (!g.length) { return []; }
-                    return [{ id: ALL_ID, name: 'Todas las películas' }].concat(g);
-                });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
-        },
-
-        getMovies: function (categoryId, force) {
-            if (type === 'xtream') {
-                var cid = (categoryId === ALL_ID) ? '' : categoryId;
-                return App.Xtream.getVodStreams(cid, force);
-            }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () { return m3uFilter('movie', categoryId); });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
-        },
-
-        getMovieInfo: function (item) {
-            if (type === 'xtream') { return App.Xtream.getVodInfo(item.id); }
-            /* M3U'da detay yoktur - elimizdeki bilgiyi don */
-            return Promise.resolve({
-                id: item.id, name: item.name, plot: '', cover: item.logo,
-                containerExtension: '', durationSecs: 0
+            return App.Xtream.getLiveCategories(force).then(function (cats) {
+                return [{ id: ALL_ID, name: 'Todos los canales' }].concat(cats);
             });
         },
 
-        /* ==================== DIZILER ==================== */
+        getLiveChannels: function (categoryId, force) {
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
+            }
+            var cid = (categoryId === ALL_ID) ? '' : categoryId;
+            return App.Xtream.getLiveStreams(cid, force);
+        },
+
+        /* ==================== PELICULAS ==================== */
+
+        getMovieCategories: function (force) {
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
+            }
+            return App.Xtream.getVodCategories(force).then(function (cats) {
+                return [{ id: ALL_ID, name: 'Todas las películas' }].concat(cats);
+            });
+        },
+
+        getMovies: function (categoryId, force) {
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
+            }
+            var cid = (categoryId === ALL_ID) ? '' : categoryId;
+            return App.Xtream.getVodStreams(cid, force);
+        },
+
+        getMovieInfo: function (item) {
+            return App.Xtream.getVodInfo(item.id);
+        },
+
+        /* ==================== SERIES ==================== */
 
         getSeriesCategories: function (force) {
-            if (type === 'xtream') {
-                return App.Xtream.getSeriesCategories(force).then(function (cats) {
-                    return [{ id: ALL_ID, name: 'Todas las series' }].concat(cats);
-                });
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () {
-                    var g = m3uGroupsFor('series');
-                    if (!g.length) { return []; }
-                    return [{ id: ALL_ID, name: 'Todas las series' }].concat(g);
-                });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin fuente'));
+            return App.Xtream.getSeriesCategories(force).then(function (cats) {
+                return [{ id: ALL_ID, name: 'Todas las series' }].concat(cats);
+            });
         },
 
         getSeriesList: function (categoryId, force) {
-            if (type === 'xtream') {
-                var cid = (categoryId === ALL_ID) ? '' : categoryId;
-                return App.Xtream.getSeries(cid, force);
+            if (type !== 'xtream') {
+                return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () { return m3uSeries(categoryId); });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'series no compatibles'));
+            var cid = (categoryId === ALL_ID) ? '' : categoryId;
+            return App.Xtream.getSeries(cid, force);
         },
 
         getSeriesInfo: function (seriesId) {
-            if (type === 'xtream') {
-                return App.Xtream.getSeriesInfo(seriesId);
-            }
-            if (type === 'm3u') {
-                return Promise.resolve().then(function () {
-                    var d = requireM3U();
-                    for (var i = 0; i < d.series.length; i++) {
-                        if (d.series[i].id === seriesId || d.series[i].key === seriesId) {
-                            return d.series[i];
-                        }
-                    }
-                    throw new App.AppError(App.ERR.NOT_FOUND, 'no se encontraron series');
-                });
-            }
-            return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'series no compatibles'));
+            return App.Xtream.getSeriesInfo(seriesId);
         },
 
-        /* ==================== STREAM URL ==================== */
+        /* ==================== URL DEL STREAM ==================== */
 
         /**
-         * Oynatilacak adresi uretir.
-         * @param {object} item  normalize edilmis icerik nesnesi
-         * @param {string} [ext] canli yayin icin 'm3u8' | 'ts'
+         * Arma la direccion que se va a reproducir.
+         * @param {object} item  elemento de contenido ya normalizado
+         * @param {string} [ext] 'm3u8' | 'ts' para canales en vivo
          */
         streamUrl: function (item, ext) {
             if (!item) { return ''; }
 
-            /* M3U ogeleri adresi zaten tasir */
+            /* Favoritos e historial pueden traer la direccion ya armada */
             if (item.url) { return item.url; }
 
             if (type !== 'xtream') { return ''; }
 
             if (item.type === 'live') {
-                /* Ayarlar > "Formato de emisión preferido" burada devreye girer.
-                   Acilmazsa player/controller.js altStreamUrl() ile digerini dener. */
+                /* Entra en juego Ajustes > "Formato de emisión preferido".
+                   Si no abre, player/controller.js prueba el otro con altStreamUrl(). */
                 return App.Xtream.liveUrl(item.id, ext || App.Settings.get('preferredFormat') || 'm3u8');
             }
             if (item.type === 'movie') {
@@ -318,14 +141,14 @@
             return '';
         },
 
-        /** Canli yayin icin alternatif format (m3u8 <-> ts gecisi) */
+        /** Formato alterno para canales en vivo (m3u8 <-> ts) */
         altStreamUrl: function (item, currentUrl) {
             if (!item || item.type !== 'live' || type !== 'xtream') { return ''; }
             var isHls = /\.m3u8(\?|$)/i.test(currentUrl || '');
             return App.Xtream.liveUrl(item.id, isHls ? 'ts' : 'm3u8');
         },
 
-        /* ==================== ARAMA ==================== */
+        /* ==================== BUSQUEDA ==================== */
 
         /**
          * @param {string} query
@@ -353,11 +176,11 @@
                 jobs.push(C.getLiveChannels(ALL_ID).then(match, function () { return []; }));
             } else { jobs.push(Promise.resolve([])); }
 
-            if ((scope === 'all' || scope === 'movie') && C.supports('movies')) {
+            if (scope === 'all' || scope === 'movie') {
                 jobs.push(C.getMovies(ALL_ID).then(match, function () { return []; }));
             } else { jobs.push(Promise.resolve([])); }
 
-            if ((scope === 'all' || scope === 'series') && C.supports('series')) {
+            if (scope === 'all' || scope === 'series') {
                 jobs.push(C.getSeriesList(ALL_ID).then(match, function () { return []; }));
             } else { jobs.push(Promise.resolve([])); }
 
@@ -366,16 +189,15 @@
             });
         },
 
-        /* ==================== BAKIM ==================== */
+        /* ==================== MANTENIMIENTO ==================== */
 
-        /** Onbellegi bosalt ve verileri yeniden cek */
-        refresh: function (onStatus) {
+        /** Bota la cache y vuelve a pedir todo al servidor */
+        refresh: function () {
             App.Cache.invalidate(App.Profile.id());
-            m3uData = null;
-            return C.init({ force: true, onStatus: onStatus });
+            return C.init();
         },
 
-        /** Tum kanallarin epg_channel_id listesi (XMLTV filtreleme icin) */
+        /** epg_channel_id de todos los canales (para filtrar el XMLTV) */
         allEpgChannelIds: function () {
             return C.getLiveChannels(ALL_ID).then(function (list) {
                 var ids = [];
@@ -386,7 +208,7 @@
             }, function () { return []; });
         },
 
-        /** EPG kaynagi adresi */
+        /** Direccion de la guia (XMLTV) */
         epgUrl: function () {
             var p = App.Profile.get();
             if (!p) { return ''; }
@@ -394,13 +216,7 @@
             if (type === 'xtream') {
                 try { return App.Xtream.xmltvUrl(); } catch (e) { return ''; }
             }
-            if (type === 'm3u' && m3uData && m3uData.epgUrl) { return m3uData.epgUrl; }
             return '';
-        },
-
-        stats: function () {
-            if (type === 'm3u' && m3uData) { return m3uData.stats; }
-            return null;
         }
     };
 

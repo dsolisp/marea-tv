@@ -431,9 +431,9 @@
         rec.fails++;
         if (rec.fails >= 2) { rec.noSeek = true; }
         if (isResume) { rec.noSeek = true; rec.noResume = true; }
-        log.warn('sarma sorunu (' + reason + '): hedef ' + Math.round(target / 1000) + ' sn' +
-                 ' | kalinan ' + Math.round(goodPos / 1000) + ' sn | sorun ' + rec.fails +
-                 (rec.noSeek ? ' | sarma kapatildi' : ''));
+        log.warn('problema al adelantar (' + reason + '): destino ' + Math.round(target / 1000) + ' s' +
+                 ' | se quedó en ' + Math.round(goodPos / 1000) + ' s | fallos ' + rec.fails +
+                 (rec.noSeek ? ' | adelanto desactivado' : ''));
 
         disarmWatch();
         resumeHold = false;

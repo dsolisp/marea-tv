@@ -236,7 +236,7 @@
             return App.Router.reset('login');
         }
 
-        App.UI.Loading.show('Hazirlaniyor...', { delay: 0 });
+        App.UI.Loading.show('Preparando...', { delay: 0 });
 
         return App.Content.init({
             onStatus: function (t) { App.UI.Loading.setProgress(t); }
@@ -247,8 +247,8 @@
                 App.Xtream.login().then(function (res) {
                     App.Profile.setUserInfo(res.userInfo);
                     if (res.userInfo.daysLeft !== null && res.userInfo.daysLeft <= 3) {
-                        App.UI.Toast.warn('Hesabinizin bitmesine ' +
-                            res.userInfo.daysLeft + ' gun kaldi', 6000);
+                        App.UI.Toast.warn('A tu cuenta le quedan ' +
+                            res.userInfo.daysLeft + ' días', 6000);
                     }
                 }, function (err) {
                     var e = App.AppError.wrap(err);
@@ -273,7 +273,7 @@
             var e = App.AppError.wrap(err);
             log.error('no se pudo abrir', e.code, e.detail);
 
-            App.UI.Modal.choose('Baslatilamadi', [
+            App.UI.Modal.choose('No se pudo iniciar', [
                 { label: 'Reintentar', value: 'retry', icon: '🔄' },
                 { label: 'Volver al ingreso', value: 'login', icon: '🚪' }
             ], { message: e.message }).then(function (choice) {

@@ -203,7 +203,7 @@
          */
         keyFor: function (item, lang) {
             if (!item) { return null; }
-            lang = String(lang || App.Settings.get('subtitleSearchLang') || 'tr').toLowerCase();
+            lang = String(lang || App.Settings.get('subtitleSearchLang') || 'es').toLowerCase();
 
             if (item.type === 'episode') {
                 var name = item.seriesName || '';

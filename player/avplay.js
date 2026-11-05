@@ -62,7 +62,7 @@
         PLAYER_ERROR_NOT_SUPPORTED_FILE: 'El TV no admite este formato de transmisión.',
         PLAYER_ERROR_INVALID_URI: 'La dirección de la transmisión es inválida.',
         PLAYER_ERROR_CONNECTION_FAILED: 'No se pudo conectar con el servidor de emisión.',
-        PLAYER_ERROR_GENERIC: 'Yayin acilamadi.',
+        PLAYER_ERROR_GENERIC: 'No se pudo abrir el canal.',
         PLAYER_ERROR_NETWORK: 'La emisión se cortó por un error de red.',
         PLAYER_ERROR_RESOURCE_LIMIT: 'El televisor no tiene recursos suficientes. Cierra otras apps.',
         PLAYER_ERROR_PERMISSION_DENIED: 'Acceso a la transmisión denegado (¿límites de la cuenta?).',

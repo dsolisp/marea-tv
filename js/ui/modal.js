@@ -168,9 +168,9 @@
                 title: title,
                 message: message,
                 buttons: [
-                    { text: opts.okText || 'Evet', value: true,
+                    { text: opts.okText || 'Sí', value: true,
                       className: opts.danger ? 'btn--danger' : 'btn--primary' },
-                    { text: opts.cancelText || 'Hayir', value: false }
+                    { text: opts.cancelText || 'No', value: false }
                 ],
                 defaultIndex: opts.defaultIndex !== undefined ? opts.defaultIndex : 1,
                 cancelValue: false

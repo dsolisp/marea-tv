@@ -509,7 +509,7 @@
         function buildIntro() {
             introEl = U.el('div', 'introskip');
             introEl.appendChild(U.el('span', '', '⏭'));
-            introEl.appendChild(U.el('span', '', ' Intro\'yu Atla  '));
+            introEl.appendChild(U.el('span', '', ' Saltar intro  '));
             introEl.appendChild(U.el('span', 'introskip__key', 'OK'));
             root.appendChild(introEl);
             return introEl;
@@ -535,7 +535,7 @@
                 return;
             }
             App.Player.seekTo(sec * 1000);
-            App.UI.Toast.info('Intro atlandi (' + sec + ' sn)');
+            App.UI.Toast.info('Intro saltado (' + sec + ' s)');
             showOsd();
         }
 
@@ -591,7 +591,7 @@
             errorButtons = [];
 
             var box = U.el('div', 'pstate__box');
-            box.appendChild(U.el('div', 'pstate__title', 'Yayin acilamadi'));
+            box.appendChild(U.el('div', 'pstate__title', 'No se pudo abrir el canal'));
 
             var msg = info.message || 'Error desconocido.';
             if (currentItem) { msg = displayName(currentItem) + '\n\n' + msg; }
@@ -618,7 +618,7 @@
                 errorButtons.push(next);
             }
 
-            var back = U.el('button', 'btn', 'Listeye Don');
+            var back = U.el('button', 'btn', 'Volver a la lista');
             App.Nav.bind(back, function () { App.Router.back(); });
             btns.appendChild(back);
             errorButtons.push(back);
@@ -640,7 +640,7 @@
                     break;
                 case App.Player.STATE.BUFFERING:
                     if (App.Player.isSeeking()) { showBuffering('Cargando...', true); }
-                    else { showBuffering('Arabellek dolduruluyor...'); }
+                    else { showBuffering('Cargando el búfer...'); }
                     break;
                 case App.Player.STATE.PLAYING:
                     clearState();
@@ -650,7 +650,7 @@
                     U.empty(stateBox);
                     stateBox.classList.remove('hidden');
                     var p = U.el('div', 'pstate__box');
-                    p.appendChild(U.el('div', 'pstate__title', '⏸  Duraklatildi'));
+                    p.appendChild(U.el('div', 'pstate__title', '⏸  En pausa'));
                     stateBox.appendChild(p);
                     showOsd(true);
                     break;
@@ -738,7 +738,7 @@
 
             if (!d.hasNext) {
                 hideNextUp();
-                App.UI.Toast.info('Oynatma tamamlandi');
+                App.UI.Toast.info('Reproducción terminada');
                 setTimeout(function () { if (!destroyed) { App.Router.back(); } }, 1500);
                 return;
             }
@@ -780,7 +780,7 @@
             if (destroyed) { return; }
             var msgEl = stateBox.querySelector('.loading__msg');
             if (msgEl && !bufCompact && d.percent !== undefined && d.percent < 100) {
-                msgEl.textContent = 'Arabellek dolduruluyor... %' + d.percent;
+                msgEl.textContent = 'Cargando el búfer... %' + d.percent;
             }
         }
 
@@ -808,7 +808,7 @@
             var item = App.Player.getItem();
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
-            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Favorilerden cikarildi');
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
             fillItemInfo(item);
             showOsd();
         }
@@ -893,7 +893,7 @@
                 defaultIndex = 1;
                 opts.push({
                     icon: '⏱',
-                    label: 'Gecikmeyi ayarla' +
+                    label: 'Ajustar el retardo' +
                            (xi && xi.offset ? ('   (' + (xi.offset > 0 ? '+' : '') +
                                                (xi.offset / 1000).toFixed(1) + ' sn)') : ''),
                     value: 'offset'
@@ -1032,9 +1032,9 @@
                 if (cached && cached.text) {
                     App.UI.Modal.choose('El subtítulo de este episodio está guardado en el televisor', [
                         { icon: '💾', label: 'Usar el subtítulo guardado',
-                          hint: 'HAK HARCAMAZ', value: 'cache' },
+                          hint: 'NO GASTA CUOTA', value: 'cache' },
                         { icon: '🌐', label: 'Descargar otra vez (si falla)',
-                          hint: '1 hak', value: 'fresh' }
+                          hint: '1 descarga', value: 'fresh' }
                     ], { message: cached.name ? U.truncate(cached.name, 60) : label })
                         .then(function (c) {
                             if (c === 'cache') { loadFromCache(item, cached); }
@@ -1077,9 +1077,9 @@
                 for (var i = 0; i < list.length; i++) {
                     var r = list[i];
                     var tags = [];
-                    if (r.fromTrusted) { tags.push('guvenilir'); }
-                    if (r.aiTranslated || r.machineTranslated) { tags.push('makine cevirisi'); }
-                    if (r.hearingImpaired) { tags.push('isitme engelli'); }
+                    if (r.fromTrusted) { tags.push('confiable'); }
+                    if (r.aiTranslated || r.machineTranslated) { tags.push('traducción automática'); }
+                    if (r.hearingImpaired) { tags.push('para sordos'); }
                     opts.push({
                         icon: r.fromTrusted ? '⭐' : '💬',
                         label: U.truncate(r.release || r.fileName, 58) +
@@ -1091,7 +1091,7 @@
 
                 App.UI.Modal.choose('Elegir subtítulo  (' + list.length + ' resultados)', opts, {
                     message: label + '  •  idioma:  ' +
-                             (App.Settings.get('subtitleSearchLang') || 'tr').toUpperCase()
+                             (App.Settings.get('subtitleSearchLang') || 'es').toUpperCase()
                 }).then(function (fileId) {
                     if (fileId === undefined) { return; }
                     applyDownloaded(fileId, list);
@@ -1170,7 +1170,7 @@
             var eps = seasonEpisodes();
             if (!eps.length) { App.UI.Toast.warn('No se encontraron episodios de la temporada'); return; }
 
-            var lang = App.Settings.get('subtitleSearchLang') || 'tr';
+            var lang = App.Settings.get('subtitleSearchLang') || 'es';
 
             /* Zaten kayitli olanlari say: onlar icin hak harcanmayacak */
             var checks = [];
@@ -1184,7 +1184,7 @@
                 var already = eps.length - todo.length;
 
                 if (!todo.length) {
-                    App.UI.Modal.alert('Zaten indirilmis',
+                    App.UI.Modal.alert('Ya están descargados',
                         'De esta temporada ' + eps.length + ' el subtítulo está guardado en el televisor.\n' +
                         'Se carga solo cuando abres el episodio.');
                     return;
@@ -1193,12 +1193,12 @@
                 App.UI.Modal.confirm('¿Descargar los subtítulos de la temporada?',
                     'Total  ' + eps.length + ' episodio' +
                     (already ? (', ' + already + ' ya estaban guardados') : '') + '.\n' +
-                    'Indirilecek: ' + todo.length + ' episodio.\n\n' +
+                    'Se descargarán: ' + todo.length + ' episodios.\n\n' +
                     'OJO: la cuota diaria de OpenSubtitles se cuenta POR ARCHIVO;\n' +
                     'esto gasta  ' + todo.length + ' de tu cuota. La ventaja:\n\n' +
                     'las descargas quedan en el televisor, así que el mismo episodio\n\n' +
                     'no gastas otra descarga.\n\n' +
-                    'Puedes parar la operacion con la tecla RETURN.',
+                    'Puedes detenerlo con la tecla RETURN.',
                     { okText: 'Descargar' })
                     .then(function (yes) {
                         if (yes) { runBatch(todo, lang); }
@@ -1217,13 +1217,13 @@
 
             function step() {
                 if (destroyed) { finish(); return; }
-                if (batch.cancel) { stopReason = 'Islem durduruldu.'; finish(); return; }
+                if (batch.cancel) { stopReason = 'Operación detenida.'; finish(); return; }
                 if (i >= todo.length) { finish(); return; }
 
                 var ep = todo[i++];
                 App.UI.Loading.setProgress(
                     i + ' / ' + todo.length + '   •   S' + U.pad2(ep.season) + 'B' + U.pad2(ep.episodeNum) +
-                    '   •   bulunan: ' + ok);
+                    '   •   encontrados: ' + ok);
 
                 var q = App.OpenSubtitles.queryFor(ep, seriesTitleFromContext());
                 if (!q || !q.query) { miss++; return step(); }
@@ -1275,7 +1275,7 @@
                 App.UI.Modal.alert('Subtítulos de la temporada',
                     (stopReason ? (stopReason + '\n\n') : '') +
                     'Descargados: ' + ok + '\n' +
-                    'Bulunamayan: ' + miss + '\n\n' +
+                    'Sin coincidencia: ' + miss + '\n\n' +
                     'Los subtítulos guardados se cargan al abrir la sección.');
 
                 /* Su an oynayan bolume aitse hemen uygula */

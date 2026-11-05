@@ -26,7 +26,7 @@
             { id: 'live', name: 'Canales', glyph: '📡' },
             { id: 'movie', name: 'Películas', glyph: '🎬' },
             { id: 'series', name: 'Series', glyph: '📺' },
-            { id: 'episode', name: 'Bolumler', glyph: '🎞' }
+            { id: 'episode', name: 'Episodios', glyph: '🎞' }
         ];
 
         function renderFilter(node, item) {
@@ -81,7 +81,7 @@
             var item = list && list.getItem();
             if (!item) { return; }
             App.Favorites.remove(item.key);
-            App.UI.Toast.info(item.name + ' favorilerden cikarildi');
+            App.UI.Toast.info(item.name + ' quitada de favoritos');
             applyFilter(filterList.getItem(), true);
             filterList.refresh();
         }
@@ -113,7 +113,7 @@
                 var cols = U.el('div', 'cols');
 
                 var colF = U.el('div', 'col col--cats');
-                colF.appendChild(U.el('div', 'col__head', 'TUR'));
+                colF.appendChild(U.el('div', 'col__head', 'TIPO'));
                 filterHost = U.el('div', 'col__body');
                 colF.appendChild(filterHost);
                 cols.appendChild(colF);

@@ -173,7 +173,7 @@
         var self = this;
         return this._range(pos, pos + (minBytes || 65535), session).then(function (b) {
             var h = App.Mkv.header(b, 0);
-            if (!h || h.bad || h.end === App.Mkv.UNKNOWN) { throw new Error('eleman okunamadi'); }
+            if (!h || h.bad || h.end === App.Mkv.UNKNOWN) { throw new Error('no se pudo leer el elemento'); }
             if (h.end <= b.length) { return b; }
             return self._range(pos, pos + h.end - 1, session);
         });
@@ -300,15 +300,15 @@
             this.aheadMs = Math.max(AHEAD_MIN_MS, Math.min(AHEAD_MS, left / bps * 1000));
         }
         log.info('MSE: imagen', vinfo.mime, '| audio', this.audio ? this.audio.info.mime + ' (' + at.lang + ')' : 'no hay',
-                 '| subtítulos', this.subTracks.length, '| dizin', this.cues.length, 'nokta',
-                 '| tampon ileri', Math.round(this.aheadMs / 1000) + ' s, atrás', Math.round(this.behindMs / 1000) + ' sn');
+                 '| subtítulos', this.subTracks.length, '| índice', this.cues.length, 'marcas',
+                 '| búfer por delante', Math.round(this.aheadMs / 1000) + ' s, por detrás', Math.round(this.behindMs / 1000) + ' s');
 
         return new Promise(function (resolve, reject) {
             var ms = new window.MediaSource();
             self.ms = ms;
             var done = false;
             var guard = setTimeout(function () {
-                if (!done) { done = true; reject(new Error('MediaSource acilmadi')); }
+                if (!done) { done = true; reject(new Error('MediaSource no se pudo abrir')); }
             }, 8000);
             ms.addEventListener('sourceopen', function onOpen() {
                 ms.removeEventListener('sourceopen', onOpen);
@@ -796,11 +796,11 @@
             if (session !== self._session) { throw new App.AppError(App.ERR.PLAYER, 'se abrio una sesión más nueva'); }
             self.prepared = true;
             self._tick();
-            log.info('hazir (MSE):', Math.round(self.info.durationMs / 1000) + ' sn');
+            log.info('listo (MSE):', Math.round(self.info.durationMs / 1000) + ' s');
             self._fire('onReady');
         }, function (err) {
             if (session === self._session) { self._teardown(); }
-            var msg = (err && err.message) || (err && err.status ? 'HTTP ' + err.status : 'MSE acilamadi');
+            var msg = (err && err.message) || (err && err.status ? 'HTTP ' + err.status : 'no se pudo abrir el MSE');
             log.warn('MSE hazirlanamadi:', msg);
             throw (err instanceof App.AppError) ? err : new App.AppError(App.ERR.PLAYER, 'MSE: ' + msg);
         });

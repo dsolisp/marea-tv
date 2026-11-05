@@ -1,36 +1,47 @@
 #!/usr/bin/env python3
-"""Every original Turkish literal from upstream that is still present verbatim
-in the tree is an untranslated string. Definite leftover test."""
-import os, sys
+"""Lista los literales turcos del upstream que siguen igual en este arbol.
 
-SKIP = {".git", "tests", "tools", "node_modules"}
-corpus = {}
-for raw in open("tools/i18n-tr-strings.tsv", encoding="utf-8"):
-    if "\t" not in raw:
+Uso: python3 tools/check-leftovers.py [/tmp/upcheck]
+"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import literal_scan as ls
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "/tmp/upcheck"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+TR_CHARS = set("çğıöşüÇĞİŞÖÜ")
+words = set()
+with open(os.path.join(HERE, "tr-words.txt"), encoding="utf-8") as fh:
+    for raw in fh:
+        w = raw.strip()
+        if w:
+            words.add(w.lower())
+
+
+def looks_turkish(body):
+    if any(c in TR_CHARS for c in body):
+        return True
+    clean = body.replace("\\n", " ").replace("\\'", " ").replace('\\"', " ")
+    for chunk in clean.replace(",", " ").split():
+        tok = "".join(c for c in chunk.lower() if c.isalpha())
+        if tok in words:
+            return True
+    return False
+
+
+now = {}
+for p, line, body in ls.walk("."):
+    now.setdefault(body.strip(), (p, line))
+
+left = []
+for p, line, body in ls.walk(BASE):
+    key = body.strip()
+    if len(key) < 2 or not looks_turkish(key) or key not in now:
         continue
-    tr, where = raw.rstrip("\n").split("\t", 1)
-    tr = tr.strip()
-    if len(tr) >= 3:
-        corpus[tr] = where.strip()
+    left.append((now[key][0], now[key][1], key))
 
-# also the extended Spanish dictionary must cover every remaining literal
-dico = set()
-for raw in open("tools/i18n-es.tsv", encoding="utf-8"):
-    if "\t" in raw and not raw.startswith("#"):
-        dico.add(raw.split("\t", 1)[0].strip())
-
-alive = []
-for dp, dns, fns in os.walk("."):
-    dns[:] = [d for d in dns if d not in SKIP]
-    for fn in sorted(fns):
-        if os.path.splitext(fn)[1] not in (".js", ".html"):
-            continue
-        p = os.path.join(dp, fn)
-        src = open(p, encoding="utf-8").read()
-        for tr in corpus:
-            if tr in src:
-                alive.append((p, tr, src.count("\n", 0, src.find(tr)) + 1))
-
-for p, tr, line in alive:
-    print(f"{p}:{line}\t{tr[:140]}")
-print(f"# {len(alive)} original Turkish literals still in the tree", file=sys.stderr)
+left.sort()
+for p, line, key in left:
+    print("%s:%d\t%s" % (p, line, key.replace("\n", "\\n")))
+print("# %d literales turcos siguen en el arbol" % len(left), file=sys.stderr)

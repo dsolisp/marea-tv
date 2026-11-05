@@ -85,21 +85,21 @@
             var existing = App.Profiles.list();
             for (var i = 0; i < data.profiles.length; i++) {
                 var p = data.profiles[i];
-                if (!p || !p.type) { continue; }
+                /* Copias viejas pueden traer listas de formatos que ya no
+                   existen: solo se restauran cuentas Xtream. */
+                if (!p || p.type !== 'xtream') { continue; }
 
-                /* Ayni hesap zaten kayitliysa tekrar ekleme */
+                /* Si la cuenta ya esta guardada, no se duplica */
                 var dup = false;
                 for (var j = 0; j < existing.length; j++) {
                     var e = existing[j];
-                    if (e.type !== p.type) { continue; }
-                    if (p.type === 'xtream' && e.host === p.host && e.username === p.username) { dup = true; break; }
-                    if (p.type === 'm3u' && e.m3uUrl === p.m3uUrl) { dup = true; break; }
+                    if (e.host === p.host && e.username === p.username) { dup = true; break; }
                 }
                 if (dup) { continue; }
 
                 App.Profiles.save({
-                    name: p.name, type: p.type, host: p.host, username: p.username,
-                    password: p.password, m3uUrl: p.m3uUrl, epgUrl: p.epgUrl
+                    name: p.name, host: p.host, username: p.username,
+                    password: p.password, epgUrl: p.epgUrl
                 });
                 summary.profiles++;
             }
@@ -207,11 +207,11 @@
         return new Promise(function (resolve, reject) {
             var file;
             try {
-                /* Varsa uzerine yaz */
+                /* Si ya existe, lo sobrescribe */
                 try { file = dir.resolve(FILE_NAME); }
                 catch (e) { file = dir.createFile(FILE_NAME); }
             } catch (e2) {
-                return reject(new App.AppError(App.ERR.STORAGE, 'dosya olusturulamadi: ' + (e2 && e2.message)));
+                return reject(new App.AppError(App.ERR.STORAGE, 'no se pudo crear el archivo: ' + (e2 && e2.message)));
             }
 
             try {
@@ -221,13 +221,13 @@
                         stream.close();
                         resolve(file.toURI ? file.toURI() : FILE_NAME);
                     } catch (e3) {
-                        reject(new App.AppError(App.ERR.STORAGE, 'yazma hatasi: ' + (e3 && e3.message)));
+                        reject(new App.AppError(App.ERR.STORAGE, 'fallo al escribir: ' + (e3 && e3.message)));
                     }
                 }, function (err) {
-                    reject(new App.AppError(App.ERR.STORAGE, 'akis acilamadi: ' + (err && err.name)));
+                    reject(new App.AppError(App.ERR.STORAGE, 'no se pudo abrir el archivo: ' + (err && err.name)));
                 }, 'UTF-8');
             } catch (e4) {
-                reject(new App.AppError(App.ERR.STORAGE, (e4 && e4.message) || 'yazma hatasi'));
+                reject(new App.AppError(App.ERR.STORAGE, (e4 && e4.message) || 'fallo al escribir'));
             }
         });
     }
@@ -247,13 +247,13 @@
                         stream.close();
                         resolve(text);
                     } catch (e2) {
-                        reject(new App.AppError(App.ERR.STORAGE, 'okuma hatasi'));
+                        reject(new App.AppError(App.ERR.STORAGE, 'fallo al leer'));
                     }
                 }, function (err) {
-                    reject(new App.AppError(App.ERR.STORAGE, 'akis acilamadi: ' + (err && err.name)));
+                    reject(new App.AppError(App.ERR.STORAGE, 'no se pudo abrir el archivo: ' + (err && err.name)));
                 }, 'UTF-8');
             } catch (e3) {
-                reject(new App.AppError(App.ERR.STORAGE, (e3 && e3.message) || 'okuma hatasi'));
+                reject(new App.AppError(App.ERR.STORAGE, (e3 && e3.message) || 'fallo al leer'));
             }
         });
     }

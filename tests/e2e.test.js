@@ -85,7 +85,7 @@ const DB = {
         category_id: 's' + ((i % 3) + 1), plot: 'Dizi ozeti ' + i, rating: '8.0', releaseDate: '2022-01-01'
     })),
     seriesInfo: {
-        info: { name: 'Dizi 1', plot: 'Uzun ozet', cast: 'A, B', genre: 'Aksiyon',
+        info: { name: 'Dizi 1', plot: 'Uzun ozet', cast: 'A, B', genre: 'Accion',
                 releaseDate: '2022-01-01', rating: '8.0', cover: 'http://SERVER:8080/s/1.jpg' },
         seasons: [{ season_number: 1, name: 'Sezon 1', cover: 'x' }, { season_number: 2, name: 'Sezon 2', cover: 'y' }],
         episodes: {
@@ -210,7 +210,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     chk('tusla acilis gorseli kapanir', !window.document.getElementById('splash'));
     chk('ilk tus arkadaki ekrani ETKILEMEDI', view() === 'home', view());
     chk('home has 8 cards', qa('[data-card]').length === 8, qa('[data-card]').length);
-    chk('account expiry shown', /Bitis: /.test(q('.topbar__meta').textContent), q('.topbar__meta').textContent.trim());
+    chk('account expiry shown', /Vence: /.test(q('.topbar__meta').textContent), q('.topbar__meta').textContent.trim());
 
     // ---- Canli TV ----
     await openCard('live'); await wait(300);
@@ -289,7 +289,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     chk('seriesDetail mounted', view() === 'seriesDetail', view());
     chk('season chips built', qa('.season-chip').length === 2, qa('.season-chip').length);
     chk('episodes listed', q('.sdet__eps .list__item') !== null);
-    chk('series meta shown', /2 sezon/.test(q('.sdet__meta').textContent), q('.sdet__meta').textContent);
+    chk('series meta shown', /2 temporadas .* 22 episodios/.test(q('.sdet__meta').textContent), q('.sdet__meta').textContent);
 
     key(K.BACK); await wait(100);   // episodes -> season row
     key(K.BACK); await wait(300);   // -> series
@@ -334,7 +334,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     const rows = qa('.srow');
     chk('settings rows rendered', rows.length > 5, rows.length);
     chk('settings rows positioned', /left: 0/.test(rows[0].getAttribute('style')), rows[0].getAttribute('style'));
-    chk('side panel shows account', /Xtream Codes/.test(q('.settings__side').textContent));
+    chk('side panel shows account', /Usuario/.test(q('.settings__side').textContent) && /Estado/.test(q('.settings__side').textContent), q('.settings__side').textContent.replace(/\s+/g, ' ').slice(0, 120));
 
     // toggle a setting via OK on "Goruntu Orani"
     const sset = q('.settings__list').__vlist;

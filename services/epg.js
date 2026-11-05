@@ -169,7 +169,7 @@
                     ms: Date.now() - t0
                 };
                 log.info('XMLTV cargado:', indexMeta.channels, 'canal / ',
-                         indexMeta.programmes, 'program /', indexMeta.ms + 'ms');
+                         indexMeta.programmes, 'programas /', indexMeta.ms + 'ms');
                 App.Bus.emit('epg:loaded', indexMeta);
                 return indexMeta;
             });

@@ -1,24 +1,22 @@
 /* ============================================================
    views/playlists.js
-   PLAYLISTLERIM  -  birden fazla hesap/liste kaydet ve aralarinda gec
+   MIS LISTAS  -  varias cuentas Xtream guardadas, cambiar entre ellas
 
-   Sol  : kayitli playlistler (+ "Agregar lista" satiri)
-   Sag  : secili playlistin bilgileri + QR KODU
+   Izquierda : cuentas guardadas (+ la fila "Agregar lista")
+   Derecha   : datos de la cuenta elegida + CODIGO QR
 
-   QR KODU NE ISE YARAR?
-   Telefonunuzun kamerasiyla okutunca playlist adresini telefona
-   aktarirsiniz; baska bir cihaza/uygulamaya kurmak veya yedeklemek
-   icin kullanabilirsiniz. Xtream hesaplari icin standart get.php
-   M3U baglantisi uretilir (her IPTV oynaticida calisir).
+   PARA QUE SIRVE EL QR
+   Al escanearlo con el telefono se pasa la direccion de la cuenta, para
+   llevarla a otro equipo o como respaldo. Para cuentas Xtream se arma el
+   enlace estandar get.php (funciona en cualquier reproductor IPTV).
 
-   DIKKAT: QR icindeki adres kullanici adi ve sifreyi ICERIR;
-   bu yuzden ekranda acik bir uyari gosterilir.
+   OJO: el QR lleva usuario y contrasena; por eso la pantalla lo avisa.
 
-   Kumanda:
-     OK       bu playliste gec
-     YESIL    yeni playlist ekle
-     SARI     duzenle (ad / sunucu / sifre)
-     KIRMIZI  sil
+   Control remoto:
+     OK       abrir esta cuenta
+     VERDE    agregar cuenta
+     AMARILLO editar (nombre / servidor / contrasena)
+     ROJO     borrar
    ============================================================ */
 (function (App) {
     'use strict';
@@ -59,16 +57,14 @@
             if (item.__add) {
                 r.glyph.textContent = '➕';
                 r.name.textContent = 'Agregar lista';
-                r.sub.textContent = 'Cuenta Xtream Codes o dirección M3U';
+                r.sub.textContent = 'Agrega una cuenta Xtream Codes';
                 r.mark.textContent = '';
                 return;
             }
 
-            r.glyph.textContent = item.type === 'xtream' ? '🔑' : '📄';
+            r.glyph.textContent = '🔑';
             r.name.textContent = item.name;
-            r.sub.textContent = item.type === 'xtream'
-                ? (item.host + '  •  ' + item.username)
-                : U.truncate(item.m3uUrl, 70);
+            r.sub.textContent = item.host + '  •  ' + item.username;
             r.mark.textContent = (item.id === App.Profiles.activeId()) ? '✔' : '';
         }
 
@@ -83,8 +79,8 @@
                 e.appendChild(U.el('div', 'empty__icon', '➕'));
                 e.appendChild(U.el('div', 'empty__title', 'Agregar lista'));
                 e.appendChild(U.el('div', 'empty__desc',
-                    'Puedes guardar varias cuentas o listas M3U y cambiar entre ellas ' +
-                    'cambias de lista con una tecla. Las listas quedan guardadas en el televisor.'));
+                    'Guarda varias cuentas Xtream y cambia de una a otra con una tecla. ' +
+                    'Quedan guardadas en el televisor.'));
                 sideEl.appendChild(e);
                 return;
             }
@@ -92,20 +88,14 @@
             sideEl.appendChild(U.el('div', 'col__head', item.name));
 
             var info = {};
-            info['Tur'] = item.type === 'xtream' ? 'Xtream Codes' : 'M3U Playlist';
-            if (item.type === 'xtream') {
-                info['Servidor'] = item.host;
-                info['Usuario'] = item.username;
-            } else {
-                info['Adres'] = U.truncate(item.m3uUrl, 60);
-                if (item.epgUrl) { info['EPG'] = U.truncate(item.epgUrl, 60); }
-            }
-            info['Agregado'] = U.ddmmyyyy(new Date(item.createdAt));
-            info['Durum'] = (item.id === App.Profiles.activeId()) ? 'Aktif' : 'Guardado';
+            info['Servidor'] = item.host;
+            info['Usuario'] = item.username;
+            info['Agregada'] = U.ddmmyyyy(new Date(item.createdAt));
+            info['Estado'] = (item.id === App.Profiles.activeId()) ? 'Activa' : 'Guardada';
 
             if (item.id === App.Profiles.activeId()) {
                 var ui = App.Profile.getUserInfo();
-                if (ui && ui.expiresText) { info['Bitis'] = ui.expiresText; }
+                if (ui && ui.expiresText) { info['Vence'] = ui.expiresText; }
             }
 
             for (var k in info) {
@@ -130,7 +120,7 @@
                 return;
             }
 
-            box.appendChild(U.el('div', 'side__sec', 'Telefona Aktar'));
+            box.appendChild(U.el('div', 'side__sec', 'Pasar al teléfono'));
 
             var canvasWrap = U.el('div', 'qr-box__code');
             box.appendChild(canvasWrap);
@@ -161,7 +151,7 @@
         function reload(keepIndex) {
             var idx = keepIndex && list ? list.getIndex() : 0;
             rows = [{ __add: true }].concat(App.Profiles.list());
-            headEl.textContent = 'PLAYLISTLER  (' + (rows.length - 1) + ')';
+            headEl.textContent = 'LISTAS  (' + (rows.length - 1) + ')';
             list.setItems(rows, { index: Math.min(idx, rows.length - 1), silent: true,
                                   keepScroll: !!keepIndex });
             showSide(rows[Math.min(idx, rows.length - 1)]);
@@ -200,15 +190,15 @@
                 });
             }).then(function () {
                 App.UI.Loading.hide(true);
-                App.UI.Toast.success(item.name + ' etkinlestirildi');
+                App.UI.Toast.success(item.name + ' activada');
                 App.Router.reset('home');
             }, function (err) {
                 App.UI.Loading.hide(true);
                 var e = App.AppError.wrap(err);
-                App.UI.Modal.choose('Playlist acilamadi', [
+                App.UI.Modal.choose('No se pudo abrir la lista', [
                     { label: 'Editar datos', value: 'edit', icon: '✏' },
                     { label: 'Reintentar', value: 'retry', icon: '🔄' },
-                    { label: 'Vazgec', value: 'cancel', icon: '✖' }
+                    { label: 'Cancelar', value: 'cancel', icon: '✖' }
                 ], { message: item.name + '\n\n' + e.message }).then(function (c) {
                     if (c === 'edit') { App.Router.go('login', { editId: item.id }); }
                     else if (c === 'retry') { activate(item); }
@@ -254,14 +244,14 @@
 
         return {
             id: 'playlists',
-            title: 'Playlistler',
+            title: 'Mis listas',
 
             mount: function (container) {
                 root = container;
                 destroyed = false;
 
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '📄 Playlistlerim'));
+                bar.appendChild(U.el('div', 'topbar__title', '📄 Mis listas'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 root.appendChild(bar);
 
@@ -270,14 +260,14 @@
 
                 var colL = U.el('div', 'col');
                 colL.style.flex = '0 0 52rem';
-                headEl = U.el('div', 'col__head', 'PLAYLISTLER');
+                headEl = U.el('div', 'col__head', 'LISTAS');
                 colL.appendChild(headEl);
                 listHost = U.el('div', 'col__body');
                 colL.appendChild(listHost);
                 cols.appendChild(colL);
 
                 var colR = U.el('div', 'col fill');
-                colR.appendChild(U.el('div', 'col__head', 'BILGI'));
+                colR.appendChild(U.el('div', 'col__head', 'INFORMACIÓN'));
                 var sideBody = U.el('div', 'col__body');
                 sideEl = U.el('div', 'side');
                 sideBody.appendChild(sideEl);

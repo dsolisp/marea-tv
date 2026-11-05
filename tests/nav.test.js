@@ -50,8 +50,6 @@ function go(from, dir) { App.Nav.focus(from); App.Nav.move(dir); return N(App.Na
 /* ---------------- LOGIN SCREEN (measured at 1920x1080) ----------------
    .login__card is 62rem wide (992px) centred; fields span the card. */
 out('--- Giris ekrani (login) ---');
-const tabX     = box('tabXtream',  468, 300, 480, 60);
-const tabM     = box('tabM3U',     972, 300, 480, 60);
 const fHost    = box('fieldHost',  468, 400, 984, 72);
 const fUser    = box('fieldUser',  468, 512, 984, 72);
 const fPass    = box('fieldPass',  468, 624, 984, 72);
@@ -59,16 +57,14 @@ const showPw   = box('showPass',   468, 730, 984, 56);
 const btnConn  = box('btnConnect', 468, 830, 484, 64);
 const btnHelp  = box('btnHelp',    968, 830, 484, 64);
 
-chk('sekmeden ASAGI -> ilk metin kutusu (buton DEGIL)', go(tabX, 'down') === 'fieldHost', go(tabX, 'down'));
+chk('encima del servidor no hay nada: el foco se queda', go(fHost, 'up') === 'fieldHost', go(fHost, 'up'));
 chk('sunucu -> kullanici adi', go(fHost, 'down') === 'fieldUser', go(fHost, 'down'));
 chk('kullanici adi -> sifre',  go(fUser, 'down') === 'fieldPass', go(fUser, 'down'));
 chk('sifre -> sifreyi goster', go(fPass, 'down') === 'showPass', go(fPass, 'down'));
 chk('sifreyi goster -> Baglan', go(showPw, 'down') === 'btnConnect', go(showPw, 'down'));
 chk('Baglan -> YUKARI -> sifreyi goster', go(btnConn, 'up') === 'showPass', go(btnConn, 'up'));
 chk('sifre -> YUKARI -> kullanici adi', go(fPass, 'up') === 'fieldUser', go(fPass, 'up'));
-chk('ilk metin kutusu -> YUKARI -> sekme', go(fHost, 'up') === 'tabXtream', go(fHost, 'up'));
-chk('sekmeler arasi SAG', go(tabX, 'right') === 'tabM3U', go(tabX, 'right'));
-chk('Baglan -> SAG -> Yardim', go(btnConn, 'right') === 'btnHelp', go(btnConn, 'right'));
+chk('Baglan -> SAG -> Ayuda', go(btnConn, 'right') === 'btnHelp', go(btnConn, 'right'));
 chk('kutu icinde SAG hareketi kutudan cikmaz',
     ['fieldHost', undefined, null].indexOf(go(fHost, 'right')) > -1, String(go(fHost, 'right')));
 

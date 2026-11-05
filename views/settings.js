@@ -23,7 +23,7 @@
 
     var DISPLAY_MODES = [
         { value: 'PLAYER_DISPLAY_MODE_LETTER_BOX', label: 'Mantener proporción (Letterbox)' },
-        { value: 'PLAYER_DISPLAY_MODE_FULL_SCREEN', label: 'Ekrani Doldur' },
+        { value: 'PLAYER_DISPLAY_MODE_FULL_SCREEN', label: 'Llenar pantalla' },
         { value: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO', label: 'Automático' }
     ];
     var FORMATS = [
@@ -35,40 +35,40 @@
         { value: 'mse', label: 'Reproductor de la app' }
     ];
     var OSD_TIMES = [
-        { value: 4, label: '4 saniye' },
-        { value: 6, label: '6 saniye' },
-        { value: 10, label: '10 saniye' },
-        { value: 15, label: '15 saniye' }
+        { value: 4, label: '4 segundos' },
+        { value: 6, label: '6 segundos' },
+        { value: 10, label: '10 segundos' },
+        { value: 15, label: '15 segundos' }
     ];
     var COUNTDOWNS = [
-        { value: 5, label: '5 saniye' },
-        { value: 10, label: '10 saniye' },
-        { value: 15, label: '15 saniye' },
-        { value: 20, label: '20 saniye' }
+        { value: 5, label: '5 segundos' },
+        { value: 10, label: '10 segundos' },
+        { value: 15, label: '15 segundos' },
+        { value: 20, label: '20 segundos' }
     ];
     var INTRO_LENGTHS = [
-        { value: 60, label: '60 saniye' },
-        { value: 90, label: '90 saniye' },
-        { value: 120, label: '2 dakika' },
-        { value: 150, label: '2.5 dakika' }
+        { value: 60, label: '60 segundos' },
+        { value: 90, label: '90 segundos' },
+        { value: 120, label: '2 minutos' },
+        { value: 150, label: '2.5 minutos' }
     ];
     var SEEK_STEPS = [
-        { value: 10, label: '10 saniye' },
-        { value: 15, label: '15 saniye' },
-        { value: 30, label: '30 saniye' }
+        { value: 10, label: '10 segundos' },
+        { value: 15, label: '15 segundos' },
+        { value: 30, label: '30 segundos' }
     ];
     var SPLASH_TIMES = [
         { value: 0, label: 'Desactivado' },
-        { value: 2, label: '2 saniye' },
-        { value: 3, label: '3 saniye' },
-        { value: 5, label: '5 saniye' },
-        { value: 8, label: '8 saniye' },
-        { value: 10, label: '10 saniye' }
+        { value: 2, label: '2 segundos' },
+        { value: 3, label: '3 segundos' },
+        { value: 5, label: '5 segundos' },
+        { value: 8, label: '8 segundos' },
+        { value: 10, label: '10 segundos' }
     ];
     var LOG_LEVELS = [
         { value: 'info', label: 'Normal' },
-        { value: 'debug', label: 'Ayrintili' },
-        { value: 'warn', label: 'Sadece uyarilar' },
+        { value: 'debug', label: 'Detallado' },
+        { value: 'warn', label: 'Solo avisos' },
         { value: 'none', label: 'Desactivado' }
     ];
 
@@ -83,32 +83,32 @@
 
             try {
                 if (window.webapis && webapis.productinfo) {
-                    info['TV Modeli'] = webapis.productinfo.getRealModel
+                    info['Modelo del TV'] = webapis.productinfo.getRealModel
                         ? webapis.productinfo.getRealModel() : webapis.productinfo.getModel();
-                    info['Model Kodu'] = webapis.productinfo.getModelCode();
+                    info['Código del modelo'] = webapis.productinfo.getModelCode();
                     info['Firmware'] = webapis.productinfo.getFirmware();
-                    info['4K Panel'] = webapis.productinfo.isUdPanelSupported() ? 'Evet' : 'Hayir';
+                    info['4K Panel'] = webapis.productinfo.isUdPanelSupported() ? 'Sí' : 'No';
                 }
             } catch (e) { log.debug('sin productinfo'); }
 
             try {
                 if (window.tizen && tizen.systeminfo) {
-                    info['Tizen Surumu'] = tizen.systeminfo.getCapability(
+                    info['Versión de Tizen'] = tizen.systeminfo.getCapability(
                         'http://tizen.org/feature/platform.versión');
                 }
             } catch (e2) { /* yoksay */ }
 
             info['Motor del reproductor'] = App.Player.engineName() === 'avplay'
                 ? 'Samsung AVPlay' : 'Video HTML5 (modo de prueba)';
-            info['Ekran'] = (document.documentElement.clientWidth || 0) + ' x ' +
+            info['Pantalla'] = (document.documentElement.clientWidth || 0) + ' x ' +
                             (document.documentElement.clientHeight || 0);
 
             var ks = App.Keys.status();
-            info['Teclas registradas'] = ks.registered.length + ' cantidad';
+            info['Teclas registradas'] = ks.registered.length;
 
             var cs = App.Cache.stats();
-            info['Caché'] = cs.disk + ' kayit  /  ' + cs.kb + ' KB';
-            info['Almacenamiento'] = App.Storage.isPersistent() ? 'Kalici (localStorage)' : 'Gecici (bellek)';
+            info['Caché'] = cs.disk + ' registros  /  ' + cs.kb + ' KB';
+            info['Almacenamiento'] = App.Storage.isPersistent() ? 'Permanente (localStorage)' : 'Temporal (memoria)';
             info['Almacén grande'] = App.BigStore.backend();
 
             return info;
@@ -119,35 +119,26 @@
             var out = {};
             if (!p) { return out; }
 
-            out['Tipo de fuente'] = p.type === 'xtream' ? 'Xtream Codes' : 'M3U Playlist';
+            out['Servidor'] = p.host;
+            out['Usuario'] = p.username;
 
-            if (p.type === 'xtream') {
-                out['Servidor'] = p.host;
-                out['Usuario'] = p.username;
-                var ui = App.Profile.getUserInfo();
-                if (ui) {
-                    out['Durum'] = ui.status;
-                    out['Bitis Tarihi'] = ui.expiresText;
-                    if (ui.daysLeft !== null) { out['Tiempo restante'] = ui.daysLeft + ' gun'; }
-                    out['Conexión'] = ui.activeConnections + ' / ' + ui.maxConnections;
-                    if (ui.isTrial) { out['Tipo de cuenta'] = 'Deneme'; }
-                }
-            } else {
-                out['Playlist'] = U.truncate(p.m3uUrl, 60);
-                if (p.epgUrl) { out['EPG'] = U.truncate(p.epgUrl, 60); }
-                var st = App.Content.stats();
-                if (st) {
-                    out['Oge Sayisi'] = st.items;
-                    out['Grup Sayisi'] = st.groups;
-                }
+            var ui = App.Profile.getUserInfo();
+            if (ui) {
+                out['Estado'] = ui.status;
+                out['Vence'] = ui.expiresText;
+                if (ui.daysLeft !== null) { out['Tiempo restante'] = ui.daysLeft + ' días'; }
+                out['Conexión'] = ui.activeConnections + ' / ' + ui.maxConnections;
+                if (ui.isTrial) { out['Cuenta'] = 'De prueba'; }
             }
 
-            out['Favoritos'] = App.Favorites.count() + ' oge';
-            out['Historial'] = App.History.count() + ' kayit';
+            out['Favoritos'] = App.Favorites.count() +
+                (App.Favorites.count() === 1 ? ' elemento' : ' elementos');
+            out['Historial'] = App.History.count() +
+                (App.History.count() === 1 ? ' registro' : ' registros');
 
             if (App.EPG.hasIndex()) {
                 var m = App.EPG.meta();
-                out['EPG Verisi'] = m.channels + ' canal /  ' + m.programmes + ' program';
+                out['Datos de la guía'] = m.channels + ' canales /  ' + m.programmes + ' programas';
             }
             return out;
         }
@@ -174,9 +165,9 @@
                   desc: 'Descarga la guía XMLTV.',
                   value: App.EPG.hasIndex() ? 'Cargado' : 'Sin cargar',
                   help: 'Ojo: el archivo XMLTV puede pesar 10-80 MB y su descarga\n' +
-                        'puede tardar varios minutos. En cuentas Xtream, canal por canal\n' +
-                        'la guía ya se descarga sola; esta opción fuerza la de todos los canales\n' +
-                        'carga la guia completa de una vez y la muestra rápida en la lista.' },
+                        'puede tardar varios minutos.\n\n' +
+                        'En cuentas Xtream la guía de cada canal ya se pide sola; esta\n' +
+                        'opción baja la guía completa de una vez y la muestra más rápido.' },
 
                 { id: 'displayMode', glyph: '🖼', title: 'Relación de aspecto',
                   desc: 'Cómo se ajusta el video a la pantalla.',
@@ -214,13 +205,13 @@
                   desc: 'Tiempo que se salta al primer OK.',
                   value: labelOf(SEEK_STEPS, s.seekStep),
                   help: 'Mientras más lo presiones, más sube el paso:\n' +
-                        '    1-2 toques  -> paso base\n\n' +
-                        '    3-4 toques  -> x3\n\n' +
-                        '    5-7 toques  -> x6\n\n' +
-                        '    8-10 toques -> x12\n\n' +
+                        '    1-2 toques  -> paso base\n' +
+                        '    3-4 toques  -> x3\n' +
+                        '    5-7 toques  -> x6\n' +
+                        '    8-10 toques -> x12\n' +
                         '    11+ toques  -> x30 (minutos)\n\n' +
-                        'Al soltar se salta de una sola vez; así es mucho\n\n' +
-                        'más rápido que ir toque por toque.' },
+                        'Al soltar se salta de una sola vez: mucho más rápido que\n' +
+                        'ir toque por toque.' },
 
                 { id: 'autoNextEpisode', glyph: '⏭', title: 'Siguiente episodio automático',
                   desc: 'Al terminar, pasar al siguiente.',
@@ -232,8 +223,8 @@
                 { id: 'nextEpisodeCountdown', glyph: '⏳', title: 'Cuenta regresiva al siguiente episodio',
                   desc: 'Con cuántos segundos de anticipación sale la tarjeta.',
                   value: labelOf(COUNTDOWNS, s.nextEpisodeCountdown),
-                  help: 'Cuando falte este tiempo para terminar, aparece\n' +
-                        'aparece la tarjeta y arranca la cuenta regresiva.' },
+                  help: 'Cuando falte este tiempo para terminar, sale la tarjeta\n' +
+                        'y arranca la cuenta regresiva.' },
 
                 { id: 'subtitleService', glyph: '💬', title: 'Servicio de subtítulos (OpenSubtitles)',
                   desc: App.OpenSubtitles.isConfigured()
@@ -251,15 +242,14 @@
                 { id: 'showIntroSkip', glyph: '⏭', title: 'Sugerir saltar el intro',
                   desc: 'Mostrar "Saltar intro" al empezar el episodio.',
                   value: s.showIntroSkip ? 'Activado' : 'Desactivado',
-                  help: 'OJO: las fuentes Xtream y M3U no dicen donde empieza ni donde termina\n\n' +
-                        'el intro. Por eso el salto no es una estimacion: usa el valor fijo\n\n' +
-                        'que eliges abajo.' },
+                  help: 'OJO: tu proveedor no dice dónde empieza ni dónde termina el intro.\n' +
+                        'Por eso el salto no calcula nada: usa el valor fijo que eliges abajo.' },
 
                 { id: 'introSkipSeconds', glyph: '⏱', title: 'Duración del intro',
                   desc: 'A donde se salta al pulsar Saltar intro.',
                   value: labelOf(INTRO_LENGTHS, s.introSkipSeconds),
                   help: 'En la mayoría de las series el intro dura entre 60 y 120 segundos.\n' +
-                        'Ajustalo según la serie que estes viendo.' },
+                        'Ajústalo según la serie que estés viendo.' },
 
                 { id: 'osdTimeout', glyph: '⏱', title: 'Duración del cartel de info',
                   desc: 'Cuánto tiempo se queda el cartel de info en pantalla.',
@@ -288,66 +278,70 @@
                 { id: 'logLevel', glyph: '🐞', title: 'Nivel de detalle del registro',
                   desc: 'Registros para diagnosticar problemas.',
                   value: labelOf(LOG_LEVELS, s.logLevel),
-                  help: 'Si eliges Detallado, en la pestaña Log de Tizen Studio se ven todas\n\n' +
-                        'las peticiones de red y los eventos del reproductor.' },
+                  help: 'Si eliges Detallado, en la pestaña Log de Tizen Studio se ven\n' +
+                        'todas las peticiones de red y los eventos del reproductor.' },
 
                 { id: 'clearFav', glyph: '⭐', title: 'Borrar favoritos',
-                  desc: App.Favorites.count() + ' favorito guardado.',
+                  desc: (App.Favorites.count() === 1
+                        ? '1 favorito guardado'
+                        : App.Favorites.count() + ' favoritos guardados'),
                   help: 'Borra todos los canales, películas y series favoritas. No se puede deshacer.' },
 
                 { id: 'clearHistory', glyph: '🕒', title: 'Borrar historial de reproducción',
-                  desc: App.History.count() + ' kayit.',
+                  desc: (App.History.count() === 1
+                        ? '1 registro'
+                        : App.History.count() + ' registros'),
                   help: 'Borra la lista de vistos y los puntos donde te quedaste.' },
 
                 { id: 'backup', glyph: '💾', title: 'Copia al USB',
                   desc: 'Listas, favoritos e historial.',
-                  value: App.Backup.isAvailable() ? '' : 'Kullanilamiyor',
-                  help: 'IMPORTANTE: al reinstalar la app (nuevo .wgt),\n' +
-                        'Tizen borra TODOS los datos guardados. Por eso, tras una\n' +
-                        'Saca una copia ANTES de instalar otra versión.\n\n' +
-                        'Copia de seguridad "' + App.Backup.FILE_NAME + '" adiyla once takili USB\n' +
-                        'o, si no hay USB, en la carpeta Descargas del televisor.\n\n' +
-                        'Estas carpetas no se borran aunque desinstales la app.\n\n' +
-                        '⚠ La copia de seguridad guarda tus contraseñas sin cifrar.' },
+                  value: App.Backup.isAvailable() ? '' : 'No disponible',
+                  help: 'IMPORTANTE: al reinstalar la app (nuevo .wgt), Tizen borra\n' +
+                        'TODOS los datos guardados. Por eso saca una copia ANTES\n' +
+                        'de instalar otra versión.\n\n' +
+                        'El archivo "' + App.Backup.FILE_NAME + '" se escribe en el pendrive\n' +
+                        'conectado o, si no hay USB, en la carpeta Descargas del televisor.\n\n' +
+                        'Esas carpetas no se borran aunque desinstales la app.\n\n' +
+                        '⚠ La copia guarda tus contraseñas sin cifrar.' },
 
                 { id: 'restore', glyph: '📥', title: 'Restaurar desde copia',
-                  desc: App.Backup.FILE_NAME + ' dosyasindan.',
-                  value: App.Backup.isAvailable() ? '' : 'Kullanilamiyor',
-                  help: 'La copia de seguridad del pendrive o de la carpeta Descargas\n' +
-                        'se leera el archivo. Las listas ya guardadas no se\n\n' +
-                        'duplican: solo se agrega lo que falta.' },
+                  desc: 'Desde el archivo ' + App.Backup.FILE_NAME + '.',
+                  value: App.Backup.isAvailable() ? '' : 'No disponible',
+                  help: 'Se lee la copia del pendrive o de la carpeta Descargas.\n' +
+                        'Las cuentas ya guardadas no se duplican: solo se agrega\n' +
+                        'lo que falta.' },
 
                 { id: 'clearSubs', glyph: '💬', title: 'Limpiar caché de subtítulos',
                   desc: (function () {
                       var st = App.SubtitleCache.stats();
                       return st.count ? (st.count + ' subtítulo,  ' + st.kb + ' KB') : 'No hay subtítulos guardados';
                   })(),
-                  help: 'Los subtítulos descargados quedan en el televisor; si repites\n' +
-                        'al reabrirlo NO SE DESCARGA OTRA VEZ y el límite diario de OpenSubtitles\n' +
-                        'no se te descuenta.\n\n\n\n' +
-                        'Si un subtítulo falla, en el reproductor usa AMARILLO > "Descargar de nuevo"\n' +
-                        'o borrarlos todos de golpe aquí.' },
+                  help: 'Los subtítulos descargados quedan en el televisor: si abres el mismo\n' +
+                        'video otra vez NO SE DESCARGA OTRA VEZ y no se te descuenta del\n' +
+                        'límite diario de OpenSubtitles.\n\n' +
+                        'Si un subtítulo falla, en el reproductor usa AMARILLO >\n' +
+                        '"Descargar de nuevo", o bórralos todos aquí.' },
 
                 { id: 'clearCache', glyph: '🧹', title: 'Limpiar caché',
-                  desc: App.Cache.stats().kb + ' KB kullaniliyor.',
-                  help: 'Borra las listas descargadas de canales y películas. Los datos de cuenta y\n' +
-                        'SE MANTIENEN. Si la app se pone lenta o la lista no está\n' +
-                        'completa, usa esto.' },
+                  desc: App.Cache.stats().kb + ' KB en uso.',
+                  help: 'Borra las listas descargadas de canales y películas. Los datos de tu\n' +
+                        'cuenta SE MANTIENEN. Úsalo si la app se pone lenta o si la lista\n' +
+                        'se ve incompleta.' },
 
                 { id: 'playlists', glyph: '📄', title: 'Listas guardadas',
                   desc: App.Profiles.count() + ' lista guardada.',
-                  help: 'Puedes guardar varias cuentas Xtream o listas M3U y\n' +
-                        'puedes cambiar de una a otra con una tecla.\n\n' +
-                        'El código QR para pasar cada lista al teléfono también está en esta pantalla.' },
+                  help: 'Puedes guardar varias cuentas Xtream y cambiar de una a otra\n' +
+                        'con una tecla.\n\n' +
+                        'El código QR para pasar cada cuenta al teléfono también está ahí.' },
 
                 { id: 'logout', glyph: '🚪', title: 'Salir de la cuenta activa',
                   desc: 'Volver a la pantalla de ingreso.',
-                  help: 'Solo se quita la selección ACTIVA; tus listas guardadas\n' +
-                        'NO SE BORRA. Los favoritos y el historial también se mantienen.\n' +
-                        'Para borrar listas entra a "Listas guardadas".' },
+                  help: 'Solo se quita la cuenta ACTIVA; tus cuentas guardadas\n' +
+                        'NO SE BORRAN. Favoritos e historial también se mantienen.\n' +
+                        'Para borrar una cuenta entra a "Listas guardadas".' },
 
                 { id: 'wipe', glyph: '⚠', title: 'Restablecer datos de la app',
-                  desc: 'Devolver todo a como viene de fabrica.',
+                  desc: 'Devolver todo a como viene de fábrica.',
                   help: 'Cuenta, favoritos, historial, ajustes y caché\n' +
                         'inclusive, se borran TODOS los datos. No se puede deshacer.' },
 
@@ -394,7 +388,7 @@
             }
 
             var data = (item.id === 'about') ? systemInfo() : accountInfo();
-            var title = (item.id === 'about') ? 'SISTEM' : 'CUENTA';
+            var title = (item.id === 'about') ? 'SISTEMA' : 'CUENTA';
             sideEl.appendChild(U.el('div', 'side__sec', title));
 
             for (var k in data) {
@@ -429,7 +423,7 @@
                             refreshRows(true);
                         }, function (err) {
                             App.UI.Loading.hide(true);
-                            App.UI.Modal.alert('Yenilenemedi', App.AppError.wrap(err).message);
+                            App.UI.Modal.alert('No se pudo actualizar', App.AppError.wrap(err).message);
                         });
                     return;
 
@@ -446,7 +440,7 @@
 
                 case 'preferredFormat':
                     var fm = App.Settings.cycle('preferredFormat', FORMATS);
-                    App.UI.Toast.info('Yayin formati: ' + fm.label);
+                    App.UI.Toast.info('Formato de emisión: ' + fm.label);
                     refreshRows(true);
                     return;
 
@@ -482,13 +476,13 @@
 
                 case 'splashSeconds':
                     var sp = App.Settings.cycle('splashSeconds', SPLASH_TIMES);
-                    App.UI.Toast.info('Acilis gorseli: ' + sp.label);
+                    App.UI.Toast.info('Imagen de apertura: ' + sp.label);
                     refreshRows(true);
                     return;
 
                 case 'seekStep':
                     var ss = App.Settings.cycle('seekStep', SEEK_STEPS);
-                    App.UI.Toast.info('Sarma adimi: ' + ss.label);
+                    App.UI.Toast.info('Paso de salto: ' + ss.label);
                     refreshRows(true);
                     return;
 
@@ -626,19 +620,19 @@
 
             App.UI.Modal.confirm('¿Crear una copia de seguridad?',
                 'Listas guardadas, favoritos, historial y ajustes\n' +
-                '"' + App.Backup.FILE_NAME + '" dosyasina yazilacak.\n\n' +
+                'se escribirá en el archivo "' + App.Backup.FILE_NAME + '".\n\n' +
                 'Primero al USB conectado y, si no hay, a la carpeta Descargas.\n\n\n\n' +
                 '⚠ El archivo guarda tus contraseñas sin cifrar.',
-                { okText: 'Yedekle' })
+                { okText: 'Crear copia' })
                 .then(function (yes) {
                     if (!yes) { return; }
                     App.UI.Loading.show('Escribiendo la copia...', { delay: 0 });
                     App.Backup.save().then(function (res) {
                         App.UI.Loading.hide(true);
                         App.UI.Modal.alert('Copia creada',
-                            'Konum: ' + res.label + '\n' +
-                            'Dosya: ' + App.Backup.FILE_NAME + '\n' +
-                            'Boyut: ' + Math.round(res.bytes / 1024) + ' KB');
+                            'Ubicación: ' + res.label + '\n' +
+                            'Archivo: ' + App.Backup.FILE_NAME + '\n' +
+                            'Tamaño: ' + Math.round(res.bytes / 1024) + ' KB');
                         refreshRows(true);
                     }, function (err) {
                         App.UI.Loading.hide(true);
@@ -673,7 +667,7 @@
                             'Fuente:  ' + sum.label + '\n' +
                             (sum.createdAt ? ('Fecha de la copia:  ' + U.ddmmyyyy(new Date(sum.createdAt)) + '\n') : '') +
                             '\n' +
-                            'Eklenen playlist: ' + sum.profiles + '\n' +
+                            'Cuentas agregadas: ' + sum.profiles + '\n' +
                             'Favorito agregado:  ' + sum.favorites + '\n' +
                             'Registro del historial:  ' + sum.history);
                         refreshRows(true);
@@ -690,8 +684,8 @@
             var url = App.Content.epgUrl();
             if (!url) {
                 App.UI.Modal.alert('No hay dirección de EPG',
-                    'No se encontró una dirección de guía XMLTV para esta fuente.\n' +
-                    'Si usas M3U, puedes poner la dirección del EPG en la pantalla de ingreso.');
+                    'Tu cuenta no informa una dirección de guía XMLTV.\n' +
+                    'Pídesela a tu proveedor y agrégala en la cuenta.');
                 return;
             }
 
@@ -701,7 +695,7 @@
                 { okText: 'Descargar' })
                 .then(function (yes) {
                     if (!yes) { return; }
-                    App.UI.Loading.show('EPG hazirlaniyor...', { delay: 0 });
+                    App.UI.Loading.show('Preparando la guía...', { delay: 0 });
 
                     App.Content.allEpgChannelIds().then(function (ids) {
                         return App.EPG.loadXmltv(url, {
@@ -710,13 +704,13 @@
                         });
                     }).then(function (meta) {
                         App.UI.Loading.hide(true);
-                        App.UI.Toast.success('Guía cargada: ' + meta.channels + ' canal,  ' +
-                                             meta.programmes + ' program');
+                        App.UI.Toast.success('Guía cargada: ' + meta.channels + ' canales,  ' +
+                                             meta.programmes + ' programas');
                         refreshRows(true);
                     }, function (err) {
                         App.UI.Loading.hide(true);
                         var e = App.AppError.wrap(err);
-                        App.UI.Modal.alert('EPG yuklenemedi',
+                        App.UI.Modal.alert('No se pudo cargar la guía',
                             e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
                     });
                 });

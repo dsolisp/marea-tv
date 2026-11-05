@@ -23,8 +23,8 @@
             { id: 'live', title: 'Canli TV', desc: 'Canales y guía de programación', glyph: '📡', view: 'live' },
             { id: 'movies', title: 'Películas', desc: 'Catálogo de películas', glyph: '🎬', view: 'movies' },
             { id: 'series', title: 'Series', desc: 'Temporadas y episodios', glyph: '📺', view: 'series' },
-            { id: 'favorites', title: 'Favoritos', desc: 'Kaydettikleriniz', glyph: '⭐', view: 'favorites' },
-            { id: 'recent', title: 'Son Izlenenler', desc: 'Continuar donde quedaste', glyph: '🕒', view: 'recent' },
+            { id: 'favorites', title: 'Favoritos', desc: 'Lo que guardaste', glyph: '⭐', view: 'favorites' },
+            { id: 'recent', title: 'Vistos hace poco', desc: 'Continuar donde quedaste', glyph: '🕒', view: 'recent' },
             { id: 'search', title: 'Buscar', desc: 'Buscar canal, película o serie', glyph: '🔍', view: 'search' },
             { id: 'playlists', title: 'Playlistler', desc: 'Cambio entre listas guardadas', glyph: '📄', view: 'playlists' },
             { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', glyph: '⚙', view: 'settings' }
@@ -40,22 +40,17 @@
             var p = App.Profile.get();
             if (!p) { return ''; }
 
-            if (p.type === 'm3u') {
-                var st = App.Content.stats();
-                return 'Lista M3U' + (st ? '  •  ' + st.items + ' oge  •  ' + st.groups + ' grup' : '');
-            }
-
             var ui = App.Profile.getUserInfo();
             if (!ui) { return p.username || 'Xtream'; }
 
             var parts = [ui.username];
             if (ui.expiresAt) {
-                parts.push('Bitis: ' + U.ddmmyyyy(ui.expiresAt));
+                parts.push('Vence: ' + U.ddmmyyyy(ui.expiresAt));
                 if (ui.daysLeft !== null && ui.daysLeft <= 7) {
-                    parts.push(ui.daysLeft > 0 ? (ui.daysLeft + ' gun kaldi') : 'VENCIDA');
+                    parts.push(ui.daysLeft > 0 ? ('quedan ' + ui.daysLeft + ' días') : 'VENCIDA');
                 }
             } else {
-                parts.push('Sinirsiz');
+                parts.push('Sin límite');
             }
             if (ui.maxConnections) {
                 parts.push('Conexión:  ' + ui.activeConnections + '/' + ui.maxConnections);
@@ -67,15 +62,15 @@
         function badgeFor(def) {
             if (def.id === 'favorites') {
                 var n = App.Favorites.count();
-                return n ? (n + ' oge') : '';
+                return n ? (n + (n === 1 ? ' elemento' : ' elementos')) : '';
             }
             if (def.id === 'recent') {
                 var m = App.History.count();
-                return m ? (m + ' kayit') : '';
+                return m ? (m + (m === 1 ? ' registro' : ' registros')) : '';
             }
             if (def.id === 'playlists') {
                 var c = App.Profiles.count();
-                return c > 1 ? (c + ' lista') : '';
+                return c > 1 ? (c + ' listas') : '';
             }
             if (def.id === 'series' && !App.Content.supports('series')) { return 'No encontrado'; }
             if (def.id === 'movies' && !App.Content.supports('movies')) { return 'No encontrado'; }
@@ -111,12 +106,12 @@
         }
 
         function open(def) {
-            /* M3U kaynaginda dizi/film olmayabilir - kullaniciya net mesaj */
+            /* La cuenta puede no traer series o peliculas: se avisa claro */
             if (def.id === 'series' && !App.Content.supports('series')) {
                 App.UI.Modal.alert('No se encontraron series',
-                    'No se detectó contenido de series en esta fuente.\n\n' +
-                    'En listas M3U, si los episodios vienen con un patrón como "Nombre Serie S01 E05"\n' +
-                    'vienen con ese patrón, se agrupan solas en series.');
+                    'Tu cuenta no tiene series cargadas.\n\n' +
+                    'Si el proveedor las agregó después, usa\n' +
+                    'Ajustes > Actualizar contenido.');
                 return;
             }
             if (def.id === 'movies' && !App.Content.supports('movies')) {
@@ -223,7 +218,7 @@
                             refreshBadges();
                         }, function (err) {
                             App.UI.Loading.hide(true);
-                            App.UI.Toast.fromError(err, 'Yenilenemedi:');
+                            App.UI.Toast.fromError(err, 'No se pudo actualizar:');
                         });
                     return true;
                 }

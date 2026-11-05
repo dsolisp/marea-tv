@@ -314,7 +314,7 @@
             if (!item) { return; }
             var on = App.Favorites.toggle(item);
             App.UI.Toast.info(on ? ('★ ' + item.name + ' agregado a favoritos')
-                                 : (item.name + ' favorilerden cikarildi'));
+                                 : (item.name + ' quitado de favoritos'));
             chList.refreshIndex(chList.getIndex());
             renderSide(item);
             loadEpgFor(item);
@@ -541,7 +541,7 @@
                         App.UI.Toast.success('Lista de canales actualizada');
                     }, function (err) {
                         App.UI.Loading.hide();
-                        App.UI.Toast.fromError(err, 'Yenilenemedi:');
+                        App.UI.Toast.fromError(err, 'No se pudo actualizar:');
                     });
                     return true;
                 }

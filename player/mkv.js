@@ -291,7 +291,7 @@
     /** Tek bir ust duzey eleman (konumdan okunmus baytlar): {h, b} */
     function element(b) {
         var h = header(b, 0);
-        if (!h || h.bad) { throw new Error('gecersiz eleman'); }
+        if (!h || h.bad) { throw new Error('elemento inválido'); }
         return h;
     }
 

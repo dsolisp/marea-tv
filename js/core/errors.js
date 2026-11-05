@@ -27,10 +27,10 @@
 
     var MESSAGES = {
         NETWORK:     'No se pudo conectar con el servidor.\nRevisa tu conexión a internet y la dirección del servidor.',
-        TIMEOUT:     'El servidor no respondió a tiempo.\nLa conexión puede estar lenta, intentalo de nuevo.',
+        TIMEOUT:     'El servidor no respondió a tiempo.\nLa conexión puede estar lenta, inténtalo de nuevo.',
         HTTP:        'El servidor devolvió una respuesta inesperada.',
-        PARSE:       'No se pudo leer la respuesta del servidor.\nConfirma que la dirección sea de un servidor IPTV valido.',
-        AUTH:        'Usuario o contraseña incorrectos.\nRevisa los datos e intentalo de nuevo.',
+        PARSE:       'No se pudo leer la respuesta del servidor.\nConfirma que la dirección sea de un servidor IPTV válido.',
+        AUTH:        'Usuario o contraseña incorrectos.\nRevisa los datos e inténtalo de nuevo.',
         EXPIRED:     'Tu cuenta venció o fue desactivada.\nContacta con tu proveedor del servicio.',
         EMPTY:       'No hay contenido para mostrar.',
         NOT_FOUND:   'No se encontró el contenido pedido.',

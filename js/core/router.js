@@ -106,7 +106,7 @@
         var e = App.AppError.wrap(err);
         log.error('no se pudo montar la vista', id, e.code, e.detail);
         App.UI.Loading.hide();
-        App.UI.Modal.alert('Ekran acilamadi', e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
+        App.UI.Modal.alert('No se pudo abrir la pantalla', e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
     }
 
     var R = {
@@ -243,7 +243,7 @@
             App.UI.Modal.confirm(
                 '¿Salir de la app?',
                 'Se cerrará Marea TV.',
-                { okText: 'Cik', cancelText: 'Vazgec', danger: true }
+                { okText: 'Salir', cancelText: 'Cancelar', danger: true }
             ).then(function (yes) {
                 if (yes) { R.exitApp(); }
             });
