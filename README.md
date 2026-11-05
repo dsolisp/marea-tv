@@ -77,11 +77,35 @@ Con eso se evita firmar y se conserva el arranque del contenedor.
 
 El script empaqueta, sube, respalda el `.tmg` original en
 `/opt/usr/share/marea-backups/smarters-original.tmg` (solo la primera vez),
-instala, ajusta permisos SMACK y lanza la app. Al final imprime los 16 primeros
-caracteres del SHA-256 instalado y si el proceso sigue vivo en los primeros
-cuatro segundos.
+**apaga la app**, instala, ajusta permisos SMACK y la relanza. El orden importa:
+el widget queda montado como `res/wgt` sobre un dispositivo loop, y si se pisa el
+`.tmg` con la app viva, la pantalla sigue leyendo un inode borrado
+(`Input/output error`) y el televisor vuelve solo a Inicio.
 
-Para saber qué build tienes puesto, compara ese hash con el de un despliegue.
+Al final imprime los 16 primeros caracteres del SHA-256 instalado, si el proceso
+sigue vivo y el `inode` del loop montado contra el del archivo instalado; si son
+distintos, la TV está mostrando un build viejo.
+
+La verificación se hace así porque `root` no puede leer dentro de `res/wgt`: el
+SMACK del contenedor lo bloquea.
+
+## Abrir la app desde Inicio
+
+El launcher de Samsung no muestra las apps instaladas fuera de la tienda, así que
+la tesela se agrega al launcher propio (repo `untizen`):
+
+```
+# 1. editar untizen/launcher/assets/apps.local.json  (Nombre, Id, Asset)
+# 2. copiar el icono a untizen/launcher/assets/app-icons/marea-tv.png
+python3 tools/build.py launcher && python3 tools/build.py package
+python3 tools/tv.py ... push .local/package.tar.gz package.tar.gz
+python3 tools/tv.py ... exec --script recipes/snapshot.sh --arg marea-tile
+python3 tools/tv.py ... exec --script recipes/update-launcher.sh --arg marea-tile
+```
+
+El `Id` de la tesela es `rKpKZvmSog.IPTVSmartersPro`: la marca es Marea TV, pero
+el contenedor firmado sigue siendo el de IPTV Smarters. `update-launcher.sh` deja
+el build anterior en `/opt/usr/share/untizen-backups/<nombre>/update-previous`.
 
 ## Actualizar
 
@@ -98,6 +122,13 @@ bash tools/restore.sh
 Devuelve el `.tmg` original de IPTV Smarters y relanza el contenedor. Si quieres
 dejar el TV limpio, borra antes los datos desde **Ajustes > Borrar todo** dentro
 de Marea TV.
+
+## Diagnosticar sin conectar el PC
+
+**Ajustes > Errores registrados** guarda los últimos 12 errores del televisor,
+con fecha y hora, y permite borrarlos con OK. Lo que no se ve aquí no se puede
+reproducir: en la TV no hay consola accesible y `sdb dlog` no devuelve nada en
+este firmware.
 
 ## Límites que conviene conocer
 

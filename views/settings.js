@@ -143,6 +143,22 @@
             return out;
         }
 
+        /* Errores guardados en el televisor, mas nuevos primero.
+           En la lista corta se cortan las lineas para que quepan en el panel. */
+        function errorText(limit, chars) {
+            var items = App.Logger.recentErrors();
+            var out = [];
+            for (var i = 0; i < items.length && out.length < limit; i++) {
+                var d = new Date(items[i].t);
+                var line = U.ddmmyyyy(d) + ' ' + U.hhmm(d) + '  ' + items[i].line;
+                out.push(U.truncate(line, chars));
+            }
+            if (items.length > out.length) {
+                out.push('... ' + (items.length - out.length) + ' más atrás');
+            }
+            return out;
+        }
+
         /* ---------------- Satirlar ---------------- */
 
         function buildRows() {
@@ -281,6 +297,20 @@
                   help: 'Si eliges Detallado, en la pestaña Log de Tizen Studio se ven\n' +
                         'todas las peticiones de red y los eventos del reproductor.' },
 
+                { id: 'errors', glyph: '🩺', title: 'Errores registrados',
+                  desc: (function () {
+                      var n = App.Logger.recentErrors().length;
+                      return n === 0 ? 'Ninguno' : (n === 1 ? '1 error' : n + ' errores');
+                  })(),
+                  help: (function () {
+                      var lines = errorText(3, 150);
+                      return (lines.length ? lines.join('\n\n')
+                              : 'La app no anotó ningún error.') +
+                          '\n\nOK: ver la lista completa o borrarla.\n' +
+                          'Sirve para diagnosticar sin conectar el televisor a un PC.';
+                  })(),
+                  keepHelp: true },
+
                 { id: 'clearFav', glyph: '⭐', title: 'Borrar favoritos',
                   desc: (App.Favorites.count() === 1
                         ? '1 favorito guardado'
@@ -387,6 +417,8 @@
                 sideEl.appendChild(U.el('div', 'settings__help', item.help));
             }
 
+            if (item.keepHelp) { return; }     /* el panel ya muestra lo propio */
+
             var data = (item.id === 'about') ? systemInfo() : accountInfo();
             var title = (item.id === 'about') ? 'SISTEMA' : 'CUENTA';
             sideEl.appendChild(U.el('div', 'side__sec', title));
@@ -484,6 +516,22 @@
                     var ss = App.Settings.cycle('seekStep', SEEK_STEPS);
                     App.UI.Toast.info('Paso de salto: ' + ss.label);
                     refreshRows(true);
+                    return;
+
+                case 'errors':
+                    var all = errorText(12, 400);
+                    if (!all.length) {
+                        App.UI.Toast.info('No hay errores registrados');
+                        return;
+                    }
+                    App.UI.Modal.confirm('Errores registrados', all.join('\n\n'),
+                        { okText: 'Borrar', cancelText: 'Cerrar', defaultIndex: 1 })
+                        .then(function (yes) {
+                            if (!yes) { return; }
+                            App.Logger.clearErrors();
+                            App.UI.Toast.success('Errores borrados');
+                            refreshRows(true);
+                        });
                     return;
 
                 case 'subtitleService':

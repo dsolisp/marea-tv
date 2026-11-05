@@ -9,8 +9,24 @@
 
     var LEVELS = { debug: 10, info: 20, warn: 30, error: 40, none: 100 };
     var current = LEVELS.debug;
-    var buffer = [];              /* Ayarlar > Tani ekraninda gosterilir */
+    var buffer = [];              /* registros de esta ejecucion; ver dump() */
     var MAX_BUFFER = 200;
+
+    /* Los errores tambien guardan copia en el televisor: en la TV no hay consola
+       que el usuario pueda abrir, y asi quedan a la vista en Ajustes. */
+    var ERR_KEY = 'errors';
+    var ERR_MAX = 12;
+    var ERR_CHARS = 240;
+
+    function rememberError(line) {
+        var S = App.Storage;
+        if (!S) { return; }
+        try {
+            var items = S.get(ERR_KEY, []) || [];
+            items.push({ t: Date.now(), line: String(line).slice(0, ERR_CHARS) });
+            S.trySet(ERR_KEY, items.slice(-ERR_MAX));
+        } catch (e) { /* sin almacenamiento se pierde la copia, no la app */ }
+    }
 
     function write(level, tag, args) {
         if (LEVELS[level] < current) { return; }
@@ -32,7 +48,9 @@
             if (level === 'error' && console.error) { console.error(line); }
             else if (level === 'warn' && console.warn) { console.warn(line); }
             else if (console.log) { console.log(line); }
-        } catch (e) { /* TV'de console bazen yok */ }
+        } catch (e) { /* en la TV a veces no hay console */ }
+
+        if (level === 'error') { rememberError(line); }
     }
 
     function make(tag) {
@@ -54,6 +72,20 @@
             return 'debug';
         },
         dump: function () { return buffer.slice(); },
+
+        /** ultimos errores guardados en el televisor, mas nuevos primero */
+        recentErrors: function () {
+            var S = App.Storage;
+            if (!S) { return []; }
+            var items = [];
+            try { items = S.get(ERR_KEY, []) || []; } catch (e) { return []; }
+            return items.slice().reverse();
+        },
+
+        /** borra la copia del televisor (la de esta ejecucion sigue en dump) */
+        clearErrors: function () {
+            try { App.Storage.remove(ERR_KEY); } catch (e) { /* ya no estaba */ }
+        },
         clear: function () { buffer.length = 0; }
     };
 })(window.App = window.App || {});

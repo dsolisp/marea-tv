@@ -25,7 +25,7 @@ window.addEventListener('error', e => errors.push('error event: ' + e.message));
 // capture console
 window.console.log = (...a) => logs.push(a.join(' '));
 window.console.warn = (...a) => logs.push('WARN ' + a.join(' '));
-const EXPECTED = [/bad host/];   // deliberately-invalid URL used in one assertion
+const EXPECTED = [/bad host/, /falló a propósito/];   // URLs y errores provocados por las propias pruebas
 window.console.error = (...a) => {
     const s = a.join(' ');
     logs.push('ERR ' + s);
@@ -148,6 +148,18 @@ function report(title, ok, extra) {
     const raw = window.localStorage.getItem('iptv.t.pw');
     report('secret obfuscated at rest', raw.indexOf('gizli') === -1, raw);
     report('secret round-trip', App.Storage.getSecret('t.pw') === 'gizli-şifre-123');
+
+    // --- los errores quedan guardados en el televisor (Ajustes > Errores) ---
+    App.Logger.clearErrors();
+    App.Logger.get('Prueba').error('algo falló a propósito');
+    report('log.error deja copia en el almacenamiento',
+        (JSON.parse(window.localStorage.getItem('iptv.errors') || '[]')).length === 1,
+        window.localStorage.getItem('iptv.errors'));
+    report('recentErrors muestra el error guardado',
+        /falló a propósito/.test((App.Logger.recentErrors()[0] || {}).line || ''),
+        JSON.stringify(App.Logger.recentErrors()));
+    App.Logger.clearErrors();
+    report('clearErrors borra la copia', App.Logger.recentErrors().length === 0);
 
     // --- favorites / history ---
     const chan = { key: 'live:1', type: 'live', id: 1, name: 'Test Kanal', num: 5 };
