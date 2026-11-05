@@ -391,7 +391,7 @@
             if (dataCapacityBytes(v, level) * 8 >= needBits) { version = v; break; }
         }
         if (!version) {
-            throw new Error('QR: texto demasiado largo (' + bytes.length + ' bayt, en fazla ' +
+            throw new Error('QR: texto demasiado largo (' + bytes.length + ' bytes, máximo ' +
                             dataCapacityBytes(MAX_VERSION, level) + ')');
         }
 

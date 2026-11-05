@@ -35,7 +35,7 @@
     var U = App.Utils;
 
     var BASE = 'https://api.opensubtitles.com/api/v1';
-    var UA = 'IPTVPlayerTizen v1.0';
+    var UA = 'MareaTV v1.0';
 
     var K_KEY = 'os.apiKey';
     var K_USER = 'os.username';

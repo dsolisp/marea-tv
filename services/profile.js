@@ -295,7 +295,7 @@
             if (id) { App.Cache.invalidate(Profiles.cacheIdOf(id)); }
             App.Storage.remove(K_ACTIVE);
             activeCache = null;
-            log.info('aktif hesaptan cikildi');
+            log.info('se cerro la cuenta activa');
             App.Bus.emit('profile:change', null);
         },
 

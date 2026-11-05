@@ -67,7 +67,7 @@
             hideSplash(false);
         }, seconds * 1000);
 
-        log.info('acilis gorseli ' + seconds + ' sn gosterilecek');
+        log.info('imagen de apertura visible ' + seconds + ' s');
     }
 
     /* ============================================================
@@ -302,7 +302,7 @@
         /* Ortam bilgisi - sorun bildiriminde cok ise yarar */
         log.info('webapis:', (window.webapis ? 'SÍ' : 'NO'),
                  '| tizen:', (window.tizen ? 'SÍ' : 'NO'),
-                 '| ekran:', document.documentElement.clientWidth + 'x' +
+                 '| pantalla:', document.documentElement.clientWidth + 'x' +
                              document.documentElement.clientHeight);
 
         /* Kumanda tuslarini kaydet (medya, kanal, renk, sayi tuslari) */
@@ -324,7 +324,7 @@
             if (!App.Nav.get()) { App.Nav.focusFirst(); }
         });
 
-        log.info('cekirdek hazir (' + (Date.now() - t0) + 'ms)');
+        log.info('listo (' + (Date.now() - t0) + 'ms)');
         start();
     }
 

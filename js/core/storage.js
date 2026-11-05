@@ -42,7 +42,7 @@
             window.localStorage.setItem(k, v);
             return true;
         } catch (e) {
-            log.error('yazma hatasi', k, e && e.name);
+            log.error('fallo al escribir', k, e && e.name);
             throw new App.AppError(App.ERR.STORAGE, (e && e.name) || 'setItem failed');
         }
     }

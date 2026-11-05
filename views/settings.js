@@ -87,7 +87,7 @@
                         ? webapis.productinfo.getRealModel() : webapis.productinfo.getModel();
                     info['Código del modelo'] = webapis.productinfo.getModelCode();
                     info['Firmware'] = webapis.productinfo.getFirmware();
-                    info['4K Panel'] = webapis.productinfo.isUdPanelSupported() ? 'Sí' : 'No';
+                    info['Panel 4K'] = webapis.productinfo.isUdPanelSupported() ? 'Sí' : 'No';
                 }
             } catch (e) { log.debug('sin productinfo'); }
 
@@ -195,7 +195,7 @@
                         'Si el reproductor de la app no abre un archivo, ese archivo se abre con el reproductor de Samsung.  ' +
                         'El cambio se aplica la próxima vez que abras la app.' },
 
-                { id: 'mode4K', glyph: '🎞', title: '4K Modu',
+                { id: 'mode4K', glyph: '🎞', title: 'Modo 4K',
                   desc: 'Aceleración por hardware para transmisiones UHD.',
                   value: s.mode4K ? 'Activado' : 'Desactivado',
                   help: 'Llama a AVPlay setStreamingProperty("SET_MODE_4K").\n\n' +
@@ -522,7 +522,7 @@
 
                 case 'clearHistory':
                     App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
-                        'Kaldiginiz yer bilgileri de silinecek.',
+                        'También se borrará dónde quedaste.',
                         { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }

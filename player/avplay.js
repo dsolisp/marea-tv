@@ -148,7 +148,7 @@
         var list = this._deferred;
         this._deferred = [];
         for (var i = 0; i < list.length; i++) {
-            try { list[i].fn(); } catch (e) { log.warn('ertelenen islem', list[i].key, e && e.message); }
+            try { list[i].fn(); } catch (e) { log.warn('operación pospuesta', list[i].key, e && e.message); }
         }
     };
 
@@ -171,7 +171,7 @@
                 resolve();
             }
             var t = setTimeout(function () {
-                log.warn('sarma ' + maxMs + ' no terminó en ms, se continúa sin esperar');
+                log.warn('el avance (' + maxMs + ' ms) no terminó; se continúa sin esperar');
                 fin();
             }, maxMs);
             self._idleWaiters.push(fin);
@@ -294,7 +294,7 @@
                     },
                     onstreamcompleted: function () {
                         if (!live()) { return; }
-                        log.info('yayin tamamlandi');
+                        log.info('transmisión terminada');
                         self._fire('onComplete');
                     },
                     onevent: function (type, data) {
@@ -341,7 +341,7 @@
                     }
                     self.prepared = true;
                     try { self._durCache = a.getDuration() || 0; } catch (eD) { }
-                    log.info('hazir:', App.Utils.truncate(url, 90));
+                    log.info('listo:', App.Utils.truncate(url, 90));
                     self._fire('onReady');
                     resolve();
                 }, function (err) {

@@ -38,7 +38,7 @@
 
     function ensureConfigured() {
         if (!cfg.host || !cfg.username) {
-            throw new App.AppError(App.ERR.AUTH, 'Xtream yapilandirilmamis');
+            throw new App.AppError(App.ERR.AUTH, 'la cuenta Xtream no esta configurada');
         }
     }
 
@@ -74,7 +74,7 @@
             cfg.host = U.normalizeHost(p.host);
             cfg.username = p.username || '';
             cfg.password = p.password || '';
-            log.info('yapilandirildi:', cfg.host, '| usuario:', cfg.username);
+            log.info('configurado:', cfg.host, '| usuario:', cfg.username);
             return cfg;
         },
 
@@ -114,7 +114,7 @@
                     maxConnections: U.toInt(ui.max_connections, 0),
                     createdAt: U.parseDate(ui.created_at),
                     expiresAt: expDate,
-                    expiresText: expDate ? U.ddmmyyyy(expDate) : 'Sinirsiz',
+                    expiresText: expDate ? U.ddmmyyyy(expDate) : 'Sin límite',
                     daysLeft: expDate ? Math.ceil((expDate.getTime() - Date.now()) / 86400000) : null,
                     allowedFormats: U.arr(ui.allowed_output_formats),
                     serverUrl: si.url || '',
@@ -123,7 +123,7 @@
                     serverProtocol: si.server_protocol || 'http',
                     timezone: si.timezone || ''
                 };
-                log.info('ingreso correcto:', info.username, '| bitis:', info.expiresText);
+                log.info('ingreso correcto:', info.username, '| vence:', info.expiresText);
                 return { userInfo: info, raw: data };
             });
         },
@@ -296,7 +296,7 @@
             var c = arr[i];
             if (!c) { continue; }
             var id = c.category_id !== undefined ? String(c.category_id) : String(c.id || '');
-            var name = c.category_name || c.name || ('Kategori ' + id);
+            var name = c.category_name || c.name || ('Categoría ' + id);
             if (!id) { continue; }
             out.push({ id: id, name: String(name).trim(), parentId: c.parent_id || 0 });
         }

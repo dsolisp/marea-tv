@@ -132,7 +132,7 @@
                     margin: 3
                 });
             } catch (e) {
-                log.warn('QR uretilemedi', e && e.message);
+                log.warn('QR no generado', e && e.message);
                 U.empty(canvasWrap);
                 canvasWrap.appendChild(U.el('div', 't-sm c-danger',
                     'La dirección es muy larga para el código QR.'));

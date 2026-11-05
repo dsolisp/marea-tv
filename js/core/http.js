@@ -91,7 +91,7 @@
             };
 
             xhr.ontimeout = function () {
-                done(reject, new App.AppError(App.ERR.TIMEOUT, opts.timeout + 'ms asildi'));
+                done(reject, new App.AppError(App.ERR.TIMEOUT, opts.timeout + ' ms excedidos'));
             };
 
             xhr.onabort = function () {

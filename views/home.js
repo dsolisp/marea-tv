@@ -1,10 +1,11 @@
 /* ============================================================
    views/home.js
-   Ana ekran - buyuk, sade, kumandayla kolay gezilebilir kartlar.
+   Pantalla de inicio: tarjetas grandes, simples, faciles de mover con la
+   pantalla del control.
 
-   Kartlar: Canli TV, Filmler, Diziler, Favoriler, Son Izlenenler,
-            Arama, Ayarlar
-   Ust barda saat ve hesap bitis tarihi gosterilir.
+   Tarjetas: TV en vivo, Películas, Series, Favoritos, Vistos hace poco,
+             Buscar, Listas, Ajustes.
+   En la barra de arriba: hora y vencimiento de la cuenta.
    ============================================================ */
 (function (App) {
     'use strict';
@@ -20,13 +21,13 @@
         var cards = [];
 
         var DEFS = [
-            { id: 'live', title: 'Canli TV', desc: 'Canales y guía de programación', glyph: '📡', view: 'live' },
+            { id: 'live', title: 'TV en vivo', desc: 'Canales y guía de programación', glyph: '📡', view: 'live' },
             { id: 'movies', title: 'Películas', desc: 'Catálogo de películas', glyph: '🎬', view: 'movies' },
             { id: 'series', title: 'Series', desc: 'Temporadas y episodios', glyph: '📺', view: 'series' },
             { id: 'favorites', title: 'Favoritos', desc: 'Lo que guardaste', glyph: '⭐', view: 'favorites' },
             { id: 'recent', title: 'Vistos hace poco', desc: 'Continuar donde quedaste', glyph: '🕒', view: 'recent' },
             { id: 'search', title: 'Buscar', desc: 'Buscar canal, película o serie', glyph: '🔍', view: 'search' },
-            { id: 'playlists', title: 'Playlistler', desc: 'Cambio entre listas guardadas', glyph: '📄', view: 'playlists' },
+            { id: 'playlists', title: 'Listas', desc: 'Cambia entre tus listas guardadas', glyph: '📄', view: 'playlists' },
             { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', glyph: '⚙', view: 'settings' }
         ];
 
@@ -53,7 +54,7 @@
                 parts.push('Sin límite');
             }
             if (ui.maxConnections) {
-                parts.push('Conexión:  ' + ui.activeConnections + '/' + ui.maxConnections);
+                parts.push('Conexión: ' + ui.activeConnections + '/' + ui.maxConnections);
             }
             if (ui.isTrial) { parts.push('Cuenta de prueba'); }
             return parts.join('  •  ');
@@ -141,16 +142,16 @@
         var onFavChange = function () { refreshBadges(); };
         var onHistChange = function () { refreshBadges(); };
 
-        /* Xtream hesap dogrulamasi acilista ARKA PLANDA calisir; sonucu
-           geldiginde ust bardaki "Bitis: ..." bilgisini aninda tazele.
-           Aksi halde kullanici yalnizca kullanici adini gorur. */
+        /* La cuenta Xtream se valida en SEGUNDO PLANO al abrir. Cuando llega el
+           resultado, se refresca al momento el "Vence: ..." de la barra de arriba.
+           Sin esto, el usuario solo veria su nombre de usuario. */
         var onUserInfo = function () {
             if (acctEl) { acctEl.textContent = accountText(); }
         };
 
         return {
             id: 'home',
-            title: 'Ana Ekran',
+            title: 'Inicio',
 
             mount: function (container) {
                 root = container;
@@ -175,7 +176,7 @@
                 var name = '';
                 var p = App.Profile.get();
                 if (p && p.type === 'xtream' && p.username) { name = ', ' + p.username; }
-                hero.appendChild(U.el('div', 'home__hello', 'Hos geldiniz' + name));
+                hero.appendChild(U.el('div', 'home__hello', 'Bienvenido' + name));
                 hero.appendChild(U.el('div', 'home__acct',
                     'Mueve con las flechas y abre con OK.'));
                 body.appendChild(hero);
@@ -187,7 +188,7 @@
                 var hints = U.el('div', 'hintbar');
                 hints.innerHTML =
                     '<span class="hint"><span class="hint__key">OK</span> Abrir</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Salir</span>' +
+                    '<span class="hint"><span class="hint__key">ATRÁS</span> Salir</span>' +
                     '<span class="hint"><span class="hint__key">ROJO</span> Actualizar</span>' +
                     '<span class="hint"><span class="hint__key">AMARILLO</span> Buscar</span>';
                 root.appendChild(hints);
@@ -229,7 +230,7 @@
                 return false;
             },
 
-            /* Kok ekran: Back -> Router cikis onayi gosterir */
+            /* Pantalla raiz: Atrás -> el Router pide confirmación de salida */
             onBack: function () { return false; },
 
             unmount: function () {

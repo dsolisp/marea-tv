@@ -158,9 +158,9 @@
                 if (err && (err.status === 404 || err.status === 416)) { throw err; }
                 tries++;
                 if (tries >= FETCH_TRIES || session !== self._session) { throw err; }
-                /* Yonlendirilen adres suresi dolmus olabilir: asil adrese don */
+                /* Puede que la direccion redirigida haya vencido: se vuelve a la original */
                 if (err && err.status >= 400) { self.finalUrl = ''; }
-                log.warn('no se pudo bajar la parte, otro intento', tries, err && (err.status || (err.timeout ? 'zaman asimi' : 'ag')));
+                log.warn('no se pudo bajar la parte, otro intento', tries, err && (err.status || (err.timeout ? 'tiempo excedido' : 'red')));
                 return new Promise(function (r) { setTimeout(r, 800 * tries); }).then(attempt);
             });
         }
@@ -333,7 +333,7 @@
         var s = { kind: kind, buf: buf, q: [], mime: mime, inited: false, seq: 1 };
         this.sb[kind] = s;
         buf.addEventListener('updateend', function () { self._pump(s); });
-        buf.addEventListener('error', function () { log.warn('SourceBuffer hatasi', kind); });
+        buf.addEventListener('error', function () { log.warn('error de SourceBuffer', kind); });
     };
 
     /** Kuyruktaki ekleme / silme islerini sirayla calistir */
@@ -367,7 +367,7 @@
                 setTimeout(function () { self._pump(s); }, 500);
                 return;
             }
-            log.error('ekleme hatasi', s.kind, e && (e.name || e.message));
+            log.error('error al anadir', s.kind, e && (e.name || e.message));
             s.q = [];
             this._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'No se pudo abrir este archivo.');
         }
@@ -728,7 +728,7 @@
         v.addEventListener('ended', function () { if (self.prepared && self.eos) { self._fire('onComplete'); } });
         v.addEventListener('error', function () {
             if (!self.prepared || !v.error) { return; }
-            log.error('video hatasi', v.error.code, v.error.message || '');
+            log.error('error de video', v.error.code, v.error.message || '');
             self._fatal('PLAYER_ERROR_NOT_SUPPORTED_FILE', 'No se pudo abrir este archivo.');
         });
     };
@@ -801,7 +801,7 @@
         }, function (err) {
             if (session === self._session) { self._teardown(); }
             var msg = (err && err.message) || (err && err.status ? 'HTTP ' + err.status : 'no se pudo abrir el MSE');
-            log.warn('MSE hazirlanamadi:', msg);
+            log.warn('no se pudo preparar el MSE:', msg);
             throw (err instanceof App.AppError) ? err : new App.AppError(App.ERR.PLAYER, 'MSE: ' + msg);
         });
     };

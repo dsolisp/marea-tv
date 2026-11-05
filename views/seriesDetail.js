@@ -39,7 +39,7 @@
             if (item.durationSecs) { sub.push(U.duration(item.durationSecs)); }
             else if (item.duration) { sub.push(item.duration); }
             var prog = App.History.progressOf(item.key);
-            if (prog > 0.02) { sub.push('%' + Math.round(prog * 100) + ' izlendi'); }
+            if (prog > 0.02) { sub.push(Math.round(prog * 100) + '% visto'); }
             if (item.plot) { sub.push(U.truncate(item.plot, 90)); }
             texts.appendChild(U.el('div', 'ch__epg', sub.join('  •  ')));
 

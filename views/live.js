@@ -119,12 +119,12 @@
 
             var epgWrap = U.el('div', '');
             epgWrap.setAttribute('data-epg', '1');
-            epgWrap.appendChild(U.el('div', 'side__sec', 'Program Rehberi'));
+            epgWrap.appendChild(U.el('div', 'side__sec', 'Guía de programación'));
             epgWrap.appendChild(U.el('div', 'side__prog', 'Cargando...'));
             sideEl.appendChild(epgWrap);
 
             if (App.Favorites.has(item)) {
-                var fav = U.el('div', 'badge badge--ok', '★ Favorilerde');
+                var fav = U.el('div', 'badge badge--ok', '★ En favoritos');
                 fav.style.marginTop = '1rem';
                 sideEl.appendChild(fav);
             }
@@ -132,7 +132,7 @@
 
         function renderEpgInto(wrap, nn) {
             U.empty(wrap);
-            wrap.appendChild(U.el('div', 'side__sec', 'Simdi'));
+            wrap.appendChild(U.el('div', 'side__sec', 'Ahora'));
 
             if (!nn || !nn.now) {
                 wrap.appendChild(U.el('div', 'side__prog c-mute', 'No hay información del programa'));
@@ -359,7 +359,7 @@
 
         return {
             id: 'live',
-            title: 'Canli TV',
+            title: 'TV en vivo',
 
             mount: function (container) {
                 root = container;
@@ -367,7 +367,7 @@
 
                 /* --- Ust bar --- */
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', '📡 Canli TV'));
+                bar.appendChild(U.el('div', 'topbar__title', '📡 TV en vivo'));
                 bar.appendChild(U.el('div', 'topbar__spacer'));
                 var meta = U.el('div', 'topbar__meta');
                 meta.appendChild(U.el('span', 'topbar__clock', U.hhmm(new Date())));
@@ -380,7 +380,7 @@
 
                 /* Kategoriler */
                 var colCat = U.el('div', 'col col--cats');
-                colCat.appendChild(U.el('div', 'col__head', 'KATEGORILER'));
+                colCat.appendChild(U.el('div', 'col__head', 'CATEGORÍAS'));
                 catHost = U.el('div', 'col__body');
                 colCat.appendChild(catHost);
                 cols.appendChild(colCat);

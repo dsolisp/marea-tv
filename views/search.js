@@ -67,7 +67,7 @@
 
             if (q.length < 2) {
                 results = [];
-                headEl.textContent = 'SONUCLAR';
+                headEl.textContent = 'RESULTADOS';
                 list.setItems([], {
                     emptyText: 'Escribe al menos 2 letras para buscar',
                     emptyIcon: '🔍'
@@ -149,7 +149,7 @@
 
                 /* --- Sonuclar --- */
                 var col = U.el('div', 'search__results');
-                headEl = U.el('div', 'col__head', 'SONUCLAR');
+                headEl = U.el('div', 'col__head', 'RESULTADOS');
                 col.appendChild(headEl);
                 listHost = U.el('div', 'col__body');
                 col.appendChild(listHost);

@@ -153,11 +153,11 @@
                 retries: 0,
                 onProgress: function (loaded, total) {
                     onStatus(total
-                        ? 'EPG indiriliyor: %' + Math.round(loaded * 100 / total)
-                        : 'EPG indiriliyor: ' + Math.round(loaded / 1048576) + ' MB');
+                        ? 'Descargando guía: %' + Math.round(loaded * 100 / total)
+                        : 'Descargando guía: ' + Math.round(loaded / 1048576) + ' MB');
                 }
             }).then(function (xml) {
-                onStatus('EPG cozumleniyor...');
+                onStatus('Leyendo la guía...');
                 return E.parseXmltv(xml, wanted, onStatus);
             }).then(function (result) {
                 index = result.index;
@@ -246,7 +246,7 @@
                     }
 
                     if (onStatus && total % 4000 === 0) {
-                        onStatus('EPG cozumleniyor: %' + Math.round(re.lastIndex * 100 / totalLen));
+                        onStatus('Leyendo la guía: %' + Math.round(re.lastIndex * 100 / totalLen));
                     }
                     setTimeout(tick, 0);
                 }
@@ -281,7 +281,7 @@
             index = null;
             indexMeta = { loadedAt: 0, channels: 0, programmes: 0, source: '' };
             App.Cache.invalidate(App.Profile.key('epg.'));
-            log.info('EPG temizlendi');
+            log.info('guía EPG borrada');
         }
     };
 

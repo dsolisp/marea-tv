@@ -396,7 +396,7 @@
             if (state === STATE.PAUSED) { w.since = Date.now(); return; }
             if (Date.now() - w.since < limit) { return; }
             disarmWatch();
-            seekFailed(w.target, 'donma', w.resume, true);
+            seekFailed(w.target, 'congelado', w.resume, true);
         }, 1000);
     }
 
@@ -515,7 +515,7 @@
 
         var item = current.item;
         var gen = streamGen;
-        log.warn('kurtarma denemesi', 'attempt=' + attempt, 'triedAlt=' + triedAlt, err.detail);
+        log.warn('intento de recuperación', 'attempt=' + attempt, 'triedAlt=' + triedAlt, err.detail);
 
         /* 1) Canli yayin + Xtream: alternatif format dene (.m3u8 <-> .ts) */
         if (!triedAlt && current.isLive) {
@@ -610,7 +610,7 @@
             userAgent: App.Settings.get('userAgent') || ''
         };
 
-        log.info('baslatiliyor:', item.name, '|', U.truncate(url, 100));
+        log.info('iniciando:', item.name, '|', U.truncate(url, 100));
 
         return precheck(item, url).then(function () {
             if (gen !== streamGen) { return false; }

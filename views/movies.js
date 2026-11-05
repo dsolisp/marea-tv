@@ -212,8 +212,8 @@
                 if (info.duration) { lines.push('Duración:  ' + info.duration); }
                 else if (info.durationSecs) { lines.push('Duración:  ' + U.duration(info.durationSecs)); }
                 if (info.rating) { lines.push('Puntuación: ' + info.rating); }
-                if (info.director) { lines.push('Yonetmen: ' + info.director); }
-                if (info.cast) { lines.push('Oyuncular: ' + U.truncate(info.cast, 120)); }
+                if (info.director) { lines.push('Director: ' + info.director); }
+                if (info.cast) { lines.push('Reparto: ' + U.truncate(info.cast, 120)); }
                 if (info.plot) { lines.push('\n' + U.truncate(info.plot, 340)); }
             }
 
@@ -266,7 +266,7 @@
                 var cols = U.el('div', 'cols');
 
                 var colCat = U.el('div', 'col col--cats');
-                colCat.appendChild(U.el('div', 'col__head', 'KATEGORILER'));
+                colCat.appendChild(U.el('div', 'col__head', 'CATEGORÍAS'));
                 catHost = U.el('div', 'col__body');
                 colCat.appendChild(catHost);
                 cols.appendChild(colCat);

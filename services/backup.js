@@ -173,8 +173,8 @@
         }).then(function (usb) {
             /* Ardindan TV'nin standart klasorleri */
             var roots = usb.concat([
-                { label: 'Indirilenler', root: 'downloads' },
-                { label: 'Belgeler', root: 'documents' }
+                { label: 'Descargas', root: 'downloads' },
+                { label: 'Documentos', root: 'documents' }
             ]);
 
             var resolved = [];

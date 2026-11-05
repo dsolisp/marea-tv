@@ -32,7 +32,7 @@
             App.Storage.set(K, list);
         } catch (e) {
             App.UI.Toast.error('No se pudo guardar el favorito: almacenamiento lleno');
-            log.error('kaydedilemedi', e && e.code);
+            log.error('no se pudo guardar', e && e.code);
         }
     }
 

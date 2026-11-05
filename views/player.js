@@ -41,22 +41,22 @@
 
     App.Views = App.Views || {};
 
-    /* ISO 639-2 dil kodlari -> Turkce adlar (menude okunakli olsun) */
+    /* Códigos ISO 639-2 -> nombre en espanol, para que el menu se pueda leer */
     var LANGS = {
-        tur: 'Turkce', tr: 'Turkce', tuk: 'Turkce',
-        eng: 'Ingilizce', en: 'Ingilizce',
-        ger: 'Almanca', deu: 'Almanca', de: 'Almanca',
-        fre: 'Fransizca', fra: 'Fransizca', fr: 'Fransizca',
-        spa: 'Ispanyolca', es: 'Ispanyolca',
-        ita: 'Italyanca', it: 'Italyanca',
-        rus: 'Rusca', ru: 'Rusca',
-        ara: 'Arapca', ar: 'Arapca',
-        kur: 'Kurtce', aze: 'Azerice',
-        jpn: 'Japonca', kor: 'Korece', chi: 'Cince', zho: 'Cince',
-        por: 'Portekizce', nld: 'Felemenkce', dut: 'Felemenkce',
-        gre: 'Yunanca', ell: 'Yunanca', bul: 'Bulgarca', ron: 'Romence',
-        srp: 'Sirpca', hrv: 'Hirvatca', pol: 'Lehce', ukr: 'Ukraynaca',
-        fas: 'Farsca', per: 'Farsca', hin: 'Hintce', urd: 'Urduca'
+        tur: 'Turco', tr: 'Turco', tuk: 'Turco',
+        eng: 'Inglés', en: 'Inglés',
+        ger: 'Alemán', deu: 'Alemán', de: 'Alemán',
+        fre: 'Francés', fra: 'Francés', fr: 'Francés',
+        spa: 'Español', es: 'Español',
+        ita: 'Italiano', it: 'Italiano',
+        rus: 'Ruso', ru: 'Ruso',
+        ara: 'Árabe', ar: 'Árabe',
+        kur: 'Kurdo', aze: 'Azerbaiyano',
+        jpn: 'Japonés', kor: 'Coreano', chi: 'Chino', zho: 'Chino',
+        por: 'Portugués', nld: 'Neerlandés', dut: 'Neerlandés',
+        gre: 'Griego', ell: 'Griego', bul: 'Búlgaro', ron: 'Rumano',
+        srp: 'Serbio', hrv: 'Croata', pol: 'Polaco', ukr: 'Ucraniano',
+        fas: 'Farsi', per: 'Farsi', hin: 'Hindi', urd: 'Urdu'
     };
 
     function langName(code, fallback) {
@@ -184,7 +184,7 @@
             elNext.textContent = '';
 
             U.empty(elBadges);
-            if (isLive) { elBadges.appendChild(U.el('span', 'badge badge--live', 'CANLI')); }
+            if (isLive) { elBadges.appendChild(U.el('span', 'badge badge--live', 'EN VIVO')); }
             /* Dosya turu (MKV, MP4, AVI...): sarma sorunlarinin cogu
                dosya turune baglidir, ariza bildirirken isimize yarar */
             if (!isLive && item.containerExtension) {
@@ -226,7 +226,7 @@
             App.EPG.forChannel(item).then(function (nn) {
                 if (destroyed || !currentItem || currentItem.key !== item.key) { return; }
                 if (nn && nn.now) {
-                    elNow.textContent = 'Simdi: ' + nn.now.title + '   ' + App.EPG.timeRange(nn.now);
+                    elNow.textContent = 'Ahora: ' + nn.now.title + '   ' + App.EPG.timeRange(nn.now);
                     var pct = App.EPG.progressOf(nn.now);
                     elFill.style.width = Math.round(pct * 100) + '%';
                     elCur.textContent = U.hhmm(nn.now.start);
@@ -375,7 +375,7 @@
             U.empty(nextUpEl);
 
             var title = nextIsNewSeason()
-                ? ('Temporada  ' + U.toInt(currentItem.season, 0) + ' bitti')
+                ? ('Temporada  ' + U.toInt(currentItem.season, 0) + ' terminó')
                 : 'Siguiente episodio';
             nextUpEl.appendChild(U.el('div', 'nextup__label', title));
 
@@ -726,7 +726,7 @@
                 try {
                     var n = App.Subtitles.load(rec.text, { name: rec.name, language: rec.language });
                     App.Player.setSubtitleHidden(true);   /* gomulu kapali; biz ciziyoruz */
-                    App.UI.Toast.info('Subtítulo guardado cargado (' + n + ' satir)', 4000);
+                    App.UI.Toast.info('Subtítulo guardado cargado (' + n + ' líneas)', 4000);
                 } catch (e) {
                     App.SubtitleCache.remove(item);       /* bozuksa at */
                 }
@@ -753,7 +753,7 @@
 
         function onError(d) {
             if (destroyed) { return; }
-            log.error('oynatma hatasi', d.code, d.detail);
+            log.error('fallo de reproducción', d.code, d.detail);
             hideNextUp();
             hideIntro();
             showError(d);
@@ -833,7 +833,7 @@
                     icon: isCur ? '✔' : '🔈',
                     label: langName(t.language, 'Audio  ' + (i + 1)) +
                            (t.label ? ('   (' + t.label + ')') : ''),
-                    hint: isCur ? 'CALIYOR' : '',
+                    hint: isCur ? 'SONANDO' : '',
                     current: isCur,
                     value: t.index
                 });
@@ -853,7 +853,7 @@
                     }
                     App.Player.rememberTrackLang('AUDIO', picked && picked.language);
                     App.UI.Toast.success('Audio:  ' +
-                        langName(picked && picked.language, 'degistirildi') +
+                        langName(picked && picked.language, 'cambiado') +
                         '  (se usará también en los próximos episodios)');
                 } else {
                     App.UI.Toast.error('No se pudo cambiar la pista de audio');
@@ -874,7 +874,7 @@
             var opts = [{
                 icon: offNow ? '✔' : '🚫',
                 label: 'Subtítulos apagados',
-                hint: offNow ? 'ETKIN' : '',
+                hint: offNow ? 'ACTIVO' : '',
                 current: offNow,
                 value: -1
             }];
@@ -886,7 +886,7 @@
                 opts.push({
                     icon: '✔',
                     label: 'Subtítulo descargado' + (xi && xi.name ? ('  —  ' + U.truncate(xi.name, 40)) : ''),
-                    hint: 'ETKIN',
+                    hint: 'ACTIVO',
                     current: true,
                     value: 'external'
                 });
@@ -907,7 +907,7 @@
                 opts.push({
                     icon: isCur ? '✔' : '💬',
                     label: langName(t.language, 'Subtítulos ' + (i + 1)),
-                    hint: isCur ? 'ETKIN' : '',
+                    hint: isCur ? 'ACTIVO' : '',
                     current: isCur,
                     value: t.index
                 });
@@ -935,7 +935,7 @@
 
             var msg = tracks.length
                 ? 'El activo lleva ✔.'
-                : 'Esta emision no trae subtítulos incrustados.\nPuedes intentar descargarlos de internet.';
+                : 'Esta emisión no trae subtítulos incrustados.\nPuedes intentar descargarlos de internet.';
 
             App.UI.Modal.choose('Subtítulos', opts, {
                 message: msg,
@@ -975,7 +975,7 @@
                 hideSubtitle();
                 watchSubtitleArrival();
                 App.UI.Toast.success('Subtítulos:  ' +
-                    langName(picked && picked.language, 'acildi') +
+                    langName(picked && picked.language, 'activado') +
                     '  (se usará también en los próximos episodios)');
             });
         }
@@ -1052,7 +1052,7 @@
                 App.Player.setSubtitleHidden(true);
                 hideSubtitle();
                 renderExternalSubtitle(App.Player.getPosition());
-                App.UI.Toast.success('Subtítulo guardado cargado (' + n + ' satir)');
+                App.UI.Toast.success('Subtítulo guardado cargado (' + n + ' líneas)');
             } catch (e) {
                 App.SubtitleCache.remove(item);
                 App.UI.Toast.error('El subtítulo guardado estaba dañado y se borró. Descárgalo otra vez.');
@@ -1133,7 +1133,7 @@
 
                 var extra = (res.remaining !== null && res.remaining !== undefined)
                     ? ('  •  descargas que quedan hoy: ' + res.remaining) : '';
-                App.UI.Toast.success('Subtítulo cargado (' + n + ' satir)' + extra, 6000);
+                App.UI.Toast.success('Subtítulo cargado (' + n + ' líneas)' + extra, 6000);
 
                 if (App.Player.getState() === App.Player.STATE.PLAYING) {
                     renderExternalSubtitle(App.Player.getPosition());
@@ -1298,8 +1298,8 @@
                 opts.push({
                     icon: isCur ? '✔' : (v < 0 ? '⏪' : (v > 0 ? '⏩' : '⏺')),
                     label: v === 0 ? 'Sin desplazamiento'
-                                   : ((v > 0 ? '+' : '') + (v / 1000).toFixed(1) + ' saniye'),
-                    hint: isCur ? 'ETKIN' : '',
+                                   : ((v > 0 ? '+' : '') + (v / 1000).toFixed(1) + ' segundos'),
+                    hint: isCur ? 'ACTIVO' : '',
                     current: isCur,
                     value: v
                 });
@@ -1503,7 +1503,7 @@
                 /* Toplu indirme suruyorsa once onu durdur */
                 if (batch.running) {
                     batch.cancel = true;
-                    App.UI.Loading.setProgress('Durduruluyor...');
+                    App.UI.Loading.setProgress('Deteniendo...');
                     return true;
                 }
 

@@ -190,7 +190,7 @@
                 var cols = U.el('div', 'cols');
 
                 var colCat = U.el('div', 'col col--cats');
-                colCat.appendChild(U.el('div', 'col__head', 'KATEGORILER'));
+                colCat.appendChild(U.el('div', 'col__head', 'CATEGORÍAS'));
                 catHost = U.el('div', 'col__body');
                 colCat.appendChild(catHost);
                 cols.appendChild(colCat);

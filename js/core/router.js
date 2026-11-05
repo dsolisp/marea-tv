@@ -12,7 +12,7 @@
    VIEW ARAYUZU (her views/*.js bunu doner):
      {
        id: 'live',
-       title: 'Canli TV',
+       title: 'TV en vivo',
        mount(container, params)   -> void | Promise
        unmount()                  -> void          (opsiyonel)
        onPause()                  -> void          (ustune yeni view geldi)
@@ -66,7 +66,7 @@
         try {
             if (entry.view && typeof entry.view.unmount === 'function') { entry.view.unmount(); }
         } catch (e) {
-            log.error('unmount hatasi', entry.id, e && e.message);
+            log.error('fallo al desmontar', entry.id, e && e.message);
         }
         App.Nav.releaseIfInside(entry.el);
         if (entry.el && entry.el.parentNode) { entry.el.parentNode.removeChild(entry.el); }
@@ -148,7 +148,7 @@
                 stack.push(entry);
                 activate(entry);
                 transitioning = false;
-                log.info('go ->', id, '| yigin:', R.stackIds().join(' > '));
+                log.info('go ->', id, '| pila:', R.stackIds().join(' > '));
                 return entry;
             }, function (err) {
                 transitioning = false;
@@ -171,7 +171,7 @@
                 stack.push(entry);
                 activate(entry);
                 transitioning = false;
-                log.info('replace ->', id, '| yigin:', R.stackIds().join(' > '));
+                log.info('replace ->', id, '| pila:', R.stackIds().join(' > '));
                 return entry;
             }, function (err) {
                 if (old) { stack.push(old); activate(old); }
@@ -216,7 +216,7 @@
                     try { now.view.onResume(closing.result); }
                     catch (e3) { log.error('onResume', e3 && e3.message); }
                 }
-                log.info('back ->', now.id, '| yigin:', R.stackIds().join(' > '));
+                log.info('back ->', now.id, '| pila:', R.stackIds().join(' > '));
                 return true;
             }
 
@@ -254,7 +254,7 @@
          * Uygulamayi tamamen kapatir. PC tarayicisinda hicbir sey yapmaz.
          */
         exitApp: function () {
-            log.info('uygulamadan cikiliyor');
+            log.info('saliendo de la app');
             try { App.Player.dispose(); } catch (e) { }
             try { App.Keys.unregister(); } catch (e2) { }
             try {

@@ -115,7 +115,7 @@
                 }
             }
 
-            log.info('kaydedilen tus sayisi:', registered.length, '| falló:', failed.length);
+            log.info('teclas registradas:', registered.length, '| fallidas:', failed.length);
             if (failed.length) { log.debug('teclas que fallaron:', failed.join(', ')); }
             return { registered: registered, failed: failed, available: true };
         },

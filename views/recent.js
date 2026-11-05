@@ -142,7 +142,7 @@
                 }
                 if (code === KEY.BLUE) {
                     App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
-                        'Kaldiginiz yer bilgileri de silinecek.', { danger: true, okText: 'Borrar' })
+                        'También se borrará dónde quedaste.', { danger: true, okText: 'Borrar' })
                         .then(function (yes) {
                             if (!yes) { return; }
                             App.History.clear();

@@ -131,7 +131,7 @@
         if (!d) { return '-'; }
         if (!(d instanceof Date)) { d = new Date(d); }
         if (isNaN(d.getTime())) { return '-'; }
-        return U.pad2(d.getDate()) + '.' + U.pad2(d.getMonth() + 1) + '.' + d.getFullYear();
+        return U.pad2(d.getDate()) + '/' + U.pad2(d.getMonth() + 1) + '/' + d.getFullYear();
     };
 
     /** Saniye -> 1:23:45 / 4:05 */

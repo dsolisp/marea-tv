@@ -88,7 +88,7 @@
             }, function (err) {
                 App.UI.Loading.hide(true);
                 var e = App.AppError.wrap(err);
-                App.UI.Modal.alert('Dogrulanamadi',
+                App.UI.Modal.alert('No se pudo validar',
                     e.message + '\n\n' +
                     'Revisa la API key, el usuario y la contraseña.' +
                     (e.detail ? '\n\n(' + e.detail + ')' : ''));
