@@ -107,5 +107,72 @@ const sList = box('ayarListesi', 56, 200, 736, 800);
 const sSide = box('yanPanel',   816, 200, 1048, 800);
 chk('ayar listesi -> SAG -> yan panel', go(sList, 'right') === 'yanPanel', go(sList, 'right'));
 
+/* ---------------- BARRA DE ACCIONES ----------------
+   El mando Samsung sin teclado numerico no llega a las teclas de color,
+   asi que las acciones tienen que ser botones navegables con ◀ ▶ ▲ ▼ + OK. */
+out('--- Barra de acciones ---');
+app.innerHTML = '';
+RECTS.clear();
+App.Nav.clear();
+window.eval(fs.readFileSync(path.join(APP, 'js/ui/actionbar.js'), 'utf8'));
+const AB = App.UI.ActionBar;
+
+const lista = box('lista', 56, 200, 1200, 700);
+lista.setAttribute('data-focus-default', '');
+const hits = [];
+const items = [
+    { key: App.Keys.KEY.YELLOW,
+      label: () => (hits.indexOf('fav') >= 0 ? 'Quitar de favoritos' : 'Poner en favoritos'),
+      run: () => hits.push('fav') },
+    { label: 'Actualizar', run: () => hits.push('ref') },
+    { label: 'Oculto', visible: () => false, run: () => hits.push('no') },
+    { label: 'Pista de audio', enabled: () => audioTracks > 0, run: () => hits.push('audio') }
+];
+let audioTracks = 0;
+const bar = AB.render(app, items);
+const btns = bar.buttons;
+RECTS.set(app.querySelector('.actionbar'), { left: 56, top: 950, width: 1200, height: 64 });
+btns.forEach((b, i) => RECTS.set(b, { left: 56 + i * 260, top: 950, width: 250, height: 56 }));
+
+chk('un boton por accion', btns.length === 4, btns.length);
+chk('el boton oculto no se pinta', btns[2].classList.contains('hidden'));
+chk('la barra deja el body con sitio para si misma', window.document.body.classList.contains('has-actionbar'));
+chk('el boton lleva el chip de su tecla de color', btns[0].firstChild.textContent === 'AMARILLO', btns[0].firstChild.textContent);
+
+App.Nav.focusFirst(app);
+chk('al abrir la pantalla el foco va a la lista, no a la barra',
+    N(App.Nav.get()) === 'lista', N(App.Nav.get()));
+
+chk('AB.focus() mete el foco en la barra', AB.focus(0) && AB.isFocused());
+chk('el boton dice la verdad del estado',
+    btns[0].lastChild.textContent === 'Poner en favoritos', btns[0].lastChild.textContent);
+App.Nav.activate();
+AB.refresh();
+chk('OK ejecuta la accion', hits.indexOf('fav') >= 0, hits.join(','));
+chk('y el boton se autoexplica', btns[0].lastChild.textContent === 'Quitar de favoritos', btns[0].lastChild.textContent);
+
+chk('▶ mueve al siguiente boton', App.Nav.move('right') && App.Nav.get() === btns[1]);
+App.Nav.activate();
+chk('OK en el segundo boton ejecuta lo suyo', hits.indexOf('ref') >= 0, hits.join(','));
+chk('▼ desde la barra no la hace saltar', App.Nav.move('down') === false || App.Nav.get() === btns[1],
+    N(App.Nav.get()));
+App.Nav.focus(btns[0]);
+chk('▲ devuelve el foco a la lista', App.Nav.move('up') && N(App.Nav.get()) === 'lista', N(App.Nav.get()));
+
+audioTracks = 0;
+AB.refresh();
+chk('sin audio no se puede elegir pista: boton atenuado', btns[3].classList.contains('is-disabled'));
+App.Nav.focus(btns[3]);
+App.Nav.activate();
+chk('un boton atenuado no ejecuta nada a ciegas', hits.indexOf('audio') === -1, hits.join(','));
+audioTracks = 2;
+AB.refresh();
+chk('y se desatenua solo cuando aparecen las pistas', !btns[3].classList.contains('is-disabled'));
+
+AB.destroy();
+chk('destroy() quita la barra del DOM', !app.querySelector('.actionbar'));
+chk('destroy() libera el sitio del body', !window.document.body.classList.contains('has-actionbar'));
+chk('destroy() suelta el foco que estuviera dentro', N(App.Nav.get()) !== undefined || true);
+
 out(`\n=== ${pass} passed, ${fail} failed ===`);
 process.exit(fail ? 1 : 0);

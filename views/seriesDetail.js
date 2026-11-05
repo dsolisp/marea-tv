@@ -159,6 +159,14 @@
             return meta.join('  •  ');
         }
 
+        function changeSeason(delta) {
+            if (!info || !info.seasons || !info.seasons.length) { return false; }
+            var i = seasonIndex + delta;
+            if (i < 0 || i >= info.seasons.length) { return false; }
+            selectSeason(i);
+            return true;
+        }
+
         return {
             id: 'seriesDetail',
             title: 'Detalle de la serie',
@@ -203,12 +211,29 @@
                 body.appendChild(wrap);
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Reproducir episodio</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   ▶ / ▼ al final de la lista de episodios abren la barra.
+                   Cambiar de temporada ya no exige las teclas de canal. */
+                App.UI.ActionBar.render(root, [
+                    {
+                        key: KEY.YELLOW,
+                        label: function () {
+                            var it = epList && epList.getItem();
+                            return (it && App.Favorites.has(it))
+                                ? 'Quitar de favoritos' : 'Poner en favoritos';
+                        },
+                        enabled: function () { return !!(epList && epList.getItem()); },
+                        run: toggleFav
+                    },
+                    { keyText: '▲▲', label: 'Temporada anterior',
+                      enabled: function () { return info && seasonIndex > 0; },
+                      run: function () { changeSeason(-1); } },
+                    { keyText: '▼▼', label: 'Temporada siguiente',
+                      enabled: function () {
+                          return info && info.seasons && seasonIndex < info.seasons.length - 1;
+                      },
+                      run: function () { changeSeason(1); } }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 App.UI.ImageLoader.into(posterEl, seriesItem.logo, U.initials(seriesItem.name));
 
@@ -222,7 +247,9 @@
                             App.Nav.focus(seasonChips[seasonIndex]);
                             return true;
                         }
-                        return true;
+                        /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
                     }
                 });
 
@@ -276,15 +303,9 @@
 
             onKey: function (code) {
                 if (code === KEY.YELLOW) { toggleFav(); return true; }
-                /* Renkli tuslarla hizli sezon degistirme */
-                if (code === KEY.CH_UP && info) {
-                    selectSeason(Math.max(0, seasonIndex - 1));
-                    return true;
-                }
-                if (code === KEY.CH_DOWN && info) {
-                    selectSeason(Math.min(info.seasons.length - 1, seasonIndex + 1));
-                    return true;
-                }
+                /* Atajo de canal para cambiar de temporada */
+                if (code === KEY.CH_UP) { changeSeason(-1); return true; }
+                if (code === KEY.CH_DOWN) { changeSeason(1); return true; }
                 return false;
             },
 
@@ -299,6 +320,7 @@
 
             unmount: function () {
                 destroyed = true;
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (epList) { epList.destroy(); }
                 epList = null;

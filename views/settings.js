@@ -247,7 +247,8 @@
                         ? ('Configurado' + (App.OpenSubtitles.hasAccount() ? '' : ' (falta la cuenta)'))
                         : 'Sin configurar',
                   help: 'Si el subtítulo de la fuente falla, falta o es de imagen,\n' +
-                        'desde el reproductor puedes bajar subtítulos con AMARILLO.\n\n' +
+                        'desde el reproductor puedes bajarlo tu mismo: abre las\n' +
+                        'acciones con ▼ (en vivo ◀ ▶) y elige "Subtítulos".\n\n' +
                         'ES GRATIS. Solo hace falta una clave de API, UNA SOLA VEZ:\n\n' +
                         'opensubtitles.com > Mi cuenta > API Consumers > New Consumer\n\n\n\n' +
                         'Usuario y contraseña son OPCIONALES; si los pones,\n' +
@@ -349,8 +350,9 @@
                   help: 'Los subtítulos descargados quedan en el televisor: si abres el mismo\n' +
                         'video otra vez NO SE DESCARGA OTRA VEZ y no se te descuenta del\n' +
                         'límite diario de OpenSubtitles.\n\n' +
-                        'Si un subtítulo falla, en el reproductor usa AMARILLO >\n' +
-                        '"Descargar de nuevo", o bórralos todos aquí.' },
+                        'Si un subtítulo falla, en el reproductor abre las acciones\n' +
+                        '(▼, o ◀ ▶ en vivo) > Subtítulos > "Descargar de nuevo",\n' +
+                        'o bórralos todos aquí.' },
 
                 { id: 'clearCache', glyph: '🧹', title: 'Limpiar caché',
                   desc: App.Cache.stats().kb + ' KB en uso.',

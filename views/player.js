@@ -41,28 +41,14 @@
 
     App.Views = App.Views || {};
 
-    /* Códigos ISO 639-2 -> nombre en espanol, para que el menu se pueda leer */
-    var LANGS = {
-        tur: 'Turco', tr: 'Turco', tuk: 'Turco',
-        eng: 'Inglés', en: 'Inglés',
-        ger: 'Alemán', deu: 'Alemán', de: 'Alemán',
-        fre: 'Francés', fra: 'Francés', fr: 'Francés',
-        spa: 'Español', es: 'Español',
-        ita: 'Italiano', it: 'Italiano',
-        rus: 'Ruso', ru: 'Ruso',
-        ara: 'Árabe', ar: 'Árabe',
-        kur: 'Kurdo', aze: 'Azerbaiyano',
-        jpn: 'Japonés', kor: 'Coreano', chi: 'Chino', zho: 'Chino',
-        por: 'Portugués', nld: 'Neerlandés', dut: 'Neerlandés',
-        gre: 'Griego', ell: 'Griego', bul: 'Búlgaro', ron: 'Rumano',
-        srp: 'Serbio', hrv: 'Croata', pol: 'Polaco', ukr: 'Ucraniano',
-        fas: 'Farsi', per: 'Farsi', hin: 'Hindi', urd: 'Urdu'
-    };
-
-    function langName(code, fallback) {
-        if (!code) { return fallback; }
-        var k = String(code).toLowerCase().replace(/[^a-z]/g, '');
-        return LANGS[k] || code.toUpperCase();
+    /* Nombre de la pista: el idioma en espanol (App.Utils.langName traduce
+       lo que manda el proveedor: 'Türkçe', 'Turkish', 'eng', 'SPA'...) y el
+       dato tecnico del contenedor, si aporta algo (codec, '5.1'). */
+    function trackTitle(t, n, kind) {
+        var idioma = U.langSpanish(t && t.language) || U.langSpanish(t && t.label);
+        var tecnico = (t && t.label && !U.langSpanish(t.label)) ? t.label : '';
+        var base = idioma || (kind + '  ' + n);
+        return tecnico ? (base + '   (' + U.truncate(tecnico, 18) + ')') : base;
     }
 
     App.Views.player = function () {
@@ -131,15 +117,36 @@
             times.appendChild(elDur);
             bottom.appendChild(times);
 
-            var hints = U.el('div', 'osd__hints');
-            hints.innerHTML =
-                '<span class="hint"><span class="hint__key">OK</span> Pausa / Seguir</span>' +
-                '<span class="hint"><span class="hint__key">◀ ▶</span> Avanzar</span>' +
-                '<span class="hint"><span class="hint__key">ROJO</span> Favorito</span>' +
-                '<span class="hint"><span class="hint__key">VERDE</span> Audio </span>' +
-                '<span class="hint"><span class="hint__key">AMARILLO</span> Subtítulos</span>' +
-                '<span class="hint"><span class="hint__key">AZUL</span> Reiniciar</span>';
-            bottom.appendChild(hints);
+            /* --- Acciones del reproductor ---
+               Antes vivian solo en las teclas de color. Un mando Samsung sin
+               teclado numerico tarda ~10 toques en alcanzar esas teclas, asi
+               que aqui son botones enfocables: en vivo se entra con ◀ o ▶ (la
+               emisión en directo no se puede avanzar) y en peliculas/series
+               con ▼. Dentro: ◀ ▶ mueven, OK ejecuta, ▲ o ATRAS salen. */
+            App.UI.ActionBar.render(bottom, [
+                {
+                    key: KEY.RED,
+                    label: function () {
+                        var it = App.Player.getItem();
+                        return (it && App.Favorites.has(it))
+                            ? 'Quitar de favoritos' : 'Poner en favoritos';
+                    },
+                    enabled: function () { return !!App.Player.getItem(); },
+                    visible: barAllowed,
+                    run: function () { toggleFav(); }
+                },
+                { key: KEY.GREEN, label: 'Pista de audio',
+                  visible: barAllowed, run: function () { chooseAudioTrack(); } },
+                { key: KEY.YELLOW, label: 'Subtítulos',
+                  visible: barAllowed, run: function () { chooseSubtitle(); } },
+                { key: KEY.BLUE, label: 'Reiniciar',
+                  visible: barAllowed, run: function () { restartStream(); } }
+            ], {
+                inBody: false,
+                className: 'actionbar--osd',
+                up: null,
+                help: '◀ ▶  abrir / mover     OK  elegir     ▲  cerrar'
+            });
 
             osd.appendChild(bottom);
             return osd;
@@ -158,7 +165,36 @@
             }
         }
 
+        /* La barra de acciones vive dentro del OSD: abrirle implica que el
+           cartel se quede puesto, y mientras el foco esta ahi el temporizador
+           no puede esconder lo que el usuario esta leyendo. */
+        function openBar(index) {
+            showOsd(true);
+            if (!App.UI.ActionBar.focus(index || 0)) { showOsd(); return false; }
+            if (osdTimer) { clearTimeout(osdTimer); osdTimer = null; }
+            return true;
+        }
+
+        function leaveBar() {
+            App.UI.ActionBar.blur();
+            showOsd();
+        }
+
+        function barOpen() { return App.UI.ActionBar.isFocused(); }
+
+        /* Con la caja de error abierta mandan sus botones (Reintentar / Otro
+           canal / Volver): la barra de acciones se esconde para no pelear. */
+        function barAllowed() { return !errorButtons.length; }
+
+        /* Tecla AZUL y boton de la barra: misma accion, dos caminos */
+        function restartStream() {
+            App.UI.Toast.info('Reiniciando transmisión...');
+            showBuffering('Reiniciando transmisión...');
+            App.Player.restart();
+        }
+
         function hideOsd() {
+            if (barOpen()) { return; }
             if (osd) { osd.classList.remove('is-visible'); }
             if (osdTimer) { clearTimeout(osdTimer); osdTimer = null; }
         }
@@ -831,9 +867,8 @@
                 if (isCur) { defaultIndex = i; }
                 opts.push({
                     icon: isCur ? '✔' : '🔈',
-                    label: langName(t.language, 'Audio  ' + (i + 1)) +
-                           (t.label ? ('   (' + t.label + ')') : ''),
-                    hint: isCur ? 'SONANDO' : '',
+                    label: trackTitle(t, i + 1, 'Audio'),
+                    hint: isCur ? 'ACTIVA' : '',
                     current: isCur,
                     value: t.index
                 });
@@ -853,7 +888,7 @@
                     }
                     App.Player.rememberTrackLang('AUDIO', picked && picked.language);
                     App.UI.Toast.success('Audio:  ' +
-                        langName(picked && picked.language, 'cambiado') +
+                        U.langName(picked && picked.language, 'cambiado') +
                         '  (se usará también en los próximos episodios)');
                 } else {
                     App.UI.Toast.error('No se pudo cambiar la pista de audio');
@@ -874,7 +909,7 @@
             var opts = [{
                 icon: offNow ? '✔' : '🚫',
                 label: 'Subtítulos apagados',
-                hint: offNow ? 'ACTIVO' : '',
+                hint: offNow ? 'ELEGIDOS' : '',
                 current: offNow,
                 value: -1
             }];
@@ -886,7 +921,7 @@
                 opts.push({
                     icon: '✔',
                     label: 'Subtítulo descargado' + (xi && xi.name ? ('  —  ' + U.truncate(xi.name, 40)) : ''),
-                    hint: 'ACTIVO',
+                    hint: 'ELEGIDO',
                     current: true,
                     value: 'external'
                 });
@@ -906,8 +941,8 @@
                 if (isCur) { defaultIndex = opts.length; }
                 opts.push({
                     icon: isCur ? '✔' : '💬',
-                    label: langName(t.language, 'Subtítulos ' + (i + 1)),
-                    hint: isCur ? 'ACTIVO' : '',
+                    label: trackTitle(t, i + 1, 'Subtítulos'),
+                    hint: isCur ? 'ACTIVOS' : '',
                     current: isCur,
                     value: t.index
                 });
@@ -975,7 +1010,7 @@
                 hideSubtitle();
                 watchSubtitleArrival();
                 App.UI.Toast.success('Subtítulos:  ' +
-                    langName(picked && picked.language, 'activado') +
+                    U.langName(picked && picked.language, 'activados') +
                     '  (se usará también en los próximos episodios)');
             });
         }
@@ -1407,6 +1442,12 @@
             },
 
             onKey: function (code) {
+                /* Con el foco en la barra de acciones, ◀ ▶ y OK son de la
+                   barra: la vista se hace a un lado y deja navegar a Nav. */
+                if (barOpen() && (code === KEY.LEFT || code === KEY.RIGHT || code === KEY.ENTER)) {
+                    return false;
+                }
+
                 /* Hata ekrani acikken butonlar arasi gezinme Nav'a birakilir */
                 if (errorButtons.length) {
                     if (code === KEY.LEFT || code === KEY.RIGHT ||
@@ -1436,21 +1477,26 @@
 
                     case KEY.UP:
                     case KEY.CH_UP:
+                        if (barOpen()) { leaveBar(); return true; }
                         if (App.Player.isLive()) { zap(-1); return true; }
                         showOsd();
                         return true;
 
                     case KEY.DOWN:
                     case KEY.CH_DOWN:
+                        if (barOpen()) { leaveBar(); return true; }
                         if (App.Player.isLive()) { zap(1); return true; }
-                        showOsd();
-                        return true;
+                        /* En películas y series ▼ no avanza: abre las acciones */
+                        return openBar(0);
 
                     case KEY.LEFT:
+                        /* En directo no se puede avanzar: ◀ ▶ abren las acciones */
+                        if (App.Player.isLive()) { return openBar(0); }
                         doSeek(-1);
                         return true;
 
                     case KEY.RIGHT:
+                        if (App.Player.isLive()) { return openBar(0); }
                         doSeek(1);
                         return true;
 
@@ -1489,9 +1535,7 @@
                         return true;
 
                     case KEY.BLUE:
-                        App.UI.Toast.info('Reiniciando transmisión...');
-                        showBuffering('Reiniciando transmisión...');
-                        App.Player.restart();
+                        restartStream();
                         return true;
 
                     default:
@@ -1518,6 +1562,7 @@
                     hideIntro();
                     return true;
                 }
+                if (barOpen()) { leaveBar(); return true; }
                 if (osdVisible() && !errorButtons.length) {
                     hideOsd();
                     return true;
@@ -1527,6 +1572,7 @@
 
             unmount: function () {
                 destroyed = true;
+                App.UI.ActionBar.destroy();
                 App.Bus.off('player:state', onState);
                 App.Bus.off('player:time', onTime);
                 App.Bus.off('player:item', onItem);

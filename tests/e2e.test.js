@@ -192,6 +192,12 @@ async function openCard(name) {
 }
 function q(sel) { return appEl.querySelector(sel); }
 function qa(sel) { return appEl.querySelectorAll(sel); }
+/* Toda pantalla con acciones tiene barra enfocable y ya no promete colores */
+function barOk(name) {
+    chk(name + ': barra de acciones con flechas',
+        qa('.actionbar').length === 1 && !q('.hintbar'),
+        qa('.actionbar').length + ' barras, ' + (q('.hintbar') ? 'quedan pistas' : 'sin pistas'));
+}
 
 (async function run() {
     // seed a logged-in Xtream profile
@@ -237,6 +243,27 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     key(K.YELLOW);
     chk('yellow untoggles', App.Favorites.count() === favBefore);
 
+    /* ---- Acciones con FLECHAS: el mando sin teclas de color ----
+       El usuario llega a ROJO/VERDE/AMARILLO/AZUL tras ~10 toques, asi que
+       ▶ tiene que abrir una barra navegable y OK ejecutar la accion. */
+    key(K.RIGHT);
+    chk('▶ desde el canal abre la barra', App.UI.ActionBar.isFocused());
+    const btn = App.Nav.get();
+    chk('el boton dice la verdad', /Poner en favoritos/.test(btn.textContent), btn.textContent.trim());
+    key(K.ENTER);
+    chk('OK en la barra pone el favorito', App.Favorites.count() === favBefore + 1, App.Favorites.count());
+    chk('el boton se reescribe solo', /Quitar de favoritos/.test(App.Nav.get().textContent),
+        App.Nav.get().textContent.trim());
+    key(K.ENTER);
+    chk('OK otra vez lo quita', App.Favorites.count() === favBefore);
+    key(K.UP);
+    /* ▲ sale de la barra por el atajo data-nav-up (el recorrido ◀ ▶ entre
+       botones se mide en tests/nav.test.js, con geometria real) */
+    chk('▲ devuelve el foco a la lista',
+        !App.UI.ActionBar.isFocused() && App.Nav.get() === q('.col--channels .col__body'),
+        App.Nav.get() ? App.Nav.get().className : 'null');
+    barOk('live');
+
     // ---- Player ----
     key(K.ENTER);
     await wait(400);
@@ -267,6 +294,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     // ---- Filmler ----
     await openCard('movies'); await wait(400);
     chk('movies view mounted', view() === 'movies', view());
+    barOk('movies');
     const gridNodes = qa('.grid__item');
     chk('poster grid virtualised', gridNodes.length > 0 && gridNodes.length < 60, gridNodes.length + ' DOM posters');
     const mg = q('.col.fill .col__body').__vlist;
@@ -283,12 +311,14 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     // ---- Diziler ----
     await openCard('series'); await wait(400);
     chk('series view mounted', view() === 'series', view());
+    barOk('series');
 
     key(K.ENTER);
     await wait(700);
     chk('seriesDetail mounted', view() === 'seriesDetail', view());
     chk('season chips built', qa('.season-chip').length === 2, qa('.season-chip').length);
     chk('episodes listed', q('.sdet__eps .list__item') !== null);
+    barOk('seriesDetail');
     chk('series meta shown', /2 temporadas .* 22 episodios/.test(q('.sdet__meta').textContent), q('.sdet__meta').textContent);
 
     key(K.BACK); await wait(100);   // episodes -> season row
@@ -304,6 +334,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     App.Favorites.add({ key: 'live:7', type: 'live', id: 7, name: 'Kanal 7', num: 7 });
     await openCard('favorites');
     chk('favorites view mounted', view() === 'favorites', view());
+    barOk('favorites');
     chk('favorite row rendered', /Kanal 7/.test(q('.col.fill').textContent));
     await goHome();
     chk('back to home from favorites', view() === 'home', view());
@@ -311,6 +342,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     // ---- Son izlenenler ----
     await openCard('recent');
     chk('recent view mounted', view() === 'recent', view());
+    barOk('recent');
     chk('history row rendered', /Kanal 100/.test(q('.col.fill').textContent));
     await goHome();
     chk('back to home from recent', view() === 'home', view());
@@ -318,6 +350,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     // ---- Arama ----
     await openCard('search');
     chk('search view mounted', view() === 'search', view());
+    barOk('search');
     const input = q('.field__input');
     input.value = 'Kanal 12';
     q('.field__box').__field.stopEdit();
@@ -355,6 +388,7 @@ function qa(sel) { return appEl.querySelectorAll(sel); }
     // ---- Playlistler ----
     await openCard('playlists');
     chk('playlists view mounted', view() === 'playlists', view());
+    barOk('playlists');
     const plist = q('.col .col__body').__vlist;
     chk('playlist listesi (ekle + 1 kayit)', plist.count() === 2, plist.count());
     chk('aktif playlist isaretli', /✔/.test(q('.col .col__body').textContent));

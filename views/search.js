@@ -104,6 +104,14 @@
             App.Actions.open(item, { items: sameType, index: idx, returnTo: 'search' });
         }
 
+        function toggleFavCurrent() {
+            var item = list && list.getItem();
+            if (!item) { return; }
+            var on = App.Favorites.toggle(item);
+            App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
+            list.refreshIndex(list.getIndex());
+        }
+
         return {
             id: 'search',
             title: 'Buscar',
@@ -157,11 +165,21 @@
 
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Escribir / Abrir</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   La barra solo aparece cuando hay resultados: ▼ o ▶ al final
+                   de la lista la abre, OK ejecuta, ▲ vuelve al cuadro de texto. */
+                App.UI.ActionBar.render(root, [
+                    {
+                        key: KEY.YELLOW,
+                        label: function () {
+                            var it = list && list.getItem();
+                            return (it && App.Favorites.has(it))
+                                ? 'Quitar de favoritos' : 'Poner en favoritos';
+                        },
+                        visible: function () { return !!(list && list.getItem()); },
+                        run: toggleFavCurrent
+                    }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 list = App.UI.VirtualList.create({
                     container: listHost,
@@ -170,7 +188,9 @@
                     onSelect: openCurrent,
                     onEdge: function (dir) {
                         if (dir === 'up') { field.focusBox(); return true; }
-                        return true;
+                        /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
                     }
                 });
 
@@ -187,12 +207,7 @@
 
             onKey: function (code) {
                 if (code === KEY.YELLOW) {
-                    var item = list && list.getItem();
-                    if (item && App.Nav.get() === listHost) {
-                        var on = App.Favorites.toggle(item);
-                        App.UI.Toast.info(on ? '★ Agregado a favoritos' : 'Quitado de favoritos');
-                        list.refreshIndex(list.getIndex());
-                    }
+                    if (App.Nav.get() === listHost) { toggleFavCurrent(); }
                     return true;
                 }
                 return false;
@@ -206,6 +221,7 @@
             unmount: function () {
                 destroyed = true;
                 if (searchTimer) { clearTimeout(searchTimer); }
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (list) { list.destroy(); }
                 list = null;

@@ -293,5 +293,141 @@
         return [];
     };
 
+    /* ---------------- Idiomas: en pantalla siempre en espanol ----------------
+       El proveedor manda codigos ISO ('eng', 'en'), nombres en ingles
+       ('English'), en el idioma del canal ('Türkçe') o la mezcla con el
+       codec ('Turkish (AC3 5.1)'). El menu de audio y subtitulos del
+       televisor no puede salir en un idioma que quien mira no habla: el valor
+       se pliega (sin tildes ni simbolos) y se busca en la lista. Si no esta,
+       se conserva el texto del proveedor — no se inventa nada. */
+    var LANG_ES = {
+        /* nombres turcos (ya plegados) -> espanol */
+        turkce: 'Turco', turke: 'Turco', turkey: 'Turco', turkish: 'Turco',
+        turk: 'Turco',
+        ingilizce: 'Ingl\u00e9s', almanca: 'Alem\u00e1n', fransizca: 'Franc\u00e9s',
+        ispanyolca: 'Espa\u00f1ol', italyanca: 'Italiano', rusca: 'Ruso',
+        arapca: '\u00c1rabe', kurtce: 'Kurdo', yunanca: 'Griego',
+        bulgarca: 'B\u00falgaro', romence: 'Rumano', sirpce: 'Serbio',
+        hirvatca: 'Croata', lehce: 'Polaco', ukraynaca: 'Ucraniano',
+        farsca: 'Farsi', hintce: 'Hindi', korece: 'Coreano', cince: 'Chino',
+        japca: 'Japon\u00e9s', portekizce: 'Portugu\u00e9s',
+        felemenkce: 'Neerland\u00e9s', danca: 'Dan\u00e9s', isvece: 'Sueco',
+        norvece: 'Noruego', macarca: 'H\u00fangaro', ibranice: 'Hebreo',
+        tayca: 'Tailand\u00e9s', endonezce: 'Indonesio',
+        azerbaycanca: 'Azerbaiyano',
+
+        /* codigos ISO y nombres en ingles -> espanol */
+        tur: 'Turco', tr: 'Turco', eng: 'Ingl\u00e9s', en: 'Ingl\u00e9s',
+        english: 'Ingl\u00e9s',
+        ger: 'Alem\u00e1n', deu: 'Alem\u00e1n', de: 'Alem\u00e1n',
+        german: 'Alem\u00e1n', deutsch: 'Alem\u00e1n',
+        fre: 'Franc\u00e9s', fra: 'Franc\u00e9s', fr: 'Franc\u00e9s',
+        french: 'Franc\u00e9s',
+        spa: 'Espa\u00f1ol', es: 'Espa\u00f1ol', spanish: 'Espa\u00f1ol',
+        ita: 'Italiano', it: 'Italiano', italian: 'Italiano',
+        rus: 'Ruso', ru: 'Ruso', russian: 'Ruso',
+        ara: '\u00c1rabe', ar: '\u00c1rabe', arabic: '\u00c1rabe',
+        kur: 'Kurdo', ku: 'Kurdo', kurdish: 'Kurdo',
+        aze: 'Azerbaiyano', az: 'Azerbaiyano', azerbaijani: 'Azerbaiyano',
+        jpn: 'Japon\u00e9s', ja: 'Japon\u00e9s', japanese: 'Japon\u00e9s',
+        kor: 'Coreano', ko: 'Coreano', korean: 'Coreano',
+        chi: 'Chino', zho: 'Chino', zh: 'Chino', chinese: 'Chino',
+        por: 'Portugu\u00e9s', pt: 'Portugu\u00e9s', portuguese: 'Portugu\u00e9s',
+        nld: 'Neerland\u00e9s', nl: 'Neerland\u00e9s', dut: 'Neerland\u00e9s',
+        gre: 'Griego', el: 'Griego', ell: 'Griego', greek: 'Griego',
+        bul: 'B\u00falgaro', bg: 'B\u00falgaro', bulgarian: 'B\u00falgaro',
+        ron: 'Rumano', ro: 'Rumano', romanian: 'Rumano',
+        srp: 'Serbio', sr: 'Serbio', serbian: 'Serbio',
+        hrv: 'Croata', hr: 'Croata', croatian: 'Croata',
+        pol: 'Polaco', pl: 'Polaco', polish: 'Polaco',
+        ukr: 'Ucraniano', ua: 'Ucraniano', uzbek: 'Uzbeko',
+        fas: 'Farsi', per: 'Farsi', fa: 'Farsi', persian: 'Farsi',
+        hin: 'Hindi', hi: 'Hindi', hindi: 'Hindi',
+        urd: 'Urdu', ur: 'Urdu', urdu: 'Urdu',
+        cze: 'Checo', ces: 'Checo', cs: 'Checo', czech: 'Checo',
+        dan: 'Dan\u00e9s', da: 'Dan\u00e9s', danish: 'Dan\u00e9s',
+        swe: 'Sueco', sv: 'Sueco', swedish: 'Sueco',
+        nor: 'Noruego', no: 'Noruego', norwegian: 'Noruego',
+        fin: 'Finland\u00e9s', fi: 'Finland\u00e9s', finnish: 'Finland\u00e9s',
+        hun: 'H\u00fangaro', hu: 'H\u00fangaro', hungarian: 'H\u00fangaro',
+        heb: 'Hebreo', he: 'Hebreo', iw: 'Hebreo', hebrew: 'Hebreo',
+        tha: 'Tailand\u00e9s', th: 'Tailand\u00e9s', thai: 'Tailand\u00e9s',
+        vie: 'Vietnamita', vi: 'Vietnamita', vietnamese: 'Vietnamita',
+        ind: 'Indonesio', id: 'Indonesio', indonesia: 'Indonesio',
+        est: 'Estonio', et: 'Estonio', lav: 'Let\u00f3n', lv: 'Let\u00f3n',
+        lit: 'Lituano', lt: 'Lituano', slo: 'Esloveno', slk: 'Eslovaco',
+        kat: 'Georgiano', hye: 'Armenio', mac: 'Macedonio', sqp: 'Alban\u00e9s',
+
+        /* el proveedor tambien escribe el nombre en espa\u00f1ol o con acentos */
+        turco: 'Turco', ingles: 'Ingl\u00e9s', inglesin: 'Ingl\u00e9s',
+        aleman: 'Alem\u00e1n', frances: 'Franc\u00e9s', francais: 'Franc\u00e9s',
+        espanol: 'Espa\u00f1ol', portugues: 'Portugu\u00e9s',
+        ruso: 'Ruso', arabe: '\u00c1rabe', griego: 'Griego', kurdo: 'Kurdo',
+        italiano: 'Italiano', polaco: 'Polaco', croata: 'Croata',
+        serbio: 'Serbio', rumano: 'Rumano', bulgaro: 'B\u00falgaro',
+        ucraniano: 'Ucraniano', checo: 'Checo', hungaro: 'H\u00fangaro',
+        sueco: 'Sueco', noruego: 'Noruego', danes: 'Dan\u00e9s',
+        finlandes: 'Finland\u00e9s', hebreo: 'Hebreo', chino: 'Chino',
+        japones: 'Japon\u00e9s', coreano: 'Coreano', indonesio: 'Indonesio',
+        vietnamita: 'Vietnamita', tailandes: 'Tailand\u00e9s', hindi: 'Hindi',
+        urdu: 'Urdu', farsi: 'Farsi', neerlandes: 'Neerland\u00e9s',
+        azerbaiyano: 'Azerbaiyano', estonio: 'Estonio', lituano: 'Lituano',
+        nederlands: 'Neerland\u00e9s', dutch: 'Neerland\u00e9s',
+        gaelic: 'Ga\u00e9lico', kelt: 'Ga\u00e9lico'
+    };
+
+    /* 'und'/'other'/'unknown' no son un idioma: es que el proveedor no lo dice */
+    var LANG_NODATA = { und: 1, nod: 1, other: 1, others: 1, unknown: 1,
+                        none: 1, nul: 1, belirsiz: 1 };
+
+    /* 'Türkçe' -> 'turkce': primero NFD (quita las virgulillas), luego las
+       letras turcas que NFD no descompone (ı, ş, ğ) y al final solo a-z. */
+    var TR_LETTERS = { '\u00e7': 'c', '\u011f': 'g', '\u0131': 'i',
+                       '\u015f': 's', '\u00f6': 'o', '\u00fc': 'u' };
+
+    function foldLang(value) {
+        var s = (value === null || value === undefined) ? '' : String(value);
+        if (s.normalize) {
+            try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+            catch (e) { /* firmware sin normalize: se sigue con el texto tal cual */ }
+        }
+        s = s.toLowerCase();
+        s = s.replace(/[\u00e7\u011f\u0131\u015f\u00f6\u00fc]/g, function (c) {
+            return TR_LETTERS[c] || c;
+        });
+        return s.replace(/[^a-z]/g, '');
+    }
+
+    /** Nombre en espanol del idioma, o '' si no se conoce */
+    U.langSpanish = function (value) {
+        var key = foldLang(value);
+        if (!key || LANG_NODATA[key]) { return ''; }
+        var direct = LANG_ES[key];
+        if (direct) { return direct; }
+        if (value === null || value === undefined) { return ''; }
+        /* 'Türkçe Seslendirme', 'Audio: Turkish', 'İngilizce [AC3]' ->
+           el nombre del idioma va casi siempre en la primera palabra. Se
+           ignoran las de dos letras: ahi 'no' o 'it' serian un falso positivo
+           dentro de una frase. */
+        var words = String(value).split(/[^0-9A-Za-z\u00c0-\u024f]+/);
+        for (var i = 0; i < words.length; i++) {
+            var k = foldLang(words[i]);
+            if (k.length < 3) { continue; }
+            var w = LANG_ES[k];
+            if (w) { return w; }
+        }
+        return '';
+    };
+
+    /** Nombre para mostrar: idioma conocido -> en espanol; codigo suelto ->
+        mayusculas (ENG); texto desconocido -> se deja como lo dio el proveedor. */
+    U.langName = function (value, fallback) {
+        var s = U.langSpanish(value);
+        if (s) { return s; }
+        var raw = (value === null || value === undefined) ? '' : String(value).trim();
+        if (!raw || LANG_NODATA[foldLang(raw)]) { return fallback; }
+        return foldLang(raw).length <= 3 ? raw.toUpperCase() : raw;
+    };
+
     App.Utils = U;
 })(window.App = window.App || {});

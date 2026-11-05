@@ -82,6 +82,27 @@
             App.Actions.open(item, { items: items, index: index, returnTo: 'recent' });
         }
 
+        function removeCurrent() {
+            var item = list && list.getItem();
+            if (!item) { return; }
+            App.History.remove(item.key);
+            reload();
+            App.UI.Toast.info('Eliminado del historial');
+            App.UI.ActionBar.refresh();
+        }
+
+        function clearAll() {
+            App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
+                'También se borrará dónde quedaste.', { danger: true, okText: 'Borrar' })
+                .then(function (yes) {
+                    if (!yes) { return; }
+                    App.History.clear();
+                    reload();
+                    App.UI.Toast.success('Historial borrado');
+                    App.UI.ActionBar.refresh();
+                });
+        }
+
         return {
             id: 'recent',
             title: 'Vistos hace poco',
@@ -103,19 +124,26 @@
                 body.appendChild(col);
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Continuar</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Quitar del historial</span>' +
-                    '<span class="hint"><span class="hint__key">AZUL</span> Limpiar historial</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   ▶ / ▼ al final de la lista abren la barra; OK ejecuta;
+                   ▲ vuelve a la lista. Los colores siguen siendo atajos. */
+                App.UI.ActionBar.render(root, [
+                    { key: KEY.YELLOW, label: 'Quitar del historial',
+                      enabled: function () { return !!(list && list.getItem()); },
+                      run: removeCurrent },
+                    { key: KEY.BLUE, label: 'Borrar todo el historial', run: clearAll }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 list = App.UI.VirtualList.create({
                     container: listHost,
                     itemHeight: U.rem(6),
                     render: renderItem,
-                    onSelect: openCurrent
+                    onSelect: openCurrent,
+                    onEdge: function (dir) {
+                        /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
+                    }
                 });
 
                 App.Nav.bind(listHost, function () { list.select(); }, {
@@ -132,29 +160,13 @@
             onResume: reload,
 
             onKey: function (code) {
-                if (code === KEY.YELLOW) {
-                    var item = list.getItem();
-                    if (!item) { return true; }
-                    App.History.remove(item.key);
-                    reload();
-                    App.UI.Toast.info('Eliminado del historial');
-                    return true;
-                }
-                if (code === KEY.BLUE) {
-                    App.UI.Modal.confirm('¿Borrar el historial de reproducción?',
-                        'También se borrará dónde quedaste.', { danger: true, okText: 'Borrar' })
-                        .then(function (yes) {
-                            if (!yes) { return; }
-                            App.History.clear();
-                            reload();
-                            App.UI.Toast.success('Historial borrado');
-                        });
-                    return true;
-                }
+                if (code === KEY.YELLOW) { removeCurrent(); return true; }
+                if (code === KEY.BLUE) { clearAll(); return true; }
                 return false;
             },
 
             unmount: function () {
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (list) { list.destroy(); }
                 list = null;

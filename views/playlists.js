@@ -14,9 +14,8 @@
 
    Control remoto:
      OK       abrir esta cuenta
-     VERDE    agregar cuenta
-     AMARILLO editar (nombre / servidor / contrasena)
-     ROJO     borrar
+     ▶ / ▼    abren la barra de acciones (agregar, editar, borrar) con flechas + OK
+     VERDE / AMARILLO / ROJO siguen funcionando como atajo
    ============================================================ */
 (function (App) {
     'use strict';
@@ -277,14 +276,19 @@
                 body.appendChild(cols);
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Cambiar a esta lista</span>' +
-                    '<span class="hint"><span class="hint__key">VERDE</span> Agregar</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Editar</span>' +
-                    '<span class="hint"><span class="hint__key">ROJO</span> Borrar</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   ▶ / ▼ al final de la lista abren la barra; OK ejecuta;
+                   ▲ vuelve a la lista. Los colores siguen siendo atajos. */
+                App.UI.ActionBar.render(root, [
+                    { key: KEY.GREEN, label: 'Agregar otra lista',
+                      run: function () { App.Router.go('login', { mode: 'add' }); } },
+                    { key: KEY.YELLOW, label: 'Editar esta lista',
+                      enabled: function () { return !!(list && list.getItem()); },
+                      run: editCurrent },
+                    { key: KEY.RED, label: 'Borrar esta lista',
+                      enabled: function () { return !!(list && list.getItem()); },
+                      run: deleteCurrent }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 list = App.UI.VirtualList.create({
                     container: listHost,
@@ -292,7 +296,12 @@
                     create: createRow,
                     update: updateRow,
                     onFocusChange: showSide,
-                    onSelect: onSelect
+                    onSelect: onSelect,
+                    onEdge: function (dir) {
+                        /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
+                    }
                 });
 
                 App.Nav.bind(listHost, function () { list.select(); }, {
@@ -319,6 +328,7 @@
 
             unmount: function () {
                 destroyed = true;
+                App.UI.ActionBar.destroy();
                 App.Bus.off('profiles:change', onProfilesChange);
                 if (list) { list.destroy(); }
                 list = null;

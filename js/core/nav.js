@@ -196,9 +196,15 @@
             var pref = root.querySelector('[data-focus-default]');
             if (pref && isVisible(pref)) { return setFocus(pref); }
             var list = candidates();
-            /* Sadece verilen kapsayicinin icindekiler */
+            /* Sadece verilen kapsayicinin icindekiler.
+               data-no-auto-focus: el foco inicial NO puede caer ahi. Es la
+               barra de acciones, que esta en el DOM incluso cuando el cartel
+               del reproductor esta escondido; si el primer OK de la pantalla
+               cayera en un boton invisible, pausar o volver no funcionaria. */
             for (var i = 0; i < list.length; i++) {
-                if (root === list[i] || root.contains(list[i])) { return setFocus(list[i]); }
+                if (root !== list[i] && !root.contains(list[i])) { continue; }
+                if (list[i].getAttribute('data-no-auto-focus') === 'true') { continue; }
+                return setFocus(list[i]);
             }
             return false;
         },

@@ -220,13 +220,27 @@
                 body.appendChild(cols);
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Temporadas / Episodios</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
-                    '<span class="hint"><span class="hint__key">▲</span> Buscar en la categoría</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   Antes solo vivian en las teclas de color, inalcanzables con un
+                   mando sin numerico. ▼ (o ▶ en la esquina) abre la barra,
+                   ◀ ▶ recorren, OK ejecuta, ▲ vuelve a la cuadrícula.
+                   Las teclas de color siguen siendo un atajo. */
+                App.UI.ActionBar.render(root, [
+                    {
+                        key: KEY.YELLOW,
+                        label: function () {
+                            var it = grid && grid.getItem();
+                            return (it && App.Favorites.has(it))
+                                ? 'Quitar de favoritos' : 'Poner en favoritos';
+                        },
+                        enabled: function () { return !!(grid && grid.getItem()); },
+                        run: function () { toggleFav(); }
+                    },
+                    { keyText: '▲', label: 'Buscar en la categoría',
+                      run: function () { filterField.focusBox(); } },
+                    { label: 'Buscar en todo el catálogo',
+                      run: function () { App.Router.go('search', { scope: 'series' }); } }
+                ], { help: '▼ / ▶  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 catList = App.UI.VirtualList.create({
                     container: catHost,
@@ -256,7 +270,9 @@
                     onEdge: function (dir) {
                         if (dir === 'left') { App.Nav.focus(catHost); return true; }
                         if (dir === 'up') { filterField.focusBox(); return true; }
-                        return true;
+                        /* ▼ al final de la cuadrícula (y ▶ en la esquina) abren la barra */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
                     }
                 });
 
@@ -308,6 +324,7 @@
             unmount: function () {
                 destroyed = true;
                 if (chanTimer) { clearTimeout(chanTimer); }
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (catList) { catList.destroy(); }
                 if (grid) { grid.destroy(); }

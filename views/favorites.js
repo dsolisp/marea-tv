@@ -96,6 +96,19 @@
             App.Actions.open(item, { items: sameType, index: idx, returnTo: 'favorites' });
         }
 
+        function clearAll() {
+            App.UI.Modal.confirm('¿Borrar todos los favoritos?',
+                'Esta acción no se puede deshacer.', { danger: true, okText: 'Borrar' })
+                .then(function (yes) {
+                    if (!yes) { return; }
+                    App.Favorites.clear();
+                    filterList.refresh();
+                    applyFilter(filterList.getItem());
+                    App.UI.Toast.success('Favoritos borrados');
+                    App.UI.ActionBar.refresh();
+                });
+        }
+
         return {
             id: 'favorites',
             title: 'Favoritos',
@@ -128,13 +141,15 @@
                 body.appendChild(cols);
                 root.appendChild(body);
 
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Abrir</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Quitar de favoritos</span>' +
-                    '<span class="hint"><span class="hint__key">AZUL</span> Borrar todo</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   ▶ / ▼ al final de la lista abren la barra; OK ejecuta;
+                   ▲ vuelve a la lista. Los colores siguen siendo atajos. */
+                App.UI.ActionBar.render(root, [
+                    { key: KEY.YELLOW, label: 'Quitar de favoritos',
+                      enabled: function () { return !!(list && list.getItem()); },
+                      run: removeCurrent },
+                    { key: KEY.BLUE, label: 'Borrar todos los favoritos', run: clearAll }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 filterList = App.UI.VirtualList.create({
                     container: filterHost,
@@ -155,7 +170,9 @@
                     onSelect: openCurrent,
                     onEdge: function (dir) {
                         if (dir === 'left') { App.Nav.focus(filterHost); return true; }
-                        return true;
+                        /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
                     }
                 });
 
@@ -182,18 +199,7 @@
 
             onKey: function (code) {
                 if (code === KEY.YELLOW) { removeCurrent(); return true; }
-                if (code === KEY.BLUE) {
-                    App.UI.Modal.confirm('¿Borrar todos los favoritos?',
-                        'Esta acción no se puede deshacer.', { danger: true, okText: 'Borrar' })
-                        .then(function (yes) {
-                            if (!yes) { return; }
-                            App.Favorites.clear();
-                            filterList.refresh();
-                            applyFilter(filterList.getItem());
-                            App.UI.Toast.success('Favoritos borrados');
-                        });
-                    return true;
-                }
+                if (code === KEY.BLUE) { clearAll(); return true; }
                 return false;
             },
 
@@ -207,6 +213,7 @@
 
             unmount: function () {
                 destroyed = true;
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (filterList) { filterList.destroy(); }
                 if (list) { list.destroy(); }

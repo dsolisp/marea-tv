@@ -9,8 +9,10 @@
      ▲ ▼      liste icinde gezin
      ◀ ▶      kolonlar arasi gecis
      OK       kanali tam ekran ac
-     SARI     favorilere ekle/cikar
-     MAVI     favori kanallari goster/gizle
+     ▶        abrir la barra de acciones (favorito / categorias / buscar)
+     ◀ ▶      dentro de la barra: moverse   OK: elegir   ▲: volver
+     SARI     favorilere ekle/cikar (atajo de la barra)
+     MAVI     favori kanallari goster/gizle (atajo)
      0-9      kanal numarasi ile hizli gecis
      CH+/CH-  sayfa atlama
      RETURN   ana ekrana don
@@ -324,6 +326,37 @@
             if (cat && cat.id === App.Content.FAV_ID && !on) { loadChannels(cat); }
         }
 
+        /* Ir a la categoria de favoritos (atajo: tecla AZUL) */
+        function goFavCategory() {
+            var favIdx = catList.jumpTo(function (c) {
+                return c.id === App.Content.FAV_ID;
+            });
+            if (favIdx > -1) {
+                App.Nav.focus(catHost);
+                loadChannels(categories[favIdx]);
+            }
+        }
+
+        /* Volver a descargar la categoria del servidor (atajo: tecla ROJO) */
+        function refreshCategory() {
+            var cat = catList.getItem();
+            if (!cat) { return; }
+            if (cat.id === App.Content.FAV_ID) { loadChannels(cat); return; }
+            App.UI.Loading.show('Actualizando canales...');
+            App.Content.getLiveChannels(cat.id, true).then(function (list) {
+                App.UI.Loading.hide();
+                if (destroyed) { return; }
+                /* Onceden burada tanimsiz afterChannels() cagriliyordu
+                   (hata firlatiyordu) ve arama filtresi yok sayiliyordu. */
+                allChannels = list || [];
+                applyFilter();
+                App.UI.Toast.success('Lista de canales actualizada');
+            }, function (err) {
+                App.UI.Loading.hide();
+                App.UI.Toast.fromError(err, 'No se pudo actualizar:');
+            });
+        }
+
         /* Sayi tuslariyla kanal numarasina atlama */
         function pushNumber(digit) {
             numBuffer += String(digit);
@@ -420,16 +453,29 @@
                 body.appendChild(cols);
                 root.appendChild(body);
 
-                /* --- Ipuclari --- */
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Ver</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Favorito</span>' +
-                    '<span class="hint"><span class="hint__key">0-9</span> N.º de canal</span>' +
-                    '<span class="hint"><span class="hint__key">▲</span> Buscar en la categoría</span>' +
-                    '<span class="hint"><span class="hint__key">CH+/-</span> Página</span>' +
-                    '<span class="hint"><span class="hint__key">RETURN</span> Atrás</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   Antes solo vivian en las teclas de color. Los mandos
+                   Samsung sin teclado numerico tardan ~10 toques en llegar;
+                   aqui son botones: ▶ (o ▼ al final de la lista) abre la
+                   barra, ◀ ▶ recorre, OK ejecuta, ▲ devuelve a la lista. */
+                App.UI.ActionBar.render(root, [
+                    {
+                        key: KEY.YELLOW,
+                        label: function () {
+                            var it = chList && chList.getItem();
+                            return (it && App.Favorites.has(it))
+                                ? 'Quitar de favoritos' : 'Poner en favoritos';
+                        },
+                        enabled: function () { return !!(chList && chList.getItem()); },
+                        run: function () { toggleFav(); }
+                    },
+                    { key: KEY.BLUE, label: 'Solo mis favoritos', run: goFavCategory },
+                    { key: KEY.RED, label: 'Actualizar categoría',
+                      enabled: function () { return !!(catList && catList.getItem()); },
+                      run: refreshCategory },
+                    { keyText: '▲', label: 'Buscar en la categoría',
+                      run: function () { filterField.focusBox(); } }
+                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
 
                 /* --- Sanal listeler --- */
                 catList = App.UI.VirtualList.create({
@@ -459,7 +505,9 @@
                     onEdge: function (dir) {
                         if (dir === 'left') { App.Nav.focus(catHost); return true; }
                         if (dir === 'up') { filterField.focusBox(); return true; }
-                        return true;   /* saga cikis yok - odak kaymasin */
+                        /* ▶ (y ▼ al final de la lista) abren la barra de acciones */
+                        if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
+                        return false;
                     },
                     emptyText: 'No se encontraron canales'
                 });
@@ -515,36 +563,8 @@
                     return true;
                 }
                 if (code === KEY.YELLOW) { toggleFav(); return true; }
-                if (code === KEY.BLUE) {
-                    /* Favori kategorisine hizli gecis */
-                    var favIdx = catList.jumpTo(function (c) {
-                        return c.id === App.Content.FAV_ID;
-                    });
-                    if (favIdx > -1) {
-                        App.Nav.focus(catHost);
-                        loadChannels(categories[favIdx]);
-                    }
-                    return true;
-                }
-                if (code === KEY.RED) {
-                    var cat = catList.getItem();
-                    if (!cat) { return true; }
-                    if (cat.id === App.Content.FAV_ID) { loadChannels(cat); return true; }
-                    App.UI.Loading.show('Actualizando canales...');
-                    App.Content.getLiveChannels(cat.id, true).then(function (list) {
-                        App.UI.Loading.hide();
-                        if (destroyed) { return; }
-                        /* Onceden burada tanimsiz afterChannels() cagriliyordu
-                           (hata firlatiyordu) ve arama filtresi yok sayiliyordu. */
-                        allChannels = list || [];
-                        applyFilter();
-                        App.UI.Toast.success('Lista de canales actualizada');
-                    }, function (err) {
-                        App.UI.Loading.hide();
-                        App.UI.Toast.fromError(err, 'No se pudo actualizar:');
-                    });
-                    return true;
-                }
+                if (code === KEY.BLUE) { goFavCategory(); return true; }
+                if (code === KEY.RED) { refreshCategory(); return true; }
                 if (code === KEY.SEARCH) { App.Router.go('search'); return true; }
                 return false;
             },
@@ -564,6 +584,7 @@
                 if (chanTimer) { clearTimeout(chanTimer); }
                 if (numTimer) { clearTimeout(numTimer); }
                 App.Bus.off('favorites:change', onFavChange);
+                App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (catList) { catList.destroy(); }
                 if (chList) { chList.destroy(); }

@@ -149,6 +149,19 @@
             if (acctEl) { acctEl.textContent = accountText(); }
         };
 
+        function refreshCatalog() {
+            App.UI.Loading.show('Actualizando lista...', { delay: 0 });
+            App.Content.refresh(function (t) { App.UI.Loading.setProgress(t); })
+                .then(function () {
+                    App.UI.Loading.hide(true);
+                    App.UI.Toast.success('Contenido actualizado');
+                    refreshBadges();
+                }, function (err) {
+                    App.UI.Loading.hide(true);
+                    App.UI.Toast.fromError(err, 'No se pudo actualizar:');
+                });
+        }
+
         return {
             id: 'home',
             title: 'Inicio',
@@ -184,14 +197,13 @@
                 body.appendChild(buildCards());
                 root.appendChild(body);
 
-                /* --- Alt ipuclari --- */
-                var hints = U.el('div', 'hintbar');
-                hints.innerHTML =
-                    '<span class="hint"><span class="hint__key">OK</span> Abrir</span>' +
-                    '<span class="hint"><span class="hint__key">ATRÁS</span> Salir</span>' +
-                    '<span class="hint"><span class="hint__key">ROJO</span> Actualizar</span>' +
-                    '<span class="hint"><span class="hint__key">AMARILLO</span> Buscar</span>';
-                root.appendChild(hints);
+                /* --- Acciones ---
+                   Las tarjetas se alcanzan con las flechas; debajo queda la
+                   barra, a la que se llega con ▼ (▲ desde ella regresa a la
+                   tarjeta de encima). ROJO sigue siendo un atajo. */
+                App.UI.ActionBar.render(root, [
+                    { key: KEY.RED, label: 'Actualizar el catálogo', run: refreshCatalog }
+                ], { help: '▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver', up: null });
 
                 tickClock();
                 clockTimer = setInterval(tickClock, 20000);
@@ -210,19 +222,7 @@
             },
 
             onKey: function (code) {
-                if (code === KEY.RED) {
-                    App.UI.Loading.show('Actualizando lista...', { delay: 0 });
-                    App.Content.refresh(function (t) { App.UI.Loading.setProgress(t); })
-                        .then(function () {
-                            App.UI.Loading.hide(true);
-                            App.UI.Toast.success('Contenido actualizado');
-                            refreshBadges();
-                        }, function (err) {
-                            App.UI.Loading.hide(true);
-                            App.UI.Toast.fromError(err, 'No se pudo actualizar:');
-                        });
-                    return true;
-                }
+                if (code === KEY.RED) { refreshCatalog(); return true; }
                 if (code === KEY.YELLOW || code === KEY.SEARCH) {
                     App.Router.go('search');
                     return true;

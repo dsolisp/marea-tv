@@ -74,7 +74,8 @@
             /* Hesap girilmediyse de calisir; yalnizca kota daha dusuktur. */
             if (!App.OpenSubtitles.hasAccount()) {
                 App.UI.Toast.success(
-                    'Guardado. Ya puedes descargar subtítulos con AMARILLO en el reproductor. ' +
+                    'Guardado. Ya puedes descargar subtítulos desde el reproductor: ' +
+                    'abre las acciones con ▼ (en vivo ◀ ▶) y elige Subtítulos. ' +
                     '(Si agregas usuario y contraseña, tu cuota diaria sube.)', 7000);
                 App.Router.back();
                 return;

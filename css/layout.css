@@ -147,6 +147,67 @@ body.player-active .app { background: transparent; }
     font-size: 1rem; color: var(--text-dim);
 }
 
+/* ---------- Barra de acciones (flechas + OK) ----------
+   Los mandos Samsung sin teclas de color ni numeros no pueden llegar a
+   las acciones de siempre. La barra ocupa el sitio de .hintbar pero con
+   botones enfocables de 3.5rem de alto: un toque para abrirla, ◀ ▶ para
+   recorrerla y OK para ejecutar. El chip de color sigue visible cuando
+   el mando tiene esa tecla, como atajo y no como unica puerta. */
+.actionbar {
+    position: absolute;
+    left: var(--safe-x); right: var(--safe-x);
+    bottom: calc(var(--safe-y) - 0.5rem);
+    display: flex; flex-direction: column; align-items: flex-start;
+    gap: .5rem;
+}
+.actionbar__row {
+    display: flex; align-items: stretch; gap: .75rem;
+    max-width: 100%;
+}
+.actionbar__btn {
+    display: inline-flex; align-items: center; gap: .6rem;
+    min-height: 3.5rem;
+    padding: 0 1.25rem;
+    background: var(--surface-2);
+    border: 2px solid var(--border);
+    border-radius: .75rem;
+    font-size: 1.25rem; font-weight: 600;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+.actionbar__btn.is-focused { color: #fff; transform: scale(1.04); }
+.actionbar__btn.is-disabled { opacity: .45; }
+.actionbar__key {
+    display: inline-block;
+    min-width: 2.6rem; padding: .1rem .45rem;
+    text-align: center;
+    border: 1px solid var(--border-strong);
+    border-radius: .35rem;
+    font-size: .9375rem; font-weight: 700; letter-spacing: .04em;
+    color: var(--text-mute);
+}
+.actionbar__key--red    { background: rgba(255,90,95,.2);   border-color: rgba(255,90,95,.55); color: #ffd4d6; }
+.actionbar__key--green  { background: rgba(55,214,122,.18); border-color: rgba(55,214,122,.5);  color: #ccf7dd; }
+.actionbar__key--yellow { background: rgba(255,194,71,.18); border-color: rgba(255,194,71,.5);  color: #ffeec2; }
+.actionbar__key--blue   { background: rgba(46,197,255,.18); border-color: rgba(46,197,255,.5);  color: #cdefff; }
+.actionbar__help {
+    font-size: 1.0625rem; color: var(--text-mute); letter-spacing: .02em;
+}
+
+/* Dentro del OSD del reproductor la barra no flota: va pegada bajo la
+   barra de progreso, y el cartel ya trae su propio degradado de fondo. */
+.actionbar--osd {
+    position: static;
+    left: auto; right: auto; bottom: auto;
+    margin-top: 1rem;
+    pointer-events: auto;
+}
+.actionbar--osd .actionbar__btn { background: rgba(8, 14, 22, .72); }
+
+/* La barra es mas alta que el antigua linea de pistas: el cuerpo le deja
+   sitio para que ningun boton quede detras de una lista. */
+body.has-actionbar .body { bottom: calc(var(--safe-y) + 7.5rem); }
+
 /* ---------- Yardimci ---------- */
 .hidden { display: none !important; }
 .flex   { display: flex; }
