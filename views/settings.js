@@ -177,6 +177,29 @@
                   help: 'Úsalo si agregaron canales o si la lista se ve incompleta.\n' +
                         'Se borra la caché y todo se vuelve a descargar.' },
 
+                { id: 'checkSignal', glyph: '📡', title: 'Comprobar la señal de los canales',
+                  desc: 'Verifica si el canal está emitiendo antes de abrirlo.',
+                  value: s.checkSignal ? 'Activado' : 'Desactivado',
+                  help: 'Al navegar, la app comprueba en segundo plano los canales que estás viendo y\n' +
+                        'marca los que no emiten, para no esperar el reintento del reproductor.\n\n' +
+                        'Cada comprobación es una petición corta al servidor; el resultado se guarda\n' +
+                        'por un rato y no se vuelve a pedir lo mismo.' },
+
+                { id: 'hideDeadChannels', glyph: '⚠', title: 'Esconder los canales sin señal',
+                  desc: 'Oculta de la lista los canales comprobados que no emiten.',
+                  value: s.hideDeadChannels ? 'Activado' : 'Desactivado',
+                  help: 'Solo esconde los canales que la app pudo comprobar de verdad.\n' +
+                        'Un canal marcado como muerto puede volver a emitir más tarde:\n' +
+                        'vuelve a la lista con «Actualizar contenido» o apagando la TV.' },
+
+                { id: 'hideDuplicates', glyph: '⧉', title: 'Esconder los canales repetidos',
+                  desc: 'Oculta las copias de un canal que el proveedor repite con otro identificador.',
+                  value: s.hideDuplicates ? 'Activado' : 'Desactivado',
+                  help: 'Un canal que aparece dos veces con nombres iguales (por ejemplo «ESPN»\n' +
+                        'y «ESPN») se marca con ×2. Con esto activado solo se muestra la primera copia.\n\n' +
+                        'El mismo canal repetido en varias carpetas del proveedor NO se marca: eso ya\n' +
+                        'se resuelve solo y aparece una sola vez.' },
+
                 { id: 'epg', glyph: '📅', title: 'Actualizar guía (EPG)',
                   desc: 'Descarga la guía XMLTV.',
                   value: App.EPG.hasIndex() ? 'Cargado' : 'Sin cargar',
@@ -281,11 +304,6 @@
                         'Reemplaza este archivo para poner tu propia foto\n' +
                         '(se recomienda 1920x1080).\n\n' +
                         'También puedes pasar con cualquier tecla antes de que termine.' },
-
-                { id: 'showChannelNumbers', glyph: '🔢', title: 'Mostrar números de canal',
-                  desc: 'Columna con el número de canal en la lista.',
-                  value: s.showChannelNumbers ? 'Activado' : 'Desactivado',
-                  help: 'Si lo apagas, queda más espacio para los nombres de canal.' },
 
                 { id: 'autoResume', glyph: '⏯', title: 'Continuar donde quedaste',
                   desc: 'Recordar dónde quedaste en películas y episodios.',
@@ -548,8 +566,10 @@
                     doRestore();
                     return;
 
+                case 'checkSignal':
+                case 'hideDeadChannels':
+                case 'hideDuplicates':
                 case 'mode4K':
-                case 'showChannelNumbers':
                 case 'autoResume':
                 case 'autoNextEpisode':
                 case 'showIntroSkip':

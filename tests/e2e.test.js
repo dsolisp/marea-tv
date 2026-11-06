@@ -62,9 +62,21 @@ const DB = {
         },
         server_info: { url: 'SERVER', port: '8080', https_port: '443', server_protocol: 'http', timezone: 'Europe/Istanbul' }
     },
-    liveCats: mkList(6, i => ({ category_id: String(i), category_name: 'Kategori ' + i, parent_id: 0 })),
+    /* Carpetas con el estilo real del proveedor: adornos de calidad, temas
+       con prefijo y paises sueltos. Aqui se comprueba la distribucion por
+       tema, no solo que la lista se pinte. */
+    liveCats: [
+        { category_id: '1', category_name: '& DEPORTES +3Mbps', parent_id: 0 },
+        { category_id: '2', category_name: 'P+ CINE Y SERIES FHD/HD', parent_id: 0 },
+        { category_id: '3', category_name: 'P+ NOTICIAS', parent_id: 0 },
+        { category_id: '4', category_name: 'MEXICO', parent_id: 0 },
+        { category_id: '5', category_name: 'MEXICO 2', parent_id: 0 },
+        { category_id: '6', category_name: 'Kategori 6', parent_id: 0 }
+    ],
+    /* Nombres con dos letras distintas: con un corpus todo «Kanal» el salto
+       A-Z tendria una sola ficha y no se podria comprobar la tira. */
     liveStreams: mkList(2500, i => ({
-        num: i, name: 'Kanal ' + i, stream_id: i,
+        num: i, name: (i % 500 === 0 ? 'Deportes ' + i : 'Kanal ' + i), stream_id: i,
         stream_icon: 'http://SERVER:8080/logo/' + i + '.png',
         epg_channel_id: 'ch' + i, category_id: String((i % 6) + 1), tv_archive: i % 5 === 0 ? 1 : 0
     })),
@@ -103,7 +115,56 @@ const DB = {
     }
 };
 
+/* El proveedor repite canales y a veces manda canales muertos:
+   - el MISMO canal (stream_id 4) en dos carpetas,
+   - dos canales DISTINTOS con el mismo nombre (stream_id 7 y 8),
+   - canales que no emiten (stream_id 3, 17 y 42),
+   - un canal que devuelve una pagina que no es del panel (stream_id 5),
+   - un id que el panel no conoce (stream_id 6 -> 405). */
+const DEAD_IDS = [3, 17, 42];
+DB.liveStreams[6].name = 'Kanal Repetido';   /* stream_id 7 */
+DB.liveStreams[7].name = 'Kanal Repetido';   /* stream_id 8 */
+DB.liveStreams.push({
+    num: 2501, name: 'Kanal 4', stream_id: 4,
+    stream_icon: 'http://SERVER:8080/logo/4.png', epg_channel_id: 'ch4',
+    category_id: '4', tv_archive: 0
+});
+
 const requestLog = [];
+
+/* El panel sirve los canales como un Xtream de verdad: la playlist HLS y
+   despues el segmento. ASI responde el panel de verdad (medido):
+   - canal vivo: 200 con la playlist (#EXTM3U) y el segmento cuelga de la
+     RAIZ del origen (/hls/...), porque la redireccion va a otro servidor;
+   - canal muerto: 200 con un texto plano ("Cannot read ...streams/<id>_.m3u8");
+   - id que el panel no conoce: 405. */
+function respondRaw(url) {
+    const live = /\/live\/[^/]+\/[^/]+\/(\d+)\.(m3u8|ts)/.exec(url);
+    const hls = /\/hls\/[^/]+\/(\d+)\.ts/.exec(url);
+    if (!live && !hls) { return null; }
+    requestLog.push(url);
+    const id = live ? live[1] : hls[1];
+    const ext = live ? live[2] : 'ts';
+    if (Number(id) === 6) { return { status: 405, type: 'text/html', body: '' }; }
+    if (DEAD_IDS.indexOf(Number(id)) !== -1) {
+        return {
+            status: 200,
+            type: 'text/html; charset=UTF-8',
+            body: 'Cannot read /home/nxt/storage/streams/' + id + '_.m3u8\n'
+        };
+    }
+    if (Number(id) === 5) {
+        /* Una pagina que NO es del panel: puede ser un portal de captura.
+           No prueba nada y no puede condenar al canal. */
+        return { status: 200, type: 'text/html', body: '<html><body>Portal de captura</body></html>' };
+    }
+    if (ext === 'ts') { return { status: 200, type: 'video/mp2t', body: 'SEGMENTO-TS-' + id }; }
+    return {
+        status: 200,
+        type: 'application/x-mpegURL',
+        body: '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n/hls/hash/' + id + '.ts\n'
+    };
+}
 
 function respond(url) {
     requestLog.push(url);
@@ -135,21 +196,59 @@ function respond(url) {
 }
 
 function installMockXhr() {
-    function MockXHR() { this.readyState = 0; this.status = 0; this.responseText = ''; }
-    MockXHR.prototype.open = function (m, u) { this._url = u; };
+    function MockXHR() {
+        this.readyState = 0; this.status = 0; this.responseType = '';
+        this._text = ''; this._headers = {};
+    }
+    /* Un motor real lanza StateError al leer responseText cuando la
+       respuesta es binaria. El mock tambien: si alguien vuelve a meter
+       esa lectura, la prueba lo detecta (no se queda colgada). */
+    Object.defineProperty(MockXHR.prototype, 'responseText', {
+        get: function () {
+            if (this.responseType === 'arraybuffer') {
+                const e = new Error("Failed to read the 'responseText' property");
+                e.name = 'StateError';
+                throw e;
+            }
+            return this._text;
+        },
+        set: function (v) { this._text = String(v); }
+    });
+    MockXHR.prototype.open = function (m, u) { this._url = u; this.responseURL = u; };
     MockXHR.prototype.setRequestHeader = function () {};
+    MockXHR.prototype.getResponseHeader = function (n) {
+        var k = String(n || '').toLowerCase();
+        return this._headers[k] || null;
+    };
     MockXHR.prototype.abort = function () { if (this.onabort) this.onabort(); };
     MockXHR.prototype.send = function () {
         const self = this;
         setTimeout(function () {
-            const data = respond(self._url);
-            if (data === null) { self.status = 404; if (self.onload) self.onload(); return; }
-            self.status = 200;
-            self.responseText = JSON.stringify(data);
+            const raw = respondRaw(self._url);
+            let body;
+            if (raw) {
+                self.status = raw.status;
+                body = raw.body;
+                self._headers['content-type'] = raw.type || 'text/plain';
+            } else {
+                const data = respond(self._url);
+                if (data === null) { self.status = 404; body = ''; }
+                else { self.status = 200; body = JSON.stringify(data); }
+            }
+            self._text = body;
+            self.response = (self.responseType === 'arraybuffer')
+                ? { byteLength: body.length }
+                : body;
             if (self.onload) self.onload();
         }, 5);
     };
     window.XMLHttpRequest = MockXHR;
+}
+
+/* Peticiones al panel (no cuentan la sonda de senal, que es trafico
+   propio contra /live/...). */
+function apiRequests() {
+    return requestLog.filter(u => /player_api\.php/.test(u)).length;
 }
 
 /* ---------------- load scripts ---------------- */
@@ -219,6 +318,7 @@ function barOk(name) {
     chk('account expiry shown', /Vence: /.test(q('.topbar__meta').textContent), q('.topbar__meta').textContent.trim());
 
     // ---- Canli TV ----
+    App.Storage.set('live.lastCategory', '__all__');
     await openCard('live'); await wait(300);
     chk('live view mounted', view() === 'live', view());
     chk('live categories rendered', qa('.col--cats .list__item').length > 0, qa('.col--cats .list__item').length);
@@ -226,6 +326,43 @@ function barOk(name) {
     chk('live channels virtualised', chRows.length > 0 && chRows.length < 40, chRows.length + ' DOM rows');
     const vl = q('.col--channels .col__body').__vlist;
     chk('all 2500 channels loaded', vl.count() > 2000, vl.count());
+
+    /* ---- El scroll tiene que caer en la rejilla de filas ----
+       En la TV: al bajar por la lista, en algun momento el contenido
+       saltaba y quedaban huecos (una fila cortada arriba y un hueco del
+       mismo tamano abajo). Causa: el scroll se quedaba a media fila
+       cuando la lista saltaba de golpe. */
+    const rowH = App.Utils.rem(5.5);
+    const chCanvas = q('.col--channels .col__body .list__canvas');
+    const scrollOf = () => {
+        const m = /translateY\((-?[\d.]+)px\)/.exec(chCanvas.style.transform || '');
+        return m ? -parseFloat(m[1]) : 0;
+    };
+    vl.setIndex(0, { silent: true });
+    let offGrid = 0, cutRow = 0;
+    for (let i = 0; i < 20; i++) {
+        key(K.DOWN);
+        await wait(25);
+        const st = scrollOf();
+        if (Math.abs(st % rowH) > 0.01) { offGrid++; }
+        const rowTop = vl.getIndex() * rowH - st;
+        if (rowTop < -0.01 || rowTop + rowH > 700 + 0.01) { cutRow++; }
+    }
+    chk('el scroll nunca queda a media fila', offGrid === 0, offGrid + ' de 20 fuera de rejilla');
+    chk('la fila enfocada queda entera en pantalla', cutRow === 0, cutRow + ' de 20 cortada');
+
+    /* Un triple toque no puede teletransportar la lista: el salto de pagina
+       pide cuatro pulsaciones seguidas (o el boton mantenido). */
+    await wait(400);                       /* olvida la racha anterior */
+    vl.setIndex(0, { silent: true });
+    key(K.DOWN); await wait(20);
+    key(K.DOWN); await wait(20);
+    key(K.DOWN); await wait(20);
+    chk('tres pulsaciones seguidas no saltan pantalla', vl.getIndex() === 3, 'idx=' + vl.getIndex());
+    key(K.DOWN); await wait(20);
+    chk('la cuarta pulsacion si salta pantalla', vl.getIndex() >= 8, 'idx=' + vl.getIndex());
+    chk('el salto de pagina tambien cae en la rejilla',
+        Math.abs(scrollOf() % rowH) < 0.01, 'scroll=' + scrollOf());
     chk('channel row has logo+name', !!q('.col--channels .ch__logo') && !!q('.col--channels .ch__name'));
     await wait(600); // EPG debounce
     chk('EPG panel filled', /Şimdiki Program/.test(q('.col--side').textContent),
@@ -263,6 +400,165 @@ function barOk(name) {
         !App.UI.ActionBar.isFocused() && App.Nav.get() === q('.col--channels .col__body'),
         App.Nav.get() ? App.Nav.get().className : 'null');
     barOk('live');
+
+    /* ---- DISTRIBUCION POR TEMA Y PAIS ----
+       La columna izquierda ya no es la lista del proveedor: son temas, y de
+       ahi se baja a los paises o a las carpetas crudas. */
+    const catVl = q('.col--cats .col__body').__vlist;
+    const catTxt = () => q('.col--cats').textContent;
+    chk('temas: sin adornos del proveedor',
+        !/& DEPORTES/.test(catTxt()) && !/P\+/.test(catTxt()), catTxt().slice(0, 60));
+    chk('temas: deportes, cine y noticias como filas',
+        /Deportes/.test(catTxt()) && /Cine/.test(catTxt()) && /Noticias/.test(catTxt()));
+    chk('temas: los paises sueltos no aparecen', !/MEXICO/.test(catTxt()), catTxt().slice(0, 80));
+    chk('temas: atajos para las otras vistas',
+        /Ver por país/.test(catTxt()) && /Carpetas del proveedor/.test(catTxt()) &&
+        /Todos los canales/.test(catTxt()));
+    chk('temas: cada fila lleva su glifo', qa('.col--cats .cat__glyph').length > 0,
+        qa('.col--cats .cat__glyph').length);
+
+    key(K.BACK); await wait(60);                    // canales -> categorias
+    chk('el foco esta en la columna de carpetas',
+        App.Nav.get() === q('.col--cats .col__body'));
+
+    catVl.jumpTo(r => r.go === 'folders'); key(K.ENTER); await wait(60);
+    chk('carpetas del proveedor: se abre la lista cruda',
+        /Volver a temas/.test(catTxt()) && /DEPORTES/.test(catTxt()) &&
+        /Kategori 6/.test(catTxt()), catTxt().slice(0, 80));
+    chk('carpetas del proveedor: sin prefijos de adorno',
+        !/& DEPORTES/.test(catTxt()) && !/FHD\/HD/.test(catTxt()), catTxt().slice(0, 80));
+    key(K.BACK); await wait(60);
+    chk('ATRÁS vuelve a temas desde las carpetas', /Ver por país/.test(catTxt()));
+
+    catVl.jumpTo(r => r.go === 'countries'); key(K.ENTER); await wait(60);
+    chk('por país: una fila por país, México unido',
+        /México/.test(catTxt()) && !/MEXICO 2/.test(catTxt()), catTxt().slice(0, 90));
+    catVl.jumpTo(r => String(r.id).indexOf('pais:') === 0);
+    const paisRow = catVl.getItem();
+    chk('por país: la fila sabe cuantos canales mezcla',
+        paisRow.count === App.Catalog.countOfView(paisRow.id), paisRow.count);
+    key(K.ENTER); await wait(300);
+    chk('por país: OK carga esos canales', vl.count() === paisRow.count,
+        vl.count() + ' vs ' + paisRow.count);
+    const paisIds = vl.getItems().map(r => String(r.id));
+    chk('por país: el mismo canal no sale dos veces',
+        paisIds.length === new Set(paisIds).size,
+        paisIds.length + ' filas, ' + new Set(paisIds).size + ' canales distintos');
+    key(K.BACK); await wait(60);
+    chk('por país: ATRÁS devuelve a temas', /Ver por país/.test(catTxt()));
+
+    /* Se vuelve al estado que el resto del test espera: la lista entera y el
+       foco sobre Kanal 100, como despues del salto numerico. */
+    catVl.jumpTo(r => r.id === App.Content.ALL_ID);
+    key(K.ENTER); await wait(300);
+    chk('temas: «Todos los canales» deja la lista entera', vl.count() === 2500, vl.count());
+    key(K.N1); key(K.N0); key(K.N0); await wait(1400);
+    chk('foco listo para el reproductor', vl.getItem().num === 100, 'num=' + vl.getItem().num);
+
+    /* ---- DUPLICADOS Y SEÑAL ----
+       El proveedor repite el mismo canal en varias carpetas y a veces manda
+       dos canales distintos con el MISMO nombre. Ademas hay canales que no
+       emiten: la sonda los descubre ANTES de abrirlos. */
+    const dupPair = vl.getItems().filter(r => r.name === 'Kanal Repetido');
+    const dupCopies = dupPair.filter(r => App.Catalog.isDuplicate(r));
+    chk('duplicados: el proveedor mandó dos canales con el mismo nombre',
+        dupPair.length === 2, dupPair.length);
+    chk('duplicados: una de las dos copias queda marcada',
+        dupCopies.length === 1, dupCopies.length);
+    chk('duplicados: el indice sabe cuantas copias hay',
+        App.Catalog.dupCountOf(dupPair[0]) === 2, App.Catalog.dupCountOf(dupPair[0]));
+    chk('duplicados: el mismo canal en dos carpetas sale una vez',
+        vl.getItems().filter(r => r.id === 4).length === 1,
+        vl.getItems().filter(r => r.id === 4).length);
+
+    if (dupCopies.length === 1) {
+        vl.jumpTo(r => r.id === dupCopies[0].id);
+        await wait(150);
+        const dupFlag = q('.col--channels .list__item.is-focused .ch__flag');
+        chk('duplicados: la fila muestra x2',
+            !!dupFlag && dupFlag.textContent === '\u00D72',
+            dupFlag ? dupFlag.textContent : 'n/a');
+    }
+
+    /* Un canal muerto (el panel responde 404) y uno que emite. */
+    vl.jumpTo(r => r.id === 3);
+    await wait(1200);
+    chk('senal: el canal muerto se detecta sin abrirlo',
+        App.Health.state(3) === 'sin', String(App.Health.state(3)));
+    const deadFlag = q('.col--channels .list__item.is-focused .ch__flag');
+    chk('senal: la fila avisa que no hay senal',
+        !!deadFlag && deadFlag.textContent === '\u26A0',
+        deadFlag ? deadFlag.textContent : 'n/a');
+
+    const aliveItem = vl.getItems().filter(r => r.id === 4)[0];
+    const aliveRes = aliveItem ? await App.Health.check(aliveItem) : null;
+    chk('senal: un canal que emite queda como ok', aliveRes === 'ok', String(aliveRes));
+
+    /* Una pagina que no es del panel (un portal de captura) NO puede condenar
+       a nadie: la sonda solo cree lo que el panel dice de SU canal. */
+    const htmlItem = vl.getItems().filter(r => r.id === 5)[0];
+    const htmlRes = htmlItem ? await App.Health.check(htmlItem) : null;
+    chk('senal: una pagina rara no condamna al canal', htmlRes === null, String(htmlRes));
+    chk('senal: el canal raro no queda marcado',
+        App.Health.state(5) !== 'sin', String(App.Health.state(5)));
+
+    /* Un id que el panel no conoce (405) se marca sin señal, pero solo cuando
+       ya sabemos que la ruta funciona. */
+    const goneItem = vl.getItems().filter(r => r.id === 6)[0];
+    const goneRes = goneItem ? await App.Health.check(goneItem) : null;
+    chk('senal: un id inexistente queda sin señal', goneRes === 'sin', String(goneRes));
+
+    /* Un canal marcado sin senal AVISA antes de abrirlo: el usuario decide
+       si lo intenta igual o salta al siguiente. */
+    vl.jumpTo(r => r.id === 3);
+    await wait(150);
+    key(K.ENTER);
+    await wait(250);
+    const modalTxt = window.document.getElementById('overlay-root').textContent;
+    chk('senal: abrir un canal muerto avisa antes',
+        App.UI.Modal.isOpen() && /no daba se/.test(modalTxt),
+        App.UI.Modal.isOpen() ? 'modal abierto' : 'sin modal');
+    key(K.BACK); await wait(220);
+    chk('senal: cancelar el aviso no abre nada',
+        !App.UI.Modal.isOpen() && view() === 'live', view());
+
+    key(K.ENTER); await wait(250);
+    key(K.DOWN); key(K.ENTER); await wait(400);
+    chk('senal: se puede abrir de todos modos', view() === 'player', view());
+    key(K.BACK); await wait(80);
+    if (view() === 'player') { key(K.BACK); await wait(250); }
+    chk('senal: se vuelve a la lista', view() === 'live', view());
+
+    key(K.ENTER); await wait(250);
+    key(K.ENTER); await wait(450);
+    chk('senal: saltar abre otro canal', view() === 'player', view());
+    const skippedName = q('.osd__name') ? q('.osd__name').textContent : '';
+    chk('senal: el canal saltado no es el muerto',
+        !!skippedName && !/Kanal 3$/.test(skippedName), skippedName);
+    key(K.BACK); await wait(80);
+    if (view() === 'player') { key(K.BACK); await wait(250); }
+    chk('senal: se vuelve a la lista', view() === 'live', view());
+
+    /* Los ajustes esconden lo comprobado y la lista se entera al instante. */
+    App.Settings.set('hideDeadChannels', true);
+    await wait(200);
+    chk('ajuste: los canales sin senal se apartan de la lista',
+        vl.getItems().every(r => r.id !== 3), vl.getItems().length + ' canales');
+    App.Settings.set('hideDeadChannels', false);
+    await wait(200);
+
+    App.Settings.set('hideDuplicates', true);
+    await wait(200);
+    chk('ajuste: las copias repetidas se apartan de la lista',
+        vl.getItems().every(r => !App.Catalog.isDuplicate(r)),
+        vl.getItems().filter(r => App.Catalog.isDuplicate(r)).length + ' copias visibles');
+    App.Settings.set('hideDuplicates', false);
+    await wait(200);
+
+    /* El foco vuelve al canal que espera el reproductor. */
+    key(K.N1); key(K.N0); key(K.N0); await wait(1400);
+    chk('foco de vuelta en el canal del reproductor',
+        vl.getItem().num === 100, 'num=' + vl.getItem().num);
 
     // ---- Player ----
     key(K.ENTER);
@@ -404,10 +700,46 @@ function barOk(name) {
     key(K.BACK); await wait(100);
 
     // ---- caching: repeated navigation must not refetch ----
-    const before2 = requestLog.length;
+    const before2 = apiRequests();
     await openCard('live'); await wait(300);
-    const added = requestLog.length - before2;
+    const added = apiRequests() - before2;
     chk('cache prevents refetch', added <= 2, added + ' new requests on 2nd visit');
+
+    /* ---- SALTO A-Z: el mando no tiene numeros y el teclado de la TV mueve
+          letra por letra, asi que la letra se elige con ◀ ▶ y OK.
+          Recorrer la barra con ▶ no se prueba aqui: los rectangulos de jsdom
+          son falsos y Nav se iría por otro lado (el recorrido ◀ ▶ de la barra
+          se mide con geometria real en tests/nav.test.js); se enfoca el boton. ---- */
+    const chList2 = q('.col--channels .col__body').__vlist;
+    const azBtn = qa('.actionbar__btn')[1];
+    App.Nav.focus(azBtn);
+    key(K.ENTER); await wait(80);
+    const chips = qa('.azchip');
+    chk('la tira A-Z aparece con las letras de la lista',
+        chips.length >= 2 && !q('.azbar').classList.contains('hidden'), chips.length + ' letras');
+    chk('la tira arranca en la letra del canal que se mira',
+        App.Nav.get().classList.contains('azchip') && App.Nav.get().textContent === 'D',
+        App.Nav.get().textContent);
+    key(K.RIGHT); await wait(30);
+    chk('▶ pasa a la siguiente letra', App.Nav.get().textContent === 'K',
+        App.Nav.get().textContent);
+    key(K.ENTER); await wait(120);
+    chk('OK salta al primer canal de esa letra y cierra la tira',
+        chList2.getItem().name === 'Kanal 1' && chList2.getIndex() === 5 &&
+        q('.azbar').classList.contains('hidden') &&
+        App.Nav.get() === q('.col--channels .col__body'),
+        chList2.getItem().name + ' @' + chList2.getIndex());
+    chk('el encabezado dice en qué letra se está',
+        !q('.col__badge').classList.contains('hidden') && q('.col__badge').textContent === 'K',
+        q('.col__badge').textContent);
+    chk('las carpetas dicen cuántos canales tienen',
+        [...qa('.cat__count')].some(el => el.textContent.trim() === '2500'),
+        [...qa('.cat__count')].map(el => el.textContent.trim()).join(','));
+    App.Nav.focus(azBtn); key(K.ENTER); await wait(60);
+    key(K.UP); await wait(60);
+    chk('▲ sale de la tira y deja el foco en la lista',
+        q('.azbar').classList.contains('hidden') && App.Nav.get() === q('.col--channels .col__body'),
+        App.Nav.get() ? App.Nav.get().className : 'null');
 
     console.log('\n--- errors (' + errors.length + ') ---');
     errors.slice(0, 20).forEach(e => out('  ! ' + e));

@@ -36,12 +36,86 @@
         if (!lsOk) { return Object.prototype.hasOwnProperty.call(memoryFallback, k) ? memoryFallback[k] : null; }
         try { return window.localStorage.getItem(k); } catch (e) { return null; }
     }
+    /* ---------- Cuota llena ----------
+       En una TV el espacio de localStorage es escaso (unos 5 MB) y la
+       cache de la lista de peliculas lo llena. Cuando eso pasa, la app
+       deja de poder guardar NADA: ni la senal de los canales, ni los
+       ajustes, ni el historial. Por eso, cuando una escritura no cabe,
+       se libera primero lo que se puede volver a pedir al servidor y se
+       reintenta la escritura. */
+    var EVICTABLE = ['cache.', 'big.'];
+    var quotaFull = false;
+
+    function isQuotaError(e) {
+        return !!(e && (e.name === 'QuotaExceededError' ||
+                        e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+                        e.code === 22 || e.code === 1014));
+    }
+
+    function allKeys() {
+        var out = [];
+        if (!lsOk) {
+            for (var mk in memoryFallback) {
+                if (Object.prototype.hasOwnProperty.call(memoryFallback, mk)) {
+                    out.push(mk.substr(PREFIX.length));
+                }
+            }
+            return out;
+        }
+        try {
+            for (var i = 0; i < window.localStorage.length; i++) {
+                var k = window.localStorage.key(i);
+                if (k && k.indexOf(PREFIX) === 0) { out.push(k.substr(PREFIX.length)); }
+            }
+        } catch (e) { /* yoksay */ }
+        return out;
+    }
+
+    function sizeOf(key) {
+        var v = rawGet(PREFIX + key);
+        return (key.length + (v ? v.length : 0)) * 2;   /* UTF-16 */
+    }
+
+    /** Borra las entradas mas grandes que se pueden rehacer. */
+    function evictRoom(limit) {
+        var victims = [];
+        var ks = allKeys();
+        for (var i = 0; i < ks.length; i++) {
+            for (var p = 0; p < EVICTABLE.length; p++) {
+                if (ks[i].indexOf(EVICTABLE[p]) === 0) {
+                    victims.push({ key: ks[i], size: sizeOf(ks[i]) });
+                    break;
+                }
+            }
+        }
+        victims.sort(function (a, b) { return b.size - a.size; });
+        var max = limit || 3;
+        var n = 0;
+        for (var j = 0; j < victims.length && n < max; j++) {
+            rawRemove(PREFIX + victims[j].key);
+            n++;
+        }
+        if (n) { log.info('espacio liberado: ' + n + ' entradas'); }
+        return n;
+    }
+
     function rawSet(k, v) {
         if (!lsOk) { memoryFallback[k] = v; return true; }
         try {
             window.localStorage.setItem(k, v);
+            quotaFull = false;
             return true;
         } catch (e) {
+            if (isQuotaError(e)) {
+                quotaFull = true;
+                if (evictRoom(3) > 0) {
+                    try {
+                        window.localStorage.setItem(k, v);
+                        quotaFull = false;
+                        return true;
+                    } catch (e2) { /* sigue sin caber */ }
+                }
+            }
             log.error('fallo al escribir', k, e && e.name);
             throw new App.AppError(App.ERR.STORAGE, (e && e.name) || 'setItem failed');
         }
@@ -124,22 +198,13 @@
         getSecret: function (key) { return deobfuscate(S.get(key, '')); },
 
         /** Sadece bu uygulamaya ait anahtarlar */
-        keys: function () {
-            var out = [];
-            if (!lsOk) {
-                for (var mk in memoryFallback) {
-                    if (mk.indexOf(PREFIX) === 0) { out.push(mk.substr(PREFIX.length)); }
-                }
-                return out;
-            }
-            try {
-                for (var i = 0; i < window.localStorage.length; i++) {
-                    var k = window.localStorage.key(i);
-                    if (k && k.indexOf(PREFIX) === 0) { out.push(k.substr(PREFIX.length)); }
-                }
-            } catch (e) { /* yoksay */ }
-            return out;
-        },
+        keys: function () { return allKeys(); },
+
+        /** true si la TV se quedo sin espacio la ultima vez */
+        isQuotaFull: function () { return quotaFull; },
+
+        /** Libera espacio: borra lo que se puede rehacer (la cache). */
+        freeSpace: function () { return evictRoom(100); },
 
         /** Belirli on eke sahip anahtarlari sil (ornek: 'cache.') */
         removeByPrefix: function (p) {

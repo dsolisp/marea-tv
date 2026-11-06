@@ -46,7 +46,10 @@
             texts.appendChild(U.el('div', 'ch__name', item.name));
             var sub = [App.Actions.typeName(item.type)];
             if (item.num) { sub.push('Canal ' + item.num); }
-            if (item.categoryName) { sub.push(item.categoryName); }
+            /* El resultado suelto no dice de donde viene: con la carpeta al
+               lado, «ESPN 3 HD» deja de ser uno entre cuatro homonimos. */
+            var cat = item.categoryName || App.Catalog.catName(item.categoryId);
+            if (cat) { sub.push(cat); }
             texts.appendChild(U.el('div', 'ch__epg', sub.join('  •  ')));
             node.appendChild(texts);
 

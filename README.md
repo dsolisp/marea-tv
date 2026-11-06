@@ -17,8 +17,17 @@ Es una bifurcación de [iptv-player-tizen](https://github.com/muratcode/iptv-pla
 - **Cambio de subtítulos y de pista de audio** desde el reproductor, con menú claro.
 - **Listas largas sin congelaciones**: lista virtual, carga de imágenes por lotes y
   catálogo en IndexedDB.
+- **Catálogo indexado en el televisor**: con una sola descarga los canales quedan
+  en orden A-Z, cada carpeta muestra cuántos tiene y cambiar de carpeta no vuelve
+  a la red. Como el mando no tiene números, se salta de letra con una tira A-Z y
+  mantener ▲ o ▼ pasa de pantalla en las listas largas.
 - **Recuperación sola**: si un canal no abre en un formato, prueba el otro
   (`.m3u8` ↔ `.ts`) y reabre el stream si el reproductor se queda colgado.
+- **Canales repetidos y sin señal, marcados antes de abrirlos**: los canales que
+  el proveedor manda dos veces con el mismo nombre salen con una bandera `×2` (y
+  se pueden esconder), y los que no emiten se marcan con `⚠`. Al abrir un canal
+  marcado sin señal la app avisa y ofrece saltar al siguiente, para no perder
+  medio minuto en reconexiones de un canal muerto.
 - Marca propia: nombre, icono y imagen de apertura.
 
 ## Estructura
@@ -71,6 +80,9 @@ Con eso se evita firmar y se conserva el arranque del contenedor.
 
 1. TV encendida, **Modo desarrollador** activo y la IP de este equipo aceptada.
 2. `~/tizen-studio/tools/sdb connect 192.168.x.x:26101`
+   - La IP es la de la TV; `tools/deploy.sh` usa `192.168.x.x` por defecto
+     (`TVHOST=... bash tools/deploy.sh` si cambia). En el Modo desarrollador de la
+     TV hay que aceptar la IP de este equipo, no al revés.
    - Si sale `failed to open sync channel`: `sdb kill-server`, `sdb start-server`
      y volver a conectar. El servidor sdb local se queda viejo con facilidad.
 3. `bash tools/deploy.sh`
@@ -113,6 +125,26 @@ Vuelve a ejecutar `bash tools/deploy.sh` con el código cambiado. La app se cier
 sola y vuelve a arrancar; los datos (listas, favoritos, historial) se conservan
 porque viven en el almacenamiento del contenedor.
 
+**Después de actualizar hay que apagar y encender la TV.** No es superstición: el
+firmware monta el widget en `/dev/loop0` al arrancar y ese loop no se suelta desde
+ningún usuario, ni con `umount`, ni con `losetup -d`: mientras la TV no se apague,
+todo lo que se lea por ahí es el paquete que estaba instalado en el momento del
+arranque. El despliegue mata la app, pisa el `.tmg`, hace `sync` y monta un loop
+libre sobre el archivo nuevo para que el primer lanzamiento tenga chances de leer el
+código nuevo, pero al **reabrir** la app el framework vuelve a su loop del
+arranque y sales con el build anterior. Por eso el «no veo el layout nuevo» era
+cierto aunque el despliegue imprimiera `widget verificado`.
+
+Apaga la TV del todo (con el control, o `sync; systemctl poweroff` por sdb) y
+vuelve a encenderla. No basta standby.
+
+El despliegue termina comparando **todos los archivos** del montaje con los del
+paquete instalado (hash del árbol, no solo `index.html`: hay builds que no tocan
+el HTML y darían verde con la pantalla vieja). Si imprime
+`AVISO: el montaje sigue con el paquete viejo`, la TV está sirviendo el build
+anterior mezclado con archivos nuevos — síntoma: la app no pasa de la imagen de
+apertura — y el apagado completo es la solución.
+
 ## Desinstalar
 
 ```
@@ -139,6 +171,10 @@ este firmware.
 - Al reinstalar el contenedor firmado, Tizen borra los datos de la app. Saca una
   copia desde **Ajustes** antes.
 - La búsqueda de subtítulos necesita una clave gratuita de OpenSubtitles.
+- La comprobación previa de señal pide el canal al panel por `/live/...`. muchos
+  paneles solo permiten esa ruta desde su propia página (cabeceras CORS), así que
+  en algunos no se puede comprobar antes de abrir: en ese caso la marca `⚠`
+  aparece sola cuando el reproductor falla, que es la señal más fiable que hay.
 
 ## Licencia
 

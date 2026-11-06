@@ -39,9 +39,13 @@
 
         /* --- Arayuz --- */
         splashSeconds: 10,         /* acilis gorseli kac saniye kalsin (0 = kapali) */
-        showChannelNumbers: true,
         startupView: 'home',       /* home | live  (acilista hangi ekran) */
         resumeLastChannel: false,  /* acilista son kanali otomatik ac */
+
+        /* --- Canales en vivo --- */
+        checkSignal: true,          /* comprueba la senal de los canales que se ven */
+        hideDeadChannels: false,    /* esconde los canales que se comproban sin senal */
+        hideDuplicates: false,      /* esconde los canales repetidos por nombre */
 
         /* --- EPG --- */
         epgSource: 'auto',         /* auto (Xtream short_epg) | xmltv | off */

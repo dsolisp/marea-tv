@@ -157,10 +157,16 @@
 
         getVodStreams: function (categoryId, force) {
             var key = App.Profile.key('vod.streams.' + (categoryId || 'all'));
+            /* La lista COMPLETA de peliculas pesa megabytes y en la TV no
+               cabe en la cuota de localStorage: llena el almacenamiento y
+               deja sin espacio a los ajustes, al historial y a la senal de
+               los canales. Las carpetas si se guardan (son chicas); la lista
+               completa vive solo en memoria. */
+            var byFolder = !!categoryId;
             return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, function () {
-                return call('get_vod_streams', categoryId ? { category_id: categoryId } : null)
+                return call('get_vod_streams', byFolder ? { category_id: categoryId } : null)
                     .then(normalizeMovies);
-            }, { force: force });
+            }, { force: force, persist: byFolder });
         },
 
         /** Film detayi: sure, ozet, oyuncular, yonetmen, kapak */
@@ -201,10 +207,12 @@
 
         getSeries: function (categoryId, force) {
             var key = App.Profile.key('series.list.' + (categoryId || 'all'));
+            /* Igual que las peliculas: la lista completa no se guarda. */
+            var byFolder = !!categoryId;
             return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, function () {
-                return call('get_series', categoryId ? { category_id: categoryId } : null)
+                return call('get_series', byFolder ? { category_id: categoryId } : null)
                     .then(normalizeSeries);
-            }, { force: force });
+            }, { force: force, persist: byFolder });
         },
 
         /** Sezonlar + bolumler */

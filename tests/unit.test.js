@@ -225,6 +225,98 @@ function report(title, ok, extra) {
     const jumped = vl.jumpTo(it => it.num === 15000);
     report('vlist jumpTo', jumped === 14999, jumped);
 
+    // --- MANTENER LA FLECHA: el mando de esta TV no tiene CH+/CH- ni numeros,
+    //     asi que recorrer miles de canales tiene que acelerar solo.
+    const held = vl.getIndex();
+    vl.onKey(K.DOWN, { repeat: true });
+    vl.onKey(K.DOWN, { repeat: true });
+    vl.onKey(K.DOWN, { repeat: true });
+    report('mantener ▼ salta de pantalla', vl.getIndex() >= held + 20,
+        (vl.getIndex() - held) + ' filas en 3 toques');
+    // Soltar mas de 350 ms y volver a un toque: paso fino otra vez.
+    await new Promise(r => setTimeout(r, 400));
+    const fine = vl.getIndex();
+    vl.onKey(K.DOWN);
+    report('tras soltar, un toque mueve una fila', vl.getIndex() === fine + 1,
+        (vl.getIndex() - fine) + ' filas');
+
+    // --- INDICE LOCAL (services/catalog.js) ---
+    const cmpCh = App.Catalog._cmpChannel;
+    const named = ['Kanal 10', 'Kanal 9', 'Kanal 100', '365 Dizi', 'espn 2 HD', 'ESPN 3 HD']
+        .map((n, i) => ({ name: n, key: 'live:' + i }));
+    const az = named.slice().sort(cmpCh).map(o => o.name).join('|');
+    report('orden natural del índice',
+        az === '365 Dizi|espn 2 HD|ESPN 3 HD|Kanal 9|Kanal 10|Kanal 100', az);
+    const mk = App.Catalog._letters(named.slice().sort(cmpCh));
+    report('marcas A-Z sobre la lista ordenada',
+        mk.length === 3 && mk[0].letter === '#' && mk[0].index === 0 &&
+        mk[1].letter === 'e' && mk[1].index === 1 && mk[2].letter === 'k' && mk[2].index === 3,
+        mk.map(m => m.letter + ':' + m.index).join(' '));
+    /* --- DUPLICADOS: dos canales con el mismo nombre son el mismo canal --- */
+    const dupKey = App.Catalog._dupKey;
+    report('dupKey normaliza el nombre del canal',
+        dupKey('ESPN HD') === 'espn hd' && dupKey('Espn  hd') === 'espn hd',
+        dupKey('Espn  hd'));
+    report('dupKey quita los signos y deja las tildes',
+        dupKey('ESPN HD!') === 'espn hd' && dupKey('México 2') === 'méxico 2',
+        dupKey('ESPN HD!') + ' | ' + dupKey('México 2'));
+    report('dupKey no junta nombres que son canales distintos',
+        dupKey('ESPN') !== dupKey('ESPN 2') && dupKey('FOX SPORTS') !== dupKey('FOX SPORTS 1'),
+        dupKey('ESPN') + ' | ' + dupKey('FOX SPORTS'));
+
+    report('letra del canal enfocable',
+        App.Catalog.letterOfItem({ name: 'MX | ESPN 3 HD' }) === 'm' &&
+        App.Catalog.letterOfItem({ name: '365 Dizi' }) === '#',
+        App.Catalog.letterOfItem({ name: 'MX | ESPN 3 HD' }));
+    report('indexOfLetter devuelve -1 si la letra no está',
+        App.Catalog.indexOfLetter([], mk, 'z') === -1,
+        App.Catalog.indexOfLetter([], mk, 'k'));
+    /* Sin índice construido el índice no puede mentir: null = que venga de red */
+    report('sin índice, channelsOf no responde', App.Catalog.channelsOf('3') === null,
+        String(App.Catalog.channelsOf('3')));
+    report('sin índice, countOf dice 0', App.Catalog.countOf('3') === 0);
+
+    // --- DISTRIBUCION POR TEMA (nombres reales del proveedor) ---
+    const clean = App.Catalog.cleanFolder;
+    report('cleanFolder quita el adorno de calidad',
+        clean('& DEPORTES +3Mbps') === 'DEPORTES' &&
+        clean('P+ CINE Y SERIES FHD/HD') === 'CINE Y SERIES' &&
+        clean('VIP | FORMULA 1 CAMARAS') === 'FORMULA 1 CAMARAS' &&
+        clean('& CONCACAF CHAMPIONS CUP&') === 'CONCACAF CHAMPIONS CUP' &&
+        clean('P+ CANALES 2MB SD') === 'CANALES', JSON.stringify(clean('P+ CINE Y SERIES FHD/HD')));
+    report('cleanFolder no inventa: un nombre limpio sigue limpio',
+        clean('CLARO TV') === 'CLARO TV' && clean('') === '');
+
+    const fam = App.Catalog.familyOf;
+    report('familyOf agrupa los bloques de deporte',
+        fam('& UEFA EURO QUALIFIERS') === 'deportes' &&
+        fam('& NBA/MLB/NHL/NFL PASS') === 'deportes' &&
+        fam('& LMP PASS') === 'deportes' &&
+        fam('VIP | FORMULA 1 CAMARAS') === 'deportes', fam('& LMP PASS'));
+    report('familyOf separa taquilla y cine',
+        fam('& EVENTOS STAR+ FIJOS') === 'eventos' &&
+        fam('P+ STARZ PACK') === 'cine' &&
+        fam('P+ GRAN HERMANO') === 'series' &&
+        fam('P+ INFANTILES') === 'infantil' &&
+        fam('P+ NOTICIAS') === 'noticias' &&
+        fam('P+ RELIGIOSOS') === 'religion', fam('P+ TELENOVELAS'));
+    report('familyOf: el tema gana al país',
+        fam('P+ USA MOVIES AND SHOWS FHD') === 'cine' &&
+        fam('P+ USA TELEMUNDO') === 'pais', fam('P+ USA MOVIES AND SHOWS FHD'));
+    report('familyOf: lo que no reconoce queda en otros (visible igual)',
+        fam('Kategori 6') === 'otro' && fam('P+ CLARO TV') === 'otro', fam('Kategori 6'));
+
+    const pais = App.Catalog.countryOf;
+    report('countryOf unifica las variantes del país',
+        pais('MEXICO') === 'México' && pais('MEXICO 2') === 'México' &&
+        pais('REPUBLICA DOMINICANA') === 'Rep. Dominicana' &&
+        pais('P+ USA LATINO') === 'Estados Unidos', pais('MEXICO 2'));
+    report('countryOf no ve países donde no hay',
+        pais('DEPORTES') === '' && pais('CLARO TV') === '' && pais('STARZ PACK') === '',
+        JSON.stringify(pais('CLARO TV')));
+    report('sin índice no hay filas de tema',
+        App.Catalog.families() === null && App.Catalog.countries() === null);
+
     // --- MODAL ODAK GORUNURLUGU (gercek TV'de bulunan hata) ---
     // Odak stili CSS'te [data-focusable].is-focused olarak taniml; modal ogeleri
     // bu nitelige SAHIP DEGIL. Stil ayrica tanimlanmazsa kumandanin hangi
@@ -290,6 +382,29 @@ function report(title, ok, extra) {
     await App.Content.getLiveChannels('__all__').catch(e => { caught = e; });
     report('sin cuenta las peticiones dan AppError', !!caught && caught.code === 'UNSUPPORTED',
         caught ? caught.code : 'none');
+
+    // --- Sonda de senal: el aviso no puede evaporarse a media lista ---
+    // Motivo real: en la TV habia 141 canales marcados 'sin' en el
+    // almacenamiento y NINGUNA marca en pantalla, porque el parte caducaba
+    // a los 10 minutos y recorrer una lista larga lleva mas de eso.
+    {
+        const KEY = 'live.health';
+        const code = fs.readFileSync(path.join(APP, 'services/health.js'), 'utf8');
+        const previo = App.Storage.get(KEY, null);
+        const hace25 = Date.now() - 25 * 60 * 1000;         // mas que el TTL viejo del 'sin'
+        const hace40 = Date.now() - 40 * 60 * 1000;         // mas que TTL_OK
+        App.Storage.set(KEY, {
+            '777': { s: 'sin', t: hace25 },
+            '778': { s: 'ok',  t: hace40 }
+        });
+        window.eval(code);                                  // modulo nuevo: lee lo almacenado
+        report('aviso: un "sin" de hace 25 min sigue marcando la fila',
+            App.Health.state(777) === 'sin', String(App.Health.state(777)));
+        report('aviso: un "ok" de hace 40 min si caduca (se vuelve a sondear)',
+            App.Health.state(778) === null, String(App.Health.state(778)));
+        if (previo) { App.Storage.set(KEY, previo); } else { App.Storage.remove(KEY); }
+        window.eval(code);                                  // dejar el modulo como estaba
+    }
 
     console.log('\n--- collected errors (' + errors.length + ') ---');
     errors.slice(0, 25).forEach(e => console.log('  ! ' + e));

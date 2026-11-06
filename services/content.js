@@ -8,6 +8,11 @@
        App.Content.getLiveChannels(categoryId)
        App.Content.streamUrl(item)
 
+   Los canales en vivo salen de App.Catalog, el indice local que se arma
+   con UNA sola peticion de toda la lista: cambiar de carpeta deja de ser
+   una peticion de red y el orden pasa a ser A-Z en vez del orden del
+   servidor. Si el indice no se puede armar, se vuelve al camino viejo.
+
    La unica fuente es Xtream Codes (live, peliculas y series).
    ============================================================ */
 (function (App) {
@@ -39,6 +44,13 @@
             }
             type = 'xtream';
             App.Xtream.configure(p);
+            /* Las listas completas de peliculas y series ya no se guardan en
+               disco (no caben en la cuota de la TV): se borra lo que
+               quedo de versiones anteriores para liberar el espacio. */
+            try {
+                App.Cache.dropDisk(App.Profile.key('vod.streams.all'));
+                App.Cache.dropDisk(App.Profile.key('series.list.all'));
+            } catch (e) { /* sin efecto */ }
             return Promise.resolve(true);
         },
 
@@ -49,21 +61,50 @@
 
         /* ==================== CANALES EN VIVO ==================== */
 
+        /**
+         * Carpetas del proveedor, con cuantos canales tiene cada una cuando
+         * el indice ya esta armado (la pantalla de en vivo lo muestra al lado
+         * del nombre y deja de ser una lista a ciegas).
+         */
         getLiveCategories: function (force) {
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             return App.Xtream.getLiveCategories(force).then(function (cats) {
-                return [{ id: ALL_ID, name: 'Todos los canales' }].concat(cats);
+                var rows = [];
+                for (var i = 0; i < cats.length; i++) {
+                    rows.push({
+                        id: cats[i].id,
+                        name: cats[i].name,
+                        count: App.Catalog.countOf(cats[i].id)
+                    });
+                }
+                return [{ id: ALL_ID, name: 'Todos los canales',
+                           count: App.Catalog.countOf(ALL_ID) }].concat(rows);
             });
         },
 
+        /**
+         * Canales de una carpeta. Primero contesta el indice local; si todavia
+         * no existe, se arma y se contesta de el. Si armarlo falla (servidor
+         * lento, cuenta sin lista completa), se pide solo esa carpeta para no
+         * dejar la pantalla vacia.
+         */
         getLiveChannels: function (categoryId, force) {
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
-            return App.Xtream.getLiveStreams(cid, force);
+            var indexed = force ? null : App.Catalog.channelsOf(cid);
+            if (indexed) { return Promise.resolve(indexed); }
+
+            return App.Catalog.build(force).then(function () {
+                var list = App.Catalog.channelsOf(cid);
+                return list || App.Xtream.getLiveStreams(cid, force);
+            }, function (err) {
+                if (cid) { return App.Xtream.getLiveStreams(cid, force); }
+                throw err;
+            });
         },
 
         /* ==================== PELICULAS ==================== */
@@ -194,6 +235,7 @@
         /** Bota la cache y vuelve a pedir todo al servidor */
         refresh: function () {
             App.Cache.invalidate(App.Profile.id());
+            App.Catalog.invalidate();
             return C.init();
         },
 

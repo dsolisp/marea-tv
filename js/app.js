@@ -120,7 +120,7 @@
         var focused = App.Nav.get();
         if (focused && focused.__vlist) {
             try {
-                if (focused.__vlist.onKey(code) === true) { e.preventDefault(); return; }
+                if (focused.__vlist.onKey(code, e) === true) { e.preventDefault(); return; }
             } catch (err2) { log.error('vlist.onKey', err2 && err2.message); }
         }
 

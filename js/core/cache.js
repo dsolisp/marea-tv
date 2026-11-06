@@ -86,6 +86,11 @@
             App.Storage.remove(KEY_PREFIX + key);
         },
 
+        /** Borra solo la copia de disco; la de memoria sigue servida */
+        dropDisk: function (key) {
+            App.Storage.remove(KEY_PREFIX + key);
+        },
+
         /** On eke uyan tum onbellek kayitlarini sil */
         invalidate: function (prefix) {
             var n = 0;

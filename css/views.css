@@ -122,6 +122,61 @@
 .side__next { font-size: 1.375rem; color: var(--text-dim); }
 .side__prog-bar { margin-top: .75rem; }
 
+/* Letra del canal enfocado, en el encabezado de la columna. Recorrer
+   tres mil canales sin referencias no tiene sentido: el titulo grande de
+   la izquierda dice donde se esta. */
+.col__badge {
+    flex: 0 0 auto;
+    min-width: 2.25rem; padding: .1rem .55rem;
+    text-align: center;
+    background: var(--accent-soft);
+    border: 1px solid var(--border-strong);
+    border-radius: .4rem;
+    font-size: 1.125rem; font-weight: 800;
+    color: var(--accent);
+    text-transform: none; letter-spacing: .04em;
+}
+
+/* ---------------- SALTO A-Z (TV EN VIVO) ----------------
+   El mando no tiene numeros y el teclado de la TV mueve letra por letra,
+   asi que la via rapida es una tira de letras: ◀ ▶ elegir, OK saltar,
+   ▲ volver a la lista. Va ENCIMA del pie de la lista (absoluta) para que
+   la geometria del virtualList no se desplace ni un pixel al abrirla. */
+.azbar {
+    position: absolute;
+    left: .75rem; right: .75rem; bottom: .75rem;
+    z-index: 5;
+    display: flex; flex-wrap: wrap; gap: .4rem;
+    padding: .9rem 1rem .7rem;
+    background: rgba(8, 12, 20, .97);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 -.75rem 2.5rem rgba(0, 0, 0, .65);
+}
+.azchip {
+    flex: 0 0 auto;
+    min-width: 2.6rem; height: 2.9rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0 .4rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    font-size: 1.3125rem; font-weight: 700;
+    color: var(--text-dim);
+}
+.azchip.is-focused {
+    background: var(--accent);
+    border-color: transparent;
+    color: #04121c;
+    transform: scale(1.08);
+}
+.azbar__hint {
+    flex: 1 1 100%;
+    margin-top: .3rem;
+    font-size: 1.0625rem; color: var(--text-mute);
+    text-align: right; letter-spacing: .02em;
+}
+
 /* ---------------- FILM / DIZI IZGARA ---------------- */
 .grid { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
 .grid__viewport { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }

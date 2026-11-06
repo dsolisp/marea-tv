@@ -74,6 +74,12 @@
         var rowH = o.itemHeight + (o.columns > 1 ? o.gapY : 0);
         var destroyed = false;
 
+        /* Salto de pagina al mantener ▲ o ▼ (ver pageStep) */
+        var holdCode = 0, holdAt = 0, holdStreak = 0;
+        /* Pulsaciones seguidas que hacen falta para saltar una pantalla.
+           Con tres, un triple toque sin querer teleportaba la lista. */
+        var PAGE_STREAK = 4;
+
         /* ---------- Iskelet ---------- */
         U.empty(host);
         host.classList.add('list');
@@ -192,13 +198,22 @@
          * @param {number} i
          * @param {boolean} [center] sayfa atlamasi: odakli satiri ortala
          */
+        /* Toda la lista vive en una rejilla de filas de `rowH` px. El
+           desplazamiento tiene que caer SIEMPRE en un multiplo de rowH:
+           si el scroll se queda a mitad de fila, la fila de arriba aparece
+           cortada y abajo queda un hueco del mismo tamano. En pantalla se
+           ve como "saltos de espacio" al bajar por la lista. */
+        function alignRow(v) { return Math.round(v / rowH) * rowH; }
+
         function scrollToIndex(i, center) {
             var row = o.columns > 1 ? Math.floor(i / o.columns) : i;
             var top = row * rowH;
             var vh = viewH();
 
             if (center && o.scrollMode !== 'anchor') {
-                scrollTop = U.clamp(Math.round(top - (vh - rowH) / 2), 0, maxScroll());
+                /* Centrado SOBRE LA REJILLA: la fila buscada queda a menos de
+                   media fila del centro, sin partir ninguna fila. */
+                scrollTop = U.clamp(alignRow(top - (vh - rowH) / 2), 0, maxScroll());
                 return;
             }
 
@@ -223,7 +238,10 @@
                 scrollTop = Math.max(0, s);
             } else if (bottom + pad > scrollTop + vh) {
                 s = Math.ceil((bottom + pad - vh) / rowH) * rowH;
-                if (s > top) { s = bottom + pad - vh; }
+                /* Red de seguridad: si el salto dejaria la fila enfocada por
+                   encima del borde superior, se queda en su propia fila
+                   (multiplo de rowH) en vez de dejar el scroll a medias. */
+                if (s > top) { s = top; }
                 scrollTop = Math.min(maxScroll(), s);
             }
         }
@@ -257,6 +275,36 @@
             if (old !== index && o.onFocusChange && !opts2.silent) {
                 o.onFocusChange(items[index], index);
             }
+        }
+
+        /**
+         * Aceleracion de la navegacion vertical.
+         *
+         * El mando de esta TV no tiene CH+/CH- ni numeros: sin esto,
+         * recorrer cuatro mil canales es una flecha por toque. Cuando el
+         * mismo boton se sigue pulsando (evento .repeat en el navegador de
+         * la TV, o tres toques en menos de 350 ms donde el firmware no lo
+         * informa) el paso deja de ser una fila y pasa a ser una pantalla.
+         *
+         * @param {number} code KEY.UP o KEY.DOWN
+         * @param {object} [ev] evento de teclado original
+         * @returns {number} 0 = paso normal; >0 = filas de salto
+         */
+        function pageStep(code, ev) {
+            var now = Date.now();
+            var same = code === holdCode && (now - holdAt) < 350;
+            holdCode = code;
+            holdAt = now;
+            holdStreak = same ? holdStreak + 1 : 1;
+            /* Mantener el boton pulsado: pagina seguida (repeticion del
+               firmware). Cuatro pulsaciones seguidas: ya es intencion del
+               usuario, no un triple toque sin querer. */
+            if (ev && ev.repeat) { holdStreak = PAGE_STREAK; }
+            if (holdStreak < PAGE_STREAK) { return 0; }
+            var rows = visibleRows() * o.columns;
+            /* En una lista corta el salto no deja nada que ganar */
+            if (rows < 2 || items.length <= rows + 1) { return 0; }
+            return rows;
         }
 
         function moveBy(delta, jump) {
@@ -358,9 +406,14 @@
             isActive: function () { return active; },
 
             /* ---------- Tus isleme ---------- */
-            /** @returns {boolean} tus tuketildi mi */
-            onKey: function (code) {
+            /**
+             * @param {number} code
+             * @param {object} [ev] evento original; trae .repeat para saltar pagina
+             * @returns {boolean} tus tuketildi mi
+             */
+            onKey: function (code, ev) {
                 var cols = o.columns;
+                var step;
 
                 /* BOS LISTE: Onceden 'false' donuluyordu; bu durumda tuslar
                    genel spatial-nav'a dusuyor ve odak bambaska bir kolona
@@ -377,13 +430,21 @@
                     return false;
                 }
 
+                if (code !== KEY.UP && code !== KEY.DOWN) { holdStreak = 0; }
+
                 switch (code) {
                     case KEY.UP:
-                        if (moveBy(-cols)) { return true; }
+                        step = pageStep(code, ev);
+                        /* El salto de pagina usa la MISMA regla de scroll que
+                           el paso a paso: el contenido avanza N filas y la
+                           fila enfocada se queda en su banda. Recentrar la
+                           lista en el salto era un salto de golpe. */
+                        if (step ? moveBy(-step, false) : moveBy(-cols)) { return true; }
                         return o.onEdge ? o.onEdge('up') === true : false;
 
                     case KEY.DOWN:
-                        if (moveBy(cols)) { return true; }
+                        step = pageStep(code, ev);
+                        if (step ? moveBy(step, false) : moveBy(cols)) { return true; }
                         return o.onEdge ? o.onEdge('down') === true : false;
 
                     case KEY.LEFT:
@@ -398,9 +459,9 @@
 
                     /* Kanal +/- : sayfa atlama */
                     case KEY.CH_UP:
-                        moveBy(-visibleRows() * cols, true); return true;
+                        moveBy(-visibleRows() * cols, false); return true;
                     case KEY.CH_DOWN:
-                        moveBy(visibleRows() * cols, true); return true;
+                        moveBy(visibleRows() * cols, false); return true;
 
                     case KEY.ENTER:
                         if (o.onSelect) { o.onSelect(items[index], index); }

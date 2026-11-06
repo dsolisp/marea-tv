@@ -171,6 +171,11 @@
         },
         onBufferingComplete: function () {
             if (state === STATE.BUFFERING || state === STATE.LOADING) { setState(STATE.PLAYING); }
+            /* El canal emitiendo es la senal mas fiable que hay: queda
+               marcado como vivo para no volver a comprobarlo. */
+            if (current && current.isLive) {
+                App.Health.mark(current.item.id, 'ok');
+            }
         },
         onTime: function (ms) {
             /* Sarma surerken gelen konumlar ESKI konumdur - yok say */
@@ -563,6 +568,11 @@
 
         /* 4) Pes et */
         setState(STATE.ERROR);
+        /* Agotados el formato alterno y los reintentos: este canal no
+           emite. Queda marcado para no repetir la espera al abrirlo. */
+        if (item && item.type === 'live') {
+            App.Health.mark(item.id, 'sin');
+        }
         var msg = (lastError && lastError.message) || err.message;
         App.Bus.emit('player:error', {
             code: err.code,

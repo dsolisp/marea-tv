@@ -121,6 +121,14 @@
 /* Kategori satiri */
 .cat__name { flex: 1 1 auto; min-width: 0; font-size: 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cat__count { flex: 0 0 auto; font-size: 1.125rem; color: var(--text-mute); }
+/* Glifo del tema: se ve con el nombre, no lo sustituye (mando sin raton y
+   letras pequenas a 3 m de distancia). */
+.cat__glyph { flex: 0 0 auto; font-size: 1.375rem; line-height: 1; opacity: .8; }
+/* Fila que cambia de vista (Ver por pais, Carpetas del proveedor, Volver):
+   se lee como ficha, no como una categoria con canales. La flechita va en
+   el conteo, que ahi muestra cuantas filas va a abrir. */
+.cat--go .cat__name { color: var(--text-dim); }
+.cat--go .cat__count::after { content: "\203A"; }
 
 /* Kanal satiri */
 .ch__num {
@@ -140,6 +148,10 @@
 .ch__name { font-size: 1.5rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch__epg  { font-size: 1.125rem; color: var(--text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch__fav  { flex: 0 0 2rem; font-size: 1.5rem; color: var(--gold); text-align: center; }
+/* Bandera del canal: ⚠ sin senal (comprobado) o ×2 canal repetido.
+   Se ve sin leer el nombre: el aviso tiene que saltar a la vista. */
+.ch__flag  { flex: 0 0 auto; font-size: 1.25rem; color: var(--text-mute); text-align: center; }
+.ch__flag:empty { display: none; }
 
 /* ---------------- Poster izgara (Film / Dizi) ---------------- */
 .grid__item {
@@ -345,6 +357,9 @@ body.player-active .toast-wrap {
 }
 .badge--live { background: rgba(255,90,95,.2); color: #ff8b8f; }
 .badge--ok   { background: rgba(55,214,122,.16); color: #7ef0ab; }
+/* Kanal sin senal: mismo tono que el aviso del reproductor. */
+.badge--warn { background: rgba(255,176,32,.16); color: #ffc861; }
+.badge--mute { background: rgba(255,255,255,.08); color: var(--text-dim); }
 
 /* Ilerleme cubugu */
 .pbar { height: .4rem; background: rgba(255,255,255,.14); border-radius: .2rem; overflow: hidden; }

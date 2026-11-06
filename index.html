@@ -5,6 +5,68 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <title>Marea TV</title>
 
+    <!-- ==========================================================
+         Captura TEMPRANA de errores de arranque.
+         Los modulos se cargan antes de que js/app.js instale su
+         manejador: un fallo de carga (o una excepcion al cargar un
+         servicio) pasaria inadvertido y la app se queda en blanco.
+         Este bloque corre PRIMERO, no depende de nada de la app y
+         deja el rastro en localStorage para poder leerlo desde la
+         TV (Ajustes lo muestra).
+         ========================================================== -->
+    <script>
+    (function () {
+        'use strict';
+        var KEY = 'iptv.boot.errors';
+        var MAX = 60;
+
+        function add(entry) {
+            try {
+                var raw = window.localStorage.getItem(KEY);
+                var list = raw ? JSON.parse(raw) : [];
+                if (!list || !list.length) { list = []; }
+                list.push(String(entry));
+                while (list.length > MAX) { list.shift(); }
+                window.localStorage.setItem(KEY, JSON.stringify(list));
+            } catch (e) { /* sin espacio: no pasa nada */ }
+        }
+
+        /* Los errores de carga de un <script> no suben, pero si se
+           capturan en la fase de captura. */
+        window.addEventListener('error', function (ev) {
+            var t = ev.target;
+            if (t && t.tagName === 'SCRIPT') {
+                add('no se cargo: ' + (t.getAttribute('src') || '?'));
+                return;
+            }
+            var file = String(ev.filename || '').split('/').pop();
+            add('error: ' + (ev.message || '') + ' @ ' + file + ':' + (ev.lineno || 0));
+        }, true);
+
+        window.addEventListener('unhandledrejection', function (ev) {
+            var r = ev.reason;
+            var msg = (r && (r.message || r.code)) || String(r);
+            add('promesa sin manejar: ' + msg);
+        });
+
+        /* Al terminar de cargar los scripts, se revisa que esten TODOS.
+           Si falta alguno, la app queda a medias: se anota cual. */
+        function revisar() {
+            var need = ['Logger', 'Utils', 'Bus', 'Storage', 'Settings', 'Cache', 'Router',
+                        'Views', 'Profile', 'Profiles', 'Presets', 'Content', 'Catalog',
+                        'Health', 'Player', 'Xtream'];
+            var faltan = [];
+            for (var i = 0; i < need.length; i++) {
+                if (!window.App || !window.App[need[i]]) { faltan.push(need[i]); }
+            }
+            if (faltan.length) { add('faltan modulos: ' + faltan.join(', ')); }
+        }
+
+        if (document.readyState === 'complete') { setTimeout(revisar, 0); }
+        else { document.addEventListener('DOMContentLoaded', function () { setTimeout(revisar, 0); }, false); }
+    })();
+    </script>
+
     <!-- TV'de sayfa daima 1920x1080 mantiksal cozunurlukte render edilir.
          4K panellerde Tizen bu yuzeyi donanimsal olarak 3840x2160'a olceklerdir. -->
     <meta name="viewport" content="width=1920, initial-scale=1, user-scalable=no">
@@ -92,6 +154,8 @@
 <script src="services/xtream.js"></script>
 <script src="services/epg.js"></script>
 <script src="services/content.js"></script>
+<script src="services/catalog.js"></script>
+<script src="services/health.js"></script>
 <script src="services/favorites.js"></script>
 <script src="services/history.js"></script>
 <script src="services/backup.js"></script>

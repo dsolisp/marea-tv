@@ -174,7 +174,11 @@
             /* Ardindan TV'nin standart klasorleri */
             var roots = usb.concat([
                 { label: 'Descargas', root: 'downloads' },
-                { label: 'Documentos', root: 'documents' }
+                { label: 'Documentos', root: 'documents' },
+                /* Carpeta compartida de la TV: en estos televisores no hay
+                   "Descargas" ni "Documentos" como carpeta real, pero esta si
+                   existe y queda a mano (y se puede leer por SSH). */
+                { label: 'Compartida', root: 'file:///home/owner/share' }
             ]);
 
             var resolved = [];
