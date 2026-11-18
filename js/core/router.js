@@ -255,6 +255,9 @@
          */
         exitApp: function () {
             log.info('saliendo de la app');
+            if (App.Android && App.Android.available()) {
+                App.Android.exit(); return;
+            }
             try { App.Player.dispose(); } catch (e) { }
             try { App.Keys.unregister(); } catch (e2) { }
             try {

@@ -37,6 +37,18 @@
      * @returns {Promise<{text:string, status:number, url:string}>}
      */
     function once(url, opts) {
+        if (App.Android && App.Android.available()) {
+            var nativeRequest = App.Android.http(url, opts);
+            activeRequests.push(nativeRequest);
+            function remove() { var i = activeRequests.indexOf(nativeRequest); if (i >= 0) { activeRequests.splice(i, 1); } }
+            return nativeRequest.then(function (res) {
+                remove();
+                if (res.status >= 200 && res.status < 300) { return res; }
+                var code = (res.status === 401 || res.status === 403) ? App.ERR.AUTH
+                    : res.status === 404 ? App.ERR.NOT_FOUND : App.ERR.HTTP;
+                throw new App.AppError(code, 'HTTP ' + res.status, { status: res.status });
+            }, function (e) { remove(); throw e; });
+        }
         return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
             var settled = false;

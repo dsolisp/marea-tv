@@ -40,6 +40,16 @@
             }
         }
         var line = parts.join(' ');
+        if (App.Android && App.Android.available()) {
+            line = line.replace(/https?:\/\/[^\s]+/gi, '[address]');
+            if (App.Xtream && App.Xtream.isConfigured()) {
+                var credentials = App.Xtream.getConfig();
+                [credentials.username, credentials.password].forEach(function (secret) {
+                    if (secret) { line = line.split(secret).join('[redacted]'); }
+                });
+            }
+            line = line.replace(/(password|token|api[-_]?key)["':=\s]+[^,\s}]+/gi, '$1=[redacted]');
+        }
 
         buffer.push({ t: Date.now(), level: level, line: line });
         if (buffer.length > MAX_BUFFER) { buffer.shift(); }

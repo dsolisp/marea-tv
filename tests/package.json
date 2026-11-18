@@ -1,5 +1,13 @@
 {
   "dependencies": {
     "jsdom": "^31.0.0"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "c8": "^10.1.3"
+  },
+  "scripts": {
+    "verify": "node verify.js",
+    "coverage": "node verify.js --coverage"
   }
 }

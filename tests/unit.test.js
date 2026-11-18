@@ -111,6 +111,79 @@ function report(title, ok, extra) {
     await new Promise(r => setTimeout(r, 50));
     report('modal cancel closes', !App.UI.Modal.isOpen());
 
+    /* --- APERTURA: el porcentaje sale del trabajo medido, no del reloj ---
+       La barra miente si se mueve sola, y es inutil si no distingue
+       "bajando 4 MB" de "colgado". Se monta el molde de index.html a mano
+       para medir la cuenta sin red de por medio. */
+    const splashViejo = window.document.getElementById('splash');
+    if (splashViejo) { splashViejo.parentNode.removeChild(splashViejo); }
+    function molde() {
+        const d = window.document.createElement('div');
+        d.id = 'splash';
+        d.className = 'splash';
+        d.innerHTML = '<div class="splash__foot">' +
+            '<div class="splash__bar" id="splash-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+            '<i class="splash__fill" id="splash-fill"></i></div>' +
+            '<div class="splash__row"><span id="splash-step">Encendiendo</span><span id="splash-pct">0%</span></div></div>';
+        window.document.body.appendChild(d);
+        return d;
+    }
+    molde();
+    App.Splash.init({ seconds: 0 });
+    report('apertura: empieza en 0 %', App.Splash.percent() === 0, App.Splash.percent());
+
+    App.Splash.advance();                       /* entorno -> cuentas */
+    App.Splash.advance();                       /* cuentas -> canales */
+    App.Splash.bytes(500000, 1000000);
+    /* 6 + 6 + 78% de medio megabyte de uno = 51 */
+    report('apertura: medio mega de dos es el 51 %', App.Splash.percent() === 51,
+        App.Splash.percent() + ' %');
+    App.Splash.bytes(400000, 1000000);
+    report('apertura: el numero nunca baja', App.Splash.percent() === 51,
+        App.Splash.percent() + ' %');
+    App.Splash.bytes(1200000, 0);               /* gzip a trozos: sin Content-Length */
+    report('apertura: sin total no promete el final', App.Splash.percent() < 100,
+        App.Splash.percent() + ' %');
+    report('apertura: dice cuanto ha bajado', /MB/.test(App.Splash.label()),
+        App.Splash.label());
+    report('apertura: la barra pinta su ancho',
+        window.document.getElementById('splash-fill').style.width === App.Splash.percent() + '%',
+        window.document.getElementById('splash-fill').style.width);
+
+    App.Splash.stage('indice');
+    App.Splash.set(1);
+    App.Splash.done();
+    report('apertura: al terminar es 100 %', App.Splash.percent() === 100,
+        App.Splash.percent() + ' %');
+    report('apertura: ya terminada no tapa las teclas', App.Splash.visible() === false);
+    await new Promise(r => setTimeout(r, 700));
+    report('apertura: se borra del DOM (la foto devuelve ~8 MB de RAM)',
+        !window.document.getElementById('splash'));
+
+    /* El arranque parado tiene que decir por que esta parado */
+    molde();
+    App.Splash.init({ seconds: 0 });
+    App.Splash.stage('canales');
+    App.Splash.bytes(300000, 1000000);
+    App.Splash.fail('No se llegó al servidor');
+    report('apertura: el fallo se lee en la pantalla',
+        /No se llegó al servidor/.test(App.Splash.label()) && App.Splash.percent() === 35,
+        App.Splash.label() + ' | ' + App.Splash.percent() + ' %');
+    report('apertura: el fallo se marca en rojo',
+        window.document.getElementById('splash').classList.contains('is-error'));
+
+    /* Sin pantalla de apertura (otras pantallas, tests) nada de esto puede
+       romper el arranque: los llamados son inocuos. */
+    window.document.getElementById('splash').parentNode.removeChild(
+        window.document.getElementById('splash'));
+    App.Splash.init({ seconds: 0 });
+    App.Splash.stage('canales');
+    App.Splash.bytes(1, 2);
+    App.Splash.done();
+    report('apertura: sin el nodo en el DOM no rompe nada',
+        App.Splash.visible() === false && App.Splash.percent() === 0,
+        App.Splash.percent() + ' %');
+
     // --- XMLTV parser ---
     const now = Date.now();
     function xd(offsetMin) {
@@ -227,13 +300,19 @@ function report(title, ok, extra) {
 
     // --- MANTENER LA FLECHA: el mando de esta TV no tiene CH+/CH- ni numeros,
     //     asi que recorrer miles de canales tiene que acelerar solo.
+    // TOCAR RAPIDO NO ES MANTENER: el parte de la TV era "bajo canal a canal,
+    // rapido, y la lista da brincos". Un toque, una fila.
+    const taps = vl.getIndex();
+    for (let i = 0; i < 3; i++) { vl.onKey(K.DOWN); }
+    report('tres toques mueven tres filas', vl.getIndex() === taps + 3,
+        (vl.getIndex() - taps) + ' filas');
+
+    // Mantener el boton si acelera (evento .repeat del mando).
     const held = vl.getIndex();
-    vl.onKey(K.DOWN, { repeat: true });
-    vl.onKey(K.DOWN, { repeat: true });
-    vl.onKey(K.DOWN, { repeat: true });
-    report('mantener ▼ salta de pantalla', vl.getIndex() >= held + 20,
-        (vl.getIndex() - held) + ' filas en 3 toques');
-    // Soltar mas de 350 ms y volver a un toque: paso fino otra vez.
+    for (let i = 0; i < 14; i++) { vl.onKey(K.DOWN, { repeat: true }); }
+    report('mantener ▼ acelera mas que un toque por evento', vl.getIndex() - held > 14,
+        (vl.getIndex() - held) + ' filas en 14 eventos mantenidos');
+    // Soltar y volver a un toque: paso fino otra vez.
     await new Promise(r => setTimeout(r, 400));
     const fine = vl.getIndex();
     vl.onKey(K.DOWN);
@@ -252,6 +331,22 @@ function report(title, ok, extra) {
         mk.length === 3 && mk[0].letter === '#' && mk[0].index === 0 &&
         mk[1].letter === 'e' && mk[1].index === 1 && mk[2].letter === 'k' && mk[2].index === 3,
         mk.map(m => m.letter + ':' + m.index).join(' '));
+    /* --- ORDEN SIN ACENTOS (services/catalog.js) ---
+       La tira A-Z y el recorrido del catalogo caen en la letra que sale del
+       mismo criterio: con tildes espanolas, «Ámbar» es la A, no la M. */
+    const tildadas = [{ name: 'Ámbar', key: 'movie:1' }, { name: 'Zona 5', key: 'movie:2' },
+                      { name: 'Élite 2', key: 'series:3' }, { name: 'Élite 10', key: 'series:4' }]
+        .map(o => (o.__sk = undefined, o));
+    report('sortByName pliega las tildes y ordena A-Z natural',
+        App.Catalog.sortByName(tildadas).map(o => o.name).join('|') ===
+        'Ámbar|Élite 2|Élite 10|Zona 5',
+        tildadas.map(o => o.name).join('|'));
+    report('la letra de un nombre con tilde es su primera letra',
+        App.Catalog.letterOfItem({ name: 'Ámbar' }) === 'a' &&
+        App.Catalog.letterOfItem({ name: 'Único' }) === 'u',
+        App.Catalog.letterOfItem({ name: 'Ámbar' }) + ' | ' +
+        App.Catalog.letterOfItem({ name: 'Único' }));
+
     /* --- DUPLICADOS: dos canales con el mismo nombre son el mismo canal --- */
     const dupKey = App.Catalog._dupKey;
     report('dupKey normaliza el nombre del canal',
@@ -287,6 +382,41 @@ function report(title, ok, extra) {
     report('cleanFolder no inventa: un nombre limpio sigue limpio',
         clean('CLARO TV') === 'CLARO TV' && clean('') === '');
 
+    /* El orden del proveedor no se lee: carpetas y temas se muestran A-Z
+       natural (4K antes que 60 FPS, 2025 antes que 2026). */
+    const foldersOf = App.Catalog.folderRowsOf;
+    const frows = foldersOf([
+        { id: 'z', name: 'TERROR', count: 5 },
+        { id: 'a', name: '& ACCION +3Mbps', count: 9 },
+        { id: 'e26', name: 'ESTRENOS 2026', count: 2 },
+        { id: 'e25', name: 'ESTRENOS 2025', count: 3 },
+        { id: 'k4', name: '4K', count: 7 },
+        { id: 'f60', name: '60 FPS', count: 4 }
+    ]);
+    report('folderRowsOf ordena A-Z natural el nombre limpio',
+        frows.map(r => r.name).join('|') === '4K|60 FPS|ACCION|ESTRENOS 2025|ESTRENOS 2026|TERROR',
+        frows.map(r => r.name).join('|'));
+    const fpin = foldersOf([
+        { id: '__all__', name: 'Todas las películas', count: 99 },
+        { id: 'z', name: 'TERROR', count: 5 },
+        { id: 'a', name: 'ACCION', count: 9 }
+    ], '__all__');
+    report('folderRowsOf deja «Todas» arriba, fuera del orden',
+        fpin[0].id === '__all__' && fpin[1].name === 'ACCION' && fpin[2].name === 'TERROR',
+        fpin.map(r => r.id).join(','));
+    const famRowsOf = App.Catalog._famRows;
+    const famTbl = [
+        { id: 'terror', name: 'Terror', glyph: '' },
+        { id: 'accion', name: 'Acción', glyph: '' },
+        { id: 'pais', name: 'Por país', glyph: '' }
+    ];
+    const famIdx = { famOrder: { terror: ['b'], accion: ['a'] },
+                     famCounts: { terror: 1, accion: 2 } };
+    const trows = famRowsOf(famIdx, famTbl);
+    report('famRows: los temas se leen A-Z, no en orden de tabla',
+        trows.map(r => r.name).join('|') === 'Acción|Terror',
+        trows.map(r => r.name).join('|'));
+
     const fam = App.Catalog.familyOf;
     report('familyOf agrupa los bloques de deporte',
         fam('& UEFA EURO QUALIFIERS') === 'deportes' &&
@@ -316,6 +446,137 @@ function report(title, ok, extra) {
         JSON.stringify(pais('CLARO TV')));
     report('sin índice no hay filas de tema',
         App.Catalog.families() === null && App.Catalog.countries() === null);
+
+    // --- TEMAS DE PELICULAS Y SERIES (mismo motor, tablas propias) ---
+    const vfam = App.Catalog._vodFamilyOf;
+    report('vodFamilyOf agrupa los géneros del proveedor',
+        vfam('ESTRENOS 2026 FHD') === 'estrenos' &&
+        vfam('& ACCION +3Mbps') === 'accion' &&
+        vfam('ACCIÓN') === 'accion' &&
+        vfam('TERROR') === 'terror' &&
+        vfam('P+ COMEDIA HD') === 'comedia' &&
+        vfam('CIENCIA FICCION') === 'scifi', vfam('ACCIÓN'));
+    report('vodFamilyOf: país/idioma y lo desconocido',
+        vfam('LATINO') === 'pais' && vfam('ESPAÑA') === 'pais' &&
+        vfam('Film Kategori 6') === 'otro', vfam('ESPAÑA'));
+    const sfam = App.Catalog._seriesFamilyOf;
+    report('seriesFamilyOf agrupa formato y plataforma',
+        sfam('NETFLIX') === 'plataforma' &&
+        sfam('NOVELAS TURCAS') === 'novelas' &&
+        sfam('K-DRAMA') === 'novelas' &&
+        sfam('ANIMES') === 'anim' &&
+        sfam('Dizi Kategori 4') === 'otro', sfam('K-DRAMA'));
+
+    /* El núcleo del índice es el mismo para las tres secciones: orden A-Z,
+       conteos por carpeta, mezcla de temas sin repetir el mismo id. */
+    const idxOf = App.Catalog._indexList;
+    const vidx = idxOf([
+        { key: 'movie:1', id: 1, name: 'Film B', categoryId: 'a' },
+        { key: 'movie:2', id: 2, name: 'Film A', categoryId: 'a' },
+        { key: 'movie:1', id: 1, name: 'Film B', categoryId: 'b' },
+        { key: 'movie:3', id: 3, name: 'Film A', categoryId: 'c' }
+    ], [
+        { id: 'a', name: 'ACCION' }, { id: 'b', name: 'AVENTURA' }, { id: 'c', name: 'TERROR' }
+    ], vfam);
+    report('indexList ordena A-Z la lista completa',
+        vidx.all.map(x => x.key).join(',') === 'movie:2,movie:3,movie:1,movie:1',
+        vidx.all.map(x => x.key).join(','));
+    report('indexList: la vista sin repetidos conserva el orden A-Z',
+        vidx.unique.map(x => x.key).join(',') === 'movie:2,movie:3,movie:1',
+        vidx.unique.map(x => x.key).join(','));
+    report('indexList cuenta por carpeta y deduplica por id',
+        vidx.total === 4 && vidx.unique.length === 3 &&
+        vidx.counts.a === 2 && vidx.counts.b === 1 && vidx.counts.c === 1,
+        vidx.total + '/' + vidx.unique.length);
+    report('indexList: el tema mezcla carpetas y cuenta elementos reales',
+        vidx.famCounts.accion === 2 && vidx.famCounts.terror === 1,
+        JSON.stringify(vidx.famCounts));
+    report('indexList: mismo nombre con distinto id se marca, no se esconde',
+        vidx.dupIds['3'] === true && !vidx.dupIds['2'] &&
+        vidx.unique.filter(x => x.name === 'Film A').length === 2,
+        JSON.stringify(vidx.dupIds));
+    const badIdx = idxOf([
+        { key: 'movie:1', id: 1, name: 'Film B', categoryId: 'a' }
+    ], [{ id: 'x', name: 'ACCION' }, { id: 'y', name: 'TERROR' }], vfam);
+    report('indexList: carpetas que no coinciden desactivan el atajo',
+        badIdx.byCatUsable === false && badIdx.famOrder === null);
+
+    /* --- FACETAS: los filtros de verdad, leidos del nombre de carpeta --- */
+    const facetsOf = App.Catalog._facetsOfName;
+    report('facetsOfName lee plataforma, calidad e idioma de un nombre real',
+        JSON.stringify(facetsOf('P+ NETFLIX 4K LATINO')) ===
+            JSON.stringify({ plataforma: 'netflix', calidad: '4k', idioma: 'latino' }),
+        JSON.stringify(facetsOf('P+ NETFLIX 4K LATINO')));
+    report('facetsOfName: FHD no se lee como HD, y UHD/4K van al mismo cubo',
+        facetsOf('SERIES FHD/HD').calidad === 'fhd' &&
+        facetsOf('PELICULAS UHD').calidad === '4k' &&
+        facetsOf('PELICULAS (4K)').calidad === '4k' &&
+        facetsOf('CLASICO SD').calidad === 'sd', facetsOf('SERIES FHD/HD').calidad);
+    report('facetsOfName: la calidad vive en el nombre crudo, no en el limpio',
+        facetsOf('& DEPORTES +3Mbps').calidad === '' &&
+        facetsOf('P+ CINE FHD').calidad === 'fhd', JSON.stringify(facetsOf('& DEPORTES +3Mbps')));
+    report('facetsOfName: sin pista no hay faceta',
+        facetsOf('Kategori 6').plataforma === '' && facetsOf('MEXICO').idioma === '',
+        JSON.stringify(facetsOf('Kategori 6')));
+    report('facetsOfName: cada plataforma se queda la suya',
+        facetsOf('DISNEY').plataforma === 'disney' &&
+        facetsOf('AMAZON PRIME FHD').plataforma === 'prime' &&
+        facetsOf('STARZ PACK').plataforma === 'starz', facetsOf('AMAZON PRIME FHD').plataforma);
+
+    const groupsOf = App.Catalog._facetGroupsOf;
+    const filtOf = App.Catalog._filterByFacets;
+    const fidx = idxOf([
+        { key: 'series:1', id: 1, name: 'Serie Uno', categoryId: 'n1' },
+        { key: 'series:2', id: 2, name: 'Serie Dos', categoryId: 'h1' },
+        { key: 'series:3', id: 3, name: 'Serie Tres', categoryId: 'n1' }
+    ], [
+        { id: 'n1', name: 'NETFLIX 4K' }, { id: 'h1', name: 'HBO' }
+    ], sfam);
+    const fgroups = groupsOf(fidx, fidx.all);
+    report('facetGroupsOf: los conteos salen de la lista que se esta viendo',
+        fgroups.length === 1 && fgroups[0].id === 'plataforma' &&
+        fgroups[0].values[0].label === 'Netflix' && fgroups[0].values[0].count === 2 &&
+        fgroups[0].values[1].label === 'HBO' && fgroups[0].values[1].count === 1,
+        JSON.stringify(fgroups[0] && fgroups[0].values));
+    report('facetGroupsOf: un grupo con un solo valor no se muestra (no filtra nada)',
+        groupsOf(fidx, fidx.all.filter(x => x.categoryId === 'n1')).length === 0,
+        JSON.stringify(groupsOf(fidx, fidx.byCat.n1).map(g => g.id)));
+    report('filterByFacets: un valor por grupo, y sin seleccion no se copia la lista',
+        filtOf(fidx, fidx.all, { plataforma: 'netflix' }).length === 2 &&
+        filtOf(fidx, fidx.all, { plataforma: 'hbo' }).length === 1 &&
+        filtOf(fidx, fidx.all, { plataforma: '', calidad: '' }).length === 3,
+        filtOf(fidx, fidx.all, { plataforma: 'netflix' }).length + '');
+    report('facetLabels: el titulo dice lo que se esta viendo',
+        App.Catalog._facetLabels({ plataforma: 'netflix', calidad: '4k' }).join(' | ') ===
+            'Netflix | 4K / UHD' && App.Catalog._facetLabels({}).length === 0,
+        App.Catalog._facetLabels({ plataforma: 'netflix', calidad: '4k' }).join(' | '));
+    report('los grupos que ofrece el panel son plataforma, calidad e idioma',
+        App.Catalog.facetGroupIds.join(',') === 'plataforma,calidad,idioma',
+        App.Catalog.facetGroupIds.join(','));
+    report('sin indice no hay facetas que ofrecer',
+        App.Catalog.facets().length === 0 && App.Catalog.vod.facets([]).length === 0 &&
+        App.Catalog.facetOf('n1') === null);
+
+    /* «Seguir viendo» sin índice: el historial se devuelve tal cual y en
+       series se agrupa por serie (el historial guarda episodios). */
+    const resumeM = App.Catalog.vod.resumeItems();
+    report('seguir viendo películas sin índice usa el historial',
+        resumeM.length === 1 && resumeM[0].key === 'movie:9',
+        resumeM.length + ' registros');
+    App.History.push({ key: 'episode:81', type: 'episode', id: 81, name: 'Bolum 1',
+                       seriesId: 'sx', seriesName: 'Dizi X' });
+    App.History.push({ key: 'episode:82', type: 'episode', id: 82, name: 'Bolum 2',
+                       seriesId: 'sx', seriesName: 'Dizi X' });
+    App.History.push({ key: 'episode:83', type: 'episode', id: 83, name: 'Bolum 1',
+                       seriesId: 'sy', seriesName: 'Dizi Y' });
+    const resumeS = App.Catalog.series.resumeItems();
+    report('seguir viendo series agrupa por serie, la más reciente primero',
+        resumeS.length === 2 && resumeS[0].key === 'series:sy' &&
+        resumeS[0].name === 'Dizi Y' && resumeS[1].key === 'series:sx',
+        resumeS.map(x => x.key).join(','));
+    App.History.remove('episode:81');
+    App.History.remove('episode:82');
+    App.History.remove('episode:83');
 
     // --- MODAL ODAK GORUNURLUGU (gercek TV'de bulunan hata) ---
     // Odak stili CSS'te [data-focusable].is-focused olarak taniml; modal ogeleri
@@ -404,6 +665,49 @@ function report(title, ok, extra) {
             App.Health.state(778) === null, String(App.Health.state(778)));
         if (previo) { App.Storage.set(KEY, previo); } else { App.Storage.remove(KEY); }
         window.eval(code);                                  // dejar el modulo como estaba
+    }
+
+    // --- Capa de video: el fondo del <html> tapa el video nativo ---
+    // En Android (SurfaceView detras de la pagina) y en Tizen (AVPlay) el
+    // video se dibuja DEBAJO del documento. El fondo de <html> cubre todo el
+    // viewport, asi que con 'player-active' solo en <body> la pantalla quedaba
+    // oscura con audio y segundos avanzando.
+    {
+        App.Utils.playerSurface(true);
+        report('playerSurface vuelve transparente tambien el elemento raiz',
+            window.document.documentElement.classList.contains('player-active') &&
+            window.document.body.classList.contains('player-active'));
+        App.Utils.playerSurface(false);
+        report('playerSurface apaga la capa al terminar',
+            !window.document.documentElement.classList.contains('player-active') &&
+            !window.document.body.classList.contains('player-active'));
+        const theme = fs.readFileSync(path.join(APP, 'css/theme.css'), 'utf8');
+        report('theme.css declara el fondo del raiz transparente',
+            /html\.player-active\s*\{[^}]*background:\s*transparent/.test(theme));
+        const players = ['player/android.js', 'player/avplay.js', 'player/html5.js', 'player/mse.js'];
+        const stale = players.filter(f => /document\.body\.classList\.(add|remove)\('player-active'\)/
+            .test(fs.readFileSync(path.join(APP, f), 'utf8')));
+        report('ningun motor pinta la clase solo en body', stale.length === 0, stale.join(' | '));
+    }
+
+    // --- Guardia de copia: una traduccion no puede meterse dentro de una URL ---
+    // Paso de verdad: al pasar la app al espanol, 'platform.version' quedo como
+    // 'platform.versión' y el panel de informacion dejo de mostrar la version de
+    // Tizen SIN avisar, porque toda esa lectura va dentro de try/catch.
+    {
+        const dirs = ['js', 'services', 'player', 'views'];
+        const walk = d => fs.readdirSync(d, { withFileTypes: true })
+            .flatMap(e => e.isDirectory() ? walk(path.join(d, e.name))
+                : e.name.endsWith('.js') ? [path.join(d, e.name)] : []);
+        const bad = [];
+        for (const file of dirs.flatMap(d => walk(path.join(APP, d)))) {
+            const src = fs.readFileSync(file, 'utf8');
+            const urls = src.match(/['"]\s*https?:\/\/[^'"\n]*['"]/g) || [];
+            for (const u of urls) {
+                if (/[^\x00-\x7F]/.test(u)) { bad.push(path.relative(APP, file) + ': ' + u.trim()); }
+            }
+        }
+        report('ninguna URL lleva acentos de la traduccion', bad.length === 0, bad.slice(0, 3).join(' | '));
     }
 
     console.log('\n--- collected errors (' + errors.length + ') ---');

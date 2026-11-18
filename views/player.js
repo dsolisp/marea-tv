@@ -61,6 +61,7 @@
         var errorButtons = [];
         var destroyed = false;
         var currentItem = null;
+        var zapping = false;   /* salto de canal en curso: el cartel es de carga, no de pausa */
         var returnTo = null;
 
         /* Sarma zinciri: ard arda basislarda adim buyur, tek seek yap */
@@ -523,7 +524,7 @@
             if (destroyed) { return; }
             subWatch.gotAny = true;
             if (subWatch.timer) { clearTimeout(subWatch.timer); subWatch.timer = null; }
-            showSubtitle(d.text, d.duration);
+            showSubtitle(d.text, d.duration, App.Player.engineName() === 'android');
         }
 
         /** Altyazi acildiktan sonra metin gelmezse aciklayici uyari goster */
@@ -671,14 +672,15 @@
             if (destroyed) { return; }
             switch (d.state) {
                 case App.Player.STATE.LOADING:
-                    showBuffering('Abriendo transmisión...');
+                    showBuffering(zapping ? 'Cambiando de canal...' : 'Abriendo transmisión...');
                     showOsd(true);
                     break;
                 case App.Player.STATE.BUFFERING:
                     if (App.Player.isSeeking()) { showBuffering('Cargando...', true); }
-                    else { showBuffering('Cargando el búfer...'); }
+                    else { showBuffering(zapping ? 'Cambiando de canal...' : 'Cargando el búfer...'); }
                     break;
                 case App.Player.STATE.PLAYING:
+                    zapping = false;
                     clearState();
                     showOsd();
                     break;
@@ -726,6 +728,7 @@
 
         function onItem(d) {
             if (destroyed) { return; }
+            zapping = false;
             /* Ayni icerik kurtarma icin yeniden acildiysa indirilen altyazi
                ve kapatilan oneriler korunur */
             var again = !!(d.retry && currentItem && d.item && currentItem.key === d.item.key);
@@ -789,6 +792,7 @@
 
         function onError(d) {
             if (destroyed) { return; }
+            zapping = false;
             log.error('fallo de reproducción', d.code, d.detail);
             hideNextUp();
             hideIntro();
@@ -834,7 +838,16 @@
         }
 
         function zap(delta) {
-            if (!App.Player.getContext().items.length) { return; }
+            var ctx = App.Player.getContext();
+            if (!ctx.items.length) { return; }
+            /* El prepare puede tardar: el nombre del canal nuevo se pinta
+               ya para que el salto se vea inmediato, no al terminar. */
+            var n = ctx.items.length;
+            var next = ctx.index + delta;
+            if (next < 0) { next = n - 1; }
+            if (next >= n) { next = 0; }
+            zapping = true;
+            fillItemInfo(ctx.items[next]);
             showBuffering(App.Player.isLive() ? 'Cambiando de canal...' : 'Abriendo...');
             showOsd();
             App.Player.zap(delta);
@@ -879,7 +892,10 @@
                 defaultIndex: defaultIndex
             }).then(function (idx) {
                 if (idx === undefined) { return; }
-                if (App.Player.selectTrack('AUDIO', idx)) {
+                var item = App.Player.getItem();
+                return Promise.resolve(App.Player.selectTrack('AUDIO', idx)).then(function (ok) {
+                if (destroyed || App.Player.getItem() !== item) { return; }
+                if (ok) {
                     /* Secilen DILI hatirla: sonraki bolum/filmde otomatik uygulanir.
                        (Indeks degil dil kaydedilir; indeks her dosyada degisir.) */
                     var picked = null;
@@ -893,6 +909,7 @@
                 } else {
                     App.UI.Toast.error('No se pudo cambiar la pista de audio');
                 }
+                });
             });
         }
 
@@ -993,16 +1010,17 @@
                     return;
                 }
 
-                /* Gomulu parca secildi -> indirilen altyaziyi birak */
-                App.Subtitles.clear();
-
+                var item = App.Player.getItem();
                 var picked = null;
                 for (var k = 0; k < tracks.length; k++) {
                     if (tracks[k].index === idx) { picked = tracks[k]; }
                 }
 
+                return Promise.resolve(App.Player.selectTrack('TEXT', idx)).then(function (ok) {
+                if (destroyed || App.Player.getItem() !== item) { return; }
+                if (!ok) { App.UI.Toast.error('No se pudo cambiar la pista de subtítulos'); return; }
+                App.Subtitles.clear();
                 App.Player.setSubtitleHidden(false);
-                App.Player.selectTrack('TEXT', idx);
                 /* Bazi firmware'ler parca secimi sonrasi sessiz bayragini geri
                    aciyor; guvenlik icin tekrar kapatiyoruz. */
                 App.Player.setSubtitleHidden(false);
@@ -1012,6 +1030,7 @@
                 App.UI.Toast.success('Subtítulos:  ' +
                     U.langName(picked && picked.language, 'activados') +
                     '  (se usará también en los próximos episodios)');
+                });
             });
         }
 
@@ -1031,11 +1050,11 @@
 
             if (!App.OpenSubtitles.isConfigured()) {
                 App.UI.Modal.alert('El servicio de subtítulos no está configurado',
-                    'Esta función es GRATIS; solo necesitas una clave de API, UNA SOLA VEZ\n\n' +
-                    'tienes que entrar. El servicio (OpenSubtitles) no acepta\n' +
-                    'y la cuota se anota al dueño de la key, por eso la key\n' +
-                    'No viene incluida en la app.\n\n\n\n' +
-                    'Como obtenerla (~3 minutos):\n\n' +
+                    'Esta función es gratis. Solo hace falta una clave de API, UNA SOLA VEZ.\n\n' +
+                    'El servicio (OpenSubtitles) pide que cada app use su propia clave\n' +
+                    'y la cuota queda a nombre de quien la creó. Por eso la clave\n' +
+                    'no viene incluida en la app.\n\n\n\n' +
+                    'Cómo obtenerla (~3 minutos):\n\n' +
                     '1. Crea una cuenta gratis en opensubtitles.com\n' +
                     '2. Mi cuenta > API Consumers > New Consumer\n\n' +
                     '3. Pega la API Key que aparece en Ajustes > Servicio de subtítulos\n\n' +
@@ -1593,9 +1612,10 @@
 
                 App.Player.stop();
                 App.Subtitles.clear();
-                document.body.classList.remove('player-active');
+                App.Utils.playerSurface(false);
                 errorButtons = [];
                 currentItem = null;
+                zapping = false;
             }
         };
     };

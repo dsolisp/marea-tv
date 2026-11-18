@@ -139,10 +139,15 @@
         /**
          * @param {string|number} categoryId  bos birakilirsa TUM kanallar
          */
-        getLiveStreams: function (categoryId, force) {
+        /**
+         * @param {object} [reqOpts] se pasa tal cual al HTTP: sirve para
+         *        `onProgress(loadedBytes, totalBytes)` y pintar el avance real
+         *        de una lista que puede pesar varios megas.
+         */
+        getLiveStreams: function (categoryId, force, reqOpts) {
             var key = App.Profile.key('live.streams.' + (categoryId || 'all'));
             return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, function () {
-                return call('get_live_streams', categoryId ? { category_id: categoryId } : null)
+                return call('get_live_streams', categoryId ? { category_id: categoryId } : null, reqOpts)
                     .then(function (raw) { return normalizeLive(raw); });
             }, { force: force, persist: true });
         },

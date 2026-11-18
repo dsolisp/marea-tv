@@ -86,6 +86,7 @@
     }
 
     function readFile() {
+        if (App.Android && App.Android.available()) { return Promise.resolve(''); }
         return readViaXhr().then(function (text) {
             return text || readViaFs();
         });

@@ -8,10 +8,11 @@
        App.Content.getLiveChannels(categoryId)
        App.Content.streamUrl(item)
 
-   Los canales en vivo salen de App.Catalog, el indice local que se arma
-   con UNA sola peticion de toda la lista: cambiar de carpeta deja de ser
-   una peticion de red y el orden pasa a ser A-Z en vez del orden del
-   servidor. Si el indice no se puede armar, se vuelve al camino viejo.
+   Los canales en vivo, las peliculas y las series salen de App.Catalog,
+   el indice local que se arma con UNA sola peticion de toda la lista:
+   cambiar de carpeta deja de ser una peticion de red y el orden pasa a
+   ser A-Z en vez del orden del servidor. Si el indice no se puede armar,
+   se vuelve al camino viejo (una peticion por carpeta).
 
    La unica fuente es Xtream Codes (live, peliculas y series).
    ============================================================ */
@@ -109,21 +110,49 @@
 
         /* ==================== PELICULAS ==================== */
 
+        /**
+         * Carpetas del proveedor con su conteo real cuando el indice local
+         * ya esta armado (mismo modelo que el en vivo).
+         */
         getMovieCategories: function (force) {
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             return App.Xtream.getVodCategories(force).then(function (cats) {
-                return [{ id: ALL_ID, name: 'Todas las películas' }].concat(cats);
+                var rows = [];
+                for (var i = 0; i < cats.length; i++) {
+                    rows.push({
+                        id: cats[i].id,
+                        name: cats[i].name,
+                        count: App.Catalog.vod.countOf(cats[i].id)
+                    });
+                }
+                return [{ id: ALL_ID, name: 'Todas las películas',
+                           count: App.Catalog.vod.countOf(ALL_ID) }].concat(rows);
             });
         },
 
+        /**
+         * Peliculas de una carpeta (o de una vista 'fam:'/'pais:'). Primero
+         * contesta el indice local; si no existe, se arma con UNA peticion
+         * de toda la lista. Si armarlo falla, se pide solo esa carpeta para
+         * no dejar la pantalla vacia (el camino de siempre).
+         */
         getMovies: function (categoryId, force) {
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
-            return App.Xtream.getVodStreams(cid, force);
+            var indexed = force ? null : App.Catalog.vod.itemsOf(cid);
+            if (indexed) { return Promise.resolve(indexed); }
+
+            return App.Catalog.vod.build(force).then(function () {
+                var list = App.Catalog.vod.itemsOf(cid);
+                return list || App.Xtream.getVodStreams(cid, force);
+            }, function (err) {
+                if (cid) { return App.Xtream.getVodStreams(cid, force); }
+                throw err;
+            });
         },
 
         getMovieInfo: function (item) {
@@ -137,7 +166,16 @@
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             return App.Xtream.getSeriesCategories(force).then(function (cats) {
-                return [{ id: ALL_ID, name: 'Todas las series' }].concat(cats);
+                var rows = [];
+                for (var i = 0; i < cats.length; i++) {
+                    rows.push({
+                        id: cats[i].id,
+                        name: cats[i].name,
+                        count: App.Catalog.series.countOf(cats[i].id)
+                    });
+                }
+                return [{ id: ALL_ID, name: 'Todas las series',
+                           count: App.Catalog.series.countOf(ALL_ID) }].concat(rows);
             });
         },
 
@@ -146,7 +184,16 @@
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
-            return App.Xtream.getSeries(cid, force);
+            var indexed = force ? null : App.Catalog.series.itemsOf(cid);
+            if (indexed) { return Promise.resolve(indexed); }
+
+            return App.Catalog.series.build(force).then(function () {
+                var list = App.Catalog.series.itemsOf(cid);
+                return list || App.Xtream.getSeries(cid, force);
+            }, function (err) {
+                if (cid) { return App.Xtream.getSeries(cid, force); }
+                throw err;
+            });
         },
 
         getSeriesInfo: function (seriesId) {

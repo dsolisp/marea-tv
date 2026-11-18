@@ -38,7 +38,12 @@
         autoLoadCachedSubtitle: true,  /* daha once indirilmis altyaziyi otomatik yukle */
 
         /* --- Arayuz --- */
-        splashSeconds: 10,         /* acilis gorseli kac saniye kalsin (0 = kapali) */
+        /* Cuanto TIEMPO MINIMO se ve la imagen de apertura. Ya no es una
+           cuenta atras: la pantalla se quita cuando el arranque termina, y
+             - 0 la apaga del todo,
+             - y el valor solo evita que parpadee en una TV rapida (tope 3 s).
+           Lo que tarda de verdad es lo que baje del proveedor. */
+        splashSeconds: 3,
         startupView: 'home',       /* home | live  (acilista hangi ekran) */
         resumeLastChannel: false,  /* acilista son kanali otomatik ac */
 

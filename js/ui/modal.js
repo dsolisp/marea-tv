@@ -66,6 +66,7 @@
     function close(result) {
         if (!currentState) { return; }
         var res = currentState.resolve;
+        if (currentState.field) { currentState.field.stopEdit(); }
         currentState = null;
         backdrop.classList.add('hidden');
         U.empty(backdrop);
@@ -91,7 +92,11 @@
             if (cfg.message) { box.appendChild(U.el('div', 'modal__msg', cfg.message)); }
 
             var items = [];
-            var countEl = null;
+            var countEl = null, field = null;
+            if (cfg.field) {
+                field = App.UI.Field.create(cfg.field);
+                box.appendChild(field.root); items.push(field.box);
+            }
 
             if (cfg.options) {
                 /* Dikey secim listesi */
@@ -138,7 +143,8 @@
                 items: items,
                 index: U.clamp(cfg.defaultIndex || 0, 0, Math.max(0, items.length - 1)),
                 resolve: resolve,
-                horizontal: !cfg.options,     /* butonlar yatay, secenekler dikey */
+                field: field, copy: cfg.copy,
+                horizontal: !cfg.options && !cfg.field,     /* butonlar yatay, secenekler dikey */
                 cancelValue: cfg.cancelValue,
                 countEl: countEl,
                 optionCount: cfg.options ? cfg.options.length : 0
@@ -208,6 +214,18 @@
             });
         },
 
+        promptText: function (title, message, opts) {
+            opts = opts || {};
+            var buttons = [];
+            if (opts.copy) { buttons.push({ text: 'Copiar texto', value: 'copy', className: 'btn--primary' }); }
+            buttons.push({ text: opts.readOnly ? 'Listo' : 'Restaurar', value: 'text', className: 'btn--primary' });
+            buttons.push({ text: 'Cancelar', value: undefined });
+            return open({ title: title, message: message,
+                field: { label: 'Copia JSON', value: opts.value || '', multiline: true, readOnly: !!opts.readOnly,
+                    maxLength: 16 * 1024 * 1024, hint: 'OK para seleccionar o editar. Atrás cierra el teclado.' },
+                copy: opts.copy, buttons: buttons, cancelValue: undefined });
+        },
+
         close: close,
 
         /** app.js tarafindan cagrilir. @returns {boolean} tus tuketildi mi */
@@ -233,7 +251,14 @@
                 case KEY.ENTER:
                 case KEY.PLAY_PAUSE:
                     var el = s.items[s.index];
-                    close(el ? el.__value : undefined);
+                    if (el && el.__field) { el.__field.startEdit(); return true; }
+                    if (el && el.__value === 'copy' && s.copy && s.field) {
+                        Promise.resolve(s.copy(s.field.getValue())).then(function (ok) {
+                            if (ok !== false) { App.UI.Toast.info('Texto copiado. Incluye contraseñas sin cifrar.'); }
+                            else { App.UI.Toast.error('No se pudo copiar el texto.'); }
+                        }); return true;
+                    }
+                    close(el && el.__value === 'text' && s.field ? s.field.getValue() : el ? el.__value : undefined);
                     return true;
 
                 case KEY.BACK:

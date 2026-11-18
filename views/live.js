@@ -44,9 +44,12 @@
         var azOpen = false;
         var azFirstRowY = 0;         /* altura de la primera fila de la tira */
         var destroyed = false;
+        var fSel = {};            /* facetas elegidas: { calidad:'hd', ... } */
+        var sheetHost = null;     /* columna donde vive el panel de filtros */
 
         var K_LAST_CAT = 'live.lastCategory';
         var K_CAT_MODE = 'live.catMode';
+        var K_FACETS = 'live.facets';
         var RESUME_ID = '__resume__';
         var GO_PAIS = '__go_paises__';
         var GO_CARP = '__go_carpetas__';
@@ -413,19 +416,12 @@
         }
 
         function folderRows() {
-            var rows = shortcuts()
-                .concat([goRow(BACK_TEMAS, 'Volver a temas', '↩', '', 'themes')]);
-            for (var i = 0; i < rawCats.length; i++) {
-                rows.push({
-                    id: rawCats[i].id,
-                    /* El nombre crudo se muestra SIN adornos (&, P+, VIP |,
-                       FHD/HD, +3Mbps): identifican calidad, no contenido. */
-                    name: App.Catalog.cleanFolder(rawCats[i].name),
-                    glyph: '',
-                    count: rawCats[i].count
-                });
-            }
-            return rows;
+            /* El orden del proveedor no se lee: A-Z natural sobre el nombre
+               limpio (sin &, P+, VIP |, FHD/HD, +3Mbps: identifican calidad,
+               no contenido). «Todos los canales» queda arriba, fijo. */
+            return shortcuts()
+                .concat([goRow(BACK_TEMAS, 'Volver a temas', '↩', '', 'themes')])
+                .concat(App.Catalog.folderRowsOf(rawCats, App.Content.ALL_ID));
         }
 
         function buildCategoryRows(cats) {
@@ -459,6 +455,7 @@
 
         function loadCategories() {
             catMode = App.Storage.get(K_CAT_MODE, 'themes');
+            fSel = App.Storage.get(K_FACETS, {}) || {};
             /* El indice se arma con UNA peticion de toda la lista. Si el
                servidor esta lento o la cuenta no contesta, la pantalla abre
                igual: carpetas sin conteo y canales pedidos por red al entrar
@@ -586,9 +583,12 @@
 
             var cur = chList && chList.getItem();
             var curIdx = chList ? chList.getIndex() : 0;
+            /* Primero las facetas (calidad e idioma las dice el nombre de la
+               carpeta), despues el texto y lo que esconden los ajustes. */
+            var narrowed = App.UI.Filters.narrow(App.Catalog, allChannels, fSel);
             channels = [];
-            for (var i = 0; i < allChannels.length; i++) {
-                var it = allChannels[i];
+            for (var i = 0; i < narrowed.length; i++) {
+                var it = narrowed[i];
                 if (q && U.normalize(it.name).indexOf(q) === -1) { continue; }
                 /* Los ajustes de esconder solo apartan lo que se sabe de
                    verdad: un canal comprobado sin señal y una copia con
@@ -612,10 +612,14 @@
                 }
             }
 
+            var byFacets = narrowed !== allChannels;
+
             chList.setItems(channels, {
                 index: keepIdx,
-                emptyText: q ? ('"' + raw + '" no tiene canales') : 'No hay canales en esta categoría',
-                emptyIcon: q ? '🔍' : '📭'
+                emptyText: q ? ('"' + raw + '" no tiene canales')
+                             : (byFacets ? 'Ningún canal cumple el filtro'
+                                         : 'No hay canales en esta categoría'),
+                emptyIcon: q ? '🔍' : (byFacets ? '⚙' : '📭')
             });
 
             marks = null;
@@ -623,7 +627,8 @@
 
             var cat = catList && catList.getItem();
             chHeadEl.textContent = 'CANALES  —    ' + ((cat && cat.name) || '') +
-                '  (' + channels.length + (q ? (' / ' + allChannels.length) : '') + ')';
+                App.UI.Filters.note(fSel) +
+                '  (' + channels.length + ((q || byFacets) ? (' / ' + allChannels.length) : '') + ')';
 
             var cur = chList.getItem();
             paintLetter(cur);
@@ -869,6 +874,21 @@
             if (chList) { chList.refresh(); }
         };
 
+        /* Con 20 000 canales, escribir no es el camino: se elige calidad e
+           idioma con flechas y la lista se estrecha al instante. */
+        function openFilters() {
+            return App.UI.Filters.openFor(sheetHost, {
+                section: App.Catalog,
+                items: function () { return allChannels; },
+                text: function () { return filterField ? filterField.getValue() : ''; },
+                sel: fSel,
+                unit: 'canales',
+                storageKey: K_FACETS,
+                onFilter: applyFilter,
+                onDone: function () { App.Nav.focus(chHost); }
+            });
+        }
+
         return {
             id: 'live',
             title: 'TV en vivo',
@@ -900,6 +920,7 @@
 
                 /* Kanallar (+ kolon ici arama) */
                 var colCh = U.el('div', 'col col--channels');
+                sheetHost = colCh;
                 var chHead = U.el('div', 'col__head');
                 chHeadEl = U.el('span', 'col__title', 'CANALES');
                 chHead.appendChild(chHeadEl);
@@ -958,8 +979,13 @@
                         enabled: function () { return !!(chList && chList.getItem()); },
                         run: function () { toggleFav(); }
                     },
+                    { keyText: '⚙', label: 'Filtrar: calidad e idioma',
+                      enabled: function () { return !!App.Catalog.facets(allChannels).length; },
+                      disabledHelp: App.UI.Filters.noWhere,
+                      run: openFilters },
                     { keyText: '🔤', label: 'Saltar a la letra',
                       enabled: function () { return channels.length >= 30; },
+                      disabledHelp: 'La lista es corta: se recorre con ▼',
                       run: showLetters },
                     { keyText: '♥', label: 'Ir a mis canales',
                       enabled: function () { return !!App.Favorites.count(); },
@@ -1054,6 +1080,8 @@
             },
 
             onKey: function (code) {
+                /* El panel de filtros esta abierto: las teclas son suyas. */
+                if (App.UI.Filters.onKey(code)) { return true; }
                 /* La tira A-Z es una capa encima de la lista: ▲ o Atras
                    cierran la tira, no la pantalla. */
                 if (azOpen && (code === KEY.BACK || (code === KEY.UP && azOnFirstRow()))) {
@@ -1100,12 +1128,14 @@
                 if (numTimer) { clearTimeout(numTimer); }
                 App.Bus.off('favorites:change', onFavChange);
                 App.Bus.off('settings:change', onSettingsChange);
+                App.UI.Filters.abort();
                 App.UI.ActionBar.destroy();
                 App.UI.ImageLoader.flush();
                 if (catList) { catList.destroy(); }
                 if (chList) { chList.destroy(); }
                 catList = chList = null;
                 filterField = null;
+                sheetHost = null;
                 azChips = [];
                 marks = null;
                 azOpen = false;

@@ -35,8 +35,11 @@
         }
 
         var box = U.el('div', 'field__box');
-        var input = U.el('input', 'field__input');
-        input.type = o.type || 'text';
+        var input = U.el(o.multiline ? 'textarea' : 'input', 'field__input');
+        if (!o.multiline) { input.type = o.type || 'text'; }
+        if (o.multiline) { input.rows = 6; }
+        input.readOnly = !!o.readOnly;
+        if (o.maxLength) { input.maxLength = o.maxLength; }
         input.value = o.value || '';
         input.setAttribute('placeholder', o.placeholder || '');
         input.setAttribute('autocomplete', 'off');
@@ -62,7 +65,8 @@
                 input.focus();
                 /* Imleci sona al */
                 var len = input.value.length;
-                if (input.setSelectionRange) { input.setSelectionRange(len, len); }
+                if (o.readOnly && input.select) { input.select(); }
+                else if (input.setSelectionRange) { input.setSelectionRange(len, len); }
             } catch (e) { /* yoksay */ }
             App.Bus.emit('field:edit-start', api);
         }
@@ -80,7 +84,7 @@
 
         input.addEventListener('keydown', function (ev) {
             var code = ev.keyCode;
-            if (code === App.Keys.KEY.ENTER) {
+            if (code === App.Keys.KEY.ENTER && !o.multiline) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 stopEdit();
@@ -136,7 +140,7 @@
     /** Su an bir metin alani duzenleniyor mu? (app.js tus yonlendirmesi icin) */
     function isEditing() {
         var ae = document.activeElement;
-        return !!(ae && ae.tagName === 'INPUT');
+        return !!(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA'));
     }
 
     App.UI.Field = { create: create, isEditing: isEditing };

@@ -74,7 +74,7 @@
             if (!settled) { img.src = ''; finish(false); }
         }, 8000);
 
-        img.src = job.url;
+        img.src = App.Android ? App.Android.artwork(job.url) : job.url;
     }
 
     App.UI.ImageLoader = {
@@ -117,7 +117,11 @@
             host.__imgShown = '';
 
             U.empty(host);
-            host.appendChild(U.el('span', 'ch__fallback', fallbackText || ''));
+            /* Placeholder de marca: iniciales + degradado (nunca emoji). */
+            var ph = U.el('span', 'ch__fallback');
+            var txt = (fallbackText || '').replace(/[^\wÀ-ÿ]+/g, ' ').trim();
+            ph.textContent = txt || 'M';
+            host.appendChild(ph);
 
             App.UI.ImageLoader.load(host, url, function (img) {
                 U.empty(host);

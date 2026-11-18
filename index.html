@@ -98,14 +98,26 @@
 <!--
   ACILIS GORSELI (splash)
   JS ile degil, DOGRUDAN HTML'de duruyor: boylece sayfa ilk boyanir
-  boyanmaz gorunur, betikler yuklenmesini beklemez. Uygulama arka planda
-  normal sekilde acilir; gorsel suresi dolunca yumusak bir gecisle
-  kaldirilir ve DOM'dan SILINIR (1920x1080 cozulmus goruntu ~8 MB RAM
-  tutar; televizyonda bunu geri vermek onemlidir).
-  Degistirmek icin: assets/splash.jpg dosyasini kendi gorselinizle degistirin.
+  boyanmaz gorunur, betikler yuklenmesini beklemez.
+  La barra del pie NO es decorativa: muestra el porcentaje real de lo que
+  esta haciendo la app (lo que han bajado del proveedor, lo que queda por
+  ordenar). Sin ella, un arranque lento es igual que un cuelgue.
+  Control: js/ui/splash.js.  Imagen: assets/splash.jpg (1920x1080).
 -->
 <div id="splash" class="splash">
     <img id="splash-img" class="splash__img" src="assets/splash.jpg" alt="">
+    <!-- Versión visible desde el primer cuadro: confirma que el build instalado es el esperado. -->
+    <span id="splash-ver" class="splash__ver">v1.1.2</span>
+    <div class="splash__foot">
+        <div class="splash__bar" role="progressbar" aria-label="Arranque de la aplicación"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="splash-bar">
+            <i class="splash__fill" id="splash-fill"></i>
+        </div>
+        <div class="splash__row">
+            <span class="splash__step" id="splash-step">Marea</span>
+            <span class="splash__pct" id="splash-pct">0%</span>
+        </div>
+    </div>
 </div>
 
 <!-- Tum ekranlarin (view) mount edildigi kok konteyner -->
@@ -124,6 +136,7 @@
 <script src="$WEBAPIS/webapis/webapis.js"></script>
 
 <!-- ---------- CORE ---------- -->
+<script src="js/core/version.js"></script>
 <script src="js/core/polyfill.js"></script>
 <script src="js/core/utils.js"></script>
 <script src="js/core/logger.js"></script>
@@ -133,6 +146,7 @@
 <script src="js/core/settings.js"></script>
 <script src="js/core/cache.js"></script>
 <script src="js/core/bigstore.js"></script>
+<script src="js/core/android.js"></script>
 <script src="js/core/http.js"></script>
 <script src="js/core/keys.js"></script>
 <script src="js/core/nav.js"></script>
@@ -140,14 +154,17 @@
 <script src="js/core/actions.js"></script>
 
 <!-- ---------- UI ---------- -->
+<script src="js/ui/splash.js"></script>
 <script src="js/ui/loading.js"></script>
 <script src="js/ui/toast.js"></script>
 <script src="js/ui/modal.js"></script>
 <script src="js/ui/field.js"></script>
 <script src="js/ui/imageLoader.js"></script>
+<script src="js/ui/skeleton.js"></script>
 <script src="js/ui/virtualList.js"></script>
 <script src="js/ui/qrcode.js"></script>
 <script src="js/ui/actionbar.js"></script>
+<script src="js/ui/filters.js"></script>
 
 <!-- ---------- SERVICES ---------- -->
 <script src="services/profile.js"></script>
@@ -170,6 +187,7 @@
 <script src="player/mkv.js"></script>
 <script src="player/fmp4.js"></script>
 <script src="player/mse.js"></script>
+<script src="player/android.js"></script>
 <script src="player/controller.js"></script>
 
 <!-- ---------- VIEWS ---------- -->

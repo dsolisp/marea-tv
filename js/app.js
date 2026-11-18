@@ -17,57 +17,17 @@
     var KEY = App.Keys.KEY;
 
     var booted = false;
-    var splashEl = null;          /* acilis gorseli; kaldirilinca null olur */
-    var splashTimer = null;
 
     /* ============================================================
        ACILIS GORSELI
-       Gorsel index.html icinde hazir durur (ilk boyamada gorunur).
-       Uygulama ARKA PLANDA normal sekilde acilir; burada yalnizca
-       gorselin ne zaman kaldirilacagi yonetilir.
+       Quien pinta y quita la pantalla de apertura es js/ui/splash.js;
+       aqui solo se le va diciendo en que etapa esta el arranque y con
+       que porcentaje real. Antes esta pantalla se quitaba sola a los N
+       segundos, igual si estaba bajando la lista que si estaba colgada:
+       el usuario no tenia forma de saber cual de los dos era.
        ============================================================ */
     function hideSplash(immediate) {
-        if (!splashEl) { return; }
-        var el = splashEl;
-        splashEl = null;
-        if (splashTimer) { clearTimeout(splashTimer); splashTimer = null; }
-
-        function remove() {
-            if (el.parentNode) { el.parentNode.removeChild(el); }
-        }
-
-        if (immediate) { remove(); return; }
-
-        el.classList.add('is-hiding');
-        /* Gecis bitince DOM'dan sil: cozulmus 1920x1080 goruntu
-           televizyonda ~8 MB RAM tutar, geri verilmeli. */
-        setTimeout(remove, 500);
-    }
-
-    function initSplash() {
-        splashEl = document.getElementById('splash');
-        if (!splashEl) { return; }
-
-        var seconds = App.Settings.get('splashSeconds');
-        if (seconds === undefined || seconds === null) { seconds = 2; }
-
-        if (!seconds) { hideSplash(true); return; }
-
-        /* Gorsel yuklenemezse siyah ekranda bekletme */
-        var img = document.getElementById('splash-img');
-        if (img) {
-            img.onerror = function () {
-                log.warn('no se pudo cargar la imagen de apertura: assets/splash.jpg');
-                hideSplash(true);
-            };
-        }
-
-        splashTimer = setTimeout(function () {
-            splashTimer = null;
-            hideSplash(false);
-        }, seconds * 1000);
-
-        log.info('imagen de apertura visible ' + seconds + ' s');
+        App.Splash.hide(immediate);
     }
 
     /* ============================================================
@@ -84,8 +44,8 @@
 
         /* (0) Acilis gorseli acikken ilk tus YALNIZCA gorseli kapatir;
                arkadaki ekrana gecmez (yanlislikla bir sey secilmesin). */
-        if (splashEl) {
-            hideSplash(false);
+        if (App.Splash.visible()) {
+            App.Splash.onKey();
             e.preventDefault();
             return;
         }
@@ -161,7 +121,7 @@
            video kaynagini geri ister; durdurmazsak sonraki acilista
            "resource limit" hatasi alinir. */
         document.addEventListener('visibilitychange', function () {
-            if (document.hidden) {
+            if (document.hidden && !(App.Android && App.Android.available())) {
                 log.info('app en segundo plano: se detiene el reproductor');
                 try { App.Player.stop(); } catch (e) { }
             }
@@ -219,7 +179,9 @@
            girdigi icin, Tizen yeniden kurulumda kayitli playlistleri
            silse bile hesap burada kendiliginden geri eklenir ve giris
            ekrani hic gorunmez. Dosya yoksa/bossa hicbir sey yapmaz. */
+        App.Splash.stage('cuentas');
         return App.Presets.load().then(function (res) {
+            App.Splash.advance();
             var done = [];
             if (res.added) { done.push(res.added === 1 ? 'cuenta agregada' : (res.added + ' cuenta agregada')); }
             if (res.subtitles) { done.push('servicio de subtítulos configurado'); }
@@ -230,9 +192,44 @@
         });
     }
 
+    /**
+     * Adelanta el indice de canales mientras se ve la pantalla de apertura.
+     * El progreso que informa Catalog es de BAJADA (bytes del proveedor),
+     * no de reloj, asi que el porcentaje significa lo que parece.
+     * @returns {Promise<boolean>} true si el indice quedo listo
+     */
+    function prefetch() {
+        if (!App.Content.supports()) { return Promise.resolve(false); }
+        if (App.Catalog.get && App.Catalog.get()) {
+            App.Splash.stage('canales');
+            App.Splash.set(1);
+            return Promise.resolve(true);
+        }
+        App.Splash.stage('canales');
+        return App.Catalog.build(false, function (info) {
+            if (info.stage === 'indice') {
+                App.Splash.stage('indice');
+                App.Splash.set(info.f || 0);
+                return;
+            }
+            App.Splash.bytes(info.loaded, info.total);
+        }).then(function () {
+            App.Splash.stage('indice');
+            App.Splash.set(1);
+            return true;
+        }, function (err) {
+            var e = App.AppError.wrap(err);
+            log.warn('el indice no se pudo adelantar en el arranque:', e.code);
+            /* No deja la apertura colgada: el trabajo seguira en EN VIVO */
+            App.Splash.set(1);
+            return false;
+        });
+    }
+
     function proceed() {
         if (!App.Profile.isLoggedIn()) {
             log.info('no hay cuenta guardada -> pantalla de ingreso');
+            App.Splash.done();
             return App.Router.reset('login');
         }
 
@@ -240,6 +237,13 @@
 
         return App.Content.init({
             onStatus: function (t) { App.UI.Loading.setProgress(t); }
+        }).then(function () {
+            /* La lista de canales se baja AQUI, tapada por la pantalla de
+               apertura. Es lo que de verdad tarda (miles de filas de un
+               unico golpe) y su progreso en bytes es el numero que ve el
+               usuario. Si esto falla no se corta la entrada: la pantalla
+               EN VIVO lo vuelve a pedir y avisa a su manera. */
+            return prefetch();
         }).then(function () {
             /* Xtream ise hesabi arka planda dogrula (bitis tarihi guncellensin).
                Basarisiz olsa bile onbellekten calismaya devam edebiliriz. */
@@ -265,6 +269,7 @@
             }
 
             App.UI.Loading.hide(true);
+            App.Splash.done();
             var startView = App.Settings.get('startupView') === 'live' ? 'live' : 'home';
             return App.Router.reset(startView);
 
@@ -272,6 +277,10 @@
             App.UI.Loading.hide(true);
             var e = App.AppError.wrap(err);
             log.error('no se pudo abrir', e.code, e.detail);
+            /* La barra se queda donde se paro y el motivo se lee en rojo:
+               "se detuvo en el 62 % bajando la lista" es un diagnostico;
+               una imagen fija no lo es. */
+            App.Splash.fail(e.message);
 
             App.UI.Modal.choose('No se pudo iniciar', [
                 { label: 'Reintentar', value: 'retry', icon: '🔄' },
@@ -296,8 +305,10 @@
         /* Ayarlar (gunluk seviyesi dahil) */
         App.Settings.apply();
 
-        /* Acilis gorselinin zamanlayicisini baslat (uygulama arka planda acilir) */
-        initSplash();
+        /* Pantalla de apertura con barra de progreso real. El HTML ya la
+           pinta en el primer cuadro; aqui solo se enchufa al arranque. */
+        App.Splash.init({ seconds: App.Settings.get('splashSeconds') });
+        App.Splash.stage('entorno');
 
         /* Ortam bilgisi - sorun bildiriminde cok ise yarar */
         log.info('webapis:', (window.webapis ? 'SÍ' : 'NO'),
@@ -307,6 +318,7 @@
 
         /* Kumanda tuslarini kaydet (medya, kanal, renk, sayi tuslari) */
         App.Keys.register();
+        if (App.Android) { App.Android.init(); }
 
         /* Oynatici motorunu sec (AVPlay veya HTML5) */
         App.Player.init();
@@ -325,6 +337,7 @@
         });
 
         log.info('listo (' + (Date.now() - t0) + 'ms)');
+        App.Splash.advance();
         start();
     }
 

@@ -1,82 +1,106 @@
 /* ============================================================
-   theme.css - Tasarim token'lari
-   TV'de 3-4 metreden okunabilirlik icin taban font 28px'tir.
-   Tum olculer rem cinsindendir; rem = viewport genisligi / 120
-   => 1920px'de 16px, 3840px'de 32px. Boylece 1080p ve 4K'da
-   ayni layout piksel-mukemmel olceklenir.
+   theme.css — design tokens Marea TV (premium / 10-foot)
+   Base tipográfica 28px @1080p para lectura a 3–4 m.
+   Todas las medidas en rem; rem = viewport width / 120
+   => 1920px → 16px, 3840px → 32px (1080p y 4K escalan igual).
    ============================================================ */
 :root {
-    /* Yuzeyler */
-    --bg:            #070a10;
-    --bg-grad-a:     #0b111c;
-    --bg-grad-b:     #05070c;
-    --surface:       #121824;
-    --surface-2:     #1a2231;
-    --surface-3:     #232d40;
-    --overlay:       rgba(4, 7, 12, 0.86);
+    /* Superficies — marea nocturna (teal profundo, no púrpura) */
+    --bg:            #050b10;
+    --bg-grad-a:     #0a1a22;
+    --bg-grad-b:     #03080c;
+    --surface:       #0e1820;
+    --surface-2:     #152430;
+    --surface-3:     #1c3140;
+    --overlay:       rgba(3, 8, 12, 0.88);
 
-    /* Metin - yuksek kontrast (WCAG AA+ koyu zeminde) */
-    --text:          #ffffff;
-    --text-dim:      #b9c4d6;
-    --text-mute:     #7b879b;
+    /* Texto — contraste alto en fondo oscuro */
+    --text:          #f2f5f4;
+    --text-dim:      #a8b8c0;
+    --text-mute:     #6e818c;
 
-    /* Vurgu */
-    --accent:        #2ec5ff;
-    --accent-2:      #0a84ff;
-    --accent-soft:   rgba(46, 197, 255, 0.16);
-    --gold:          #ffc247;
-    --danger:        #ff5a5f;
-    --success:       #37d67a;
-    --warn:          #ffb020;
+    /* Marca — alineada con assets/icon.svg (#3FD3C6) */
+    --accent:        #3fd3c6;
+    --accent-2:      #1a9e94;
+    --accent-soft:   rgba(63, 211, 198, 0.16);
+    --gold:          #e8c07a;
+    --danger:        #ff6b6f;
+    --success:       #3dcc8a;
+    --warn:          #f0a84b;
 
-    --border:        rgba(255, 255, 255, 0.09);
-    --border-strong: rgba(255, 255, 255, 0.20);
+    --border:        rgba(242, 245, 244, 0.08);
+    --border-strong: rgba(242, 245, 244, 0.18);
 
-    /* ODAK (focus) - kumandayla secili ogeyi ACIKCA belli eder.
-       IKI CESIT vardir:
-         --focus-glow : DISA dogru halka + parlama. Yalnizca kirpilmayan
-                        yerlerde (kartlar, butonlar, form alanlari) kullanilir.
-         --focus-inset: ICE dogru halka. Liste ve izgara satirlari
-                        overflow:hidden bir kapsayicinin icindedir; disa dogru
-                        golge oralarda KIRPILIR ve "secili sey tam gorunmuyor"
-                        hissi yaratir. Inset golge asla tasmaz. */
-    --focus-ring:    #2ec5ff;
-    --focus-glow:    0 0 0 0.25rem rgba(46,197,255,.95), 0 0 2.2rem rgba(46,197,255,.55);
-    --focus-inset:   inset 0 0 0 0.25rem var(--focus-ring);
-    --focus-fill:    rgba(46,197,255,.22);
+    /* FOCO — dos variantes:
+         --focus-glow : anillo hacia AFUERA (tarjetas, botones, rails)
+         --focus-inset: anillo hacia ADENTRO (listas con overflow:hidden) */
+    --focus-ring:    #3fd3c6;
+    --focus-glow:    0 0 0 0.22rem rgba(63,211,198,.95),
+                     0 0.55rem 1.8rem rgba(0,0,0,.45),
+                     0 0 1.6rem rgba(63,211,198,.35);
+    --focus-inset:   inset 0 0 0 0.22rem var(--focus-ring);
+    --focus-fill:    rgba(63, 211, 198, .18);
 
-    /* Overscan / TV guvenli alan.
-       Eski TV'lerde kenarlardan ~%3 kirpilma olabilir -> 3.5rem (=56px @1080p) */
+    /* Elevación (sombras baratas; sin blur animado) */
+    --elev-1: 0 0.35rem 1.2rem rgba(0, 0, 0, .35);
+    --elev-2: 0 0.75rem 2.2rem rgba(0, 0, 0, .5);
+
+    /* Overscan TV — ~3 % en paneles antiguos */
     --safe-x: 3.5rem;
     --safe-y: 2.75rem;
 
-    --radius:    0.75rem;
-    --radius-lg: 1.15rem;
+    --radius:    0.85rem;
+    --radius-lg: 1.25rem;
+    --radius-pill: 999px;
 
-    --t-fast: 120ms;
+    /* Motion — D-pad ≤ 220 ms; solo opacity/transform en animaciones */
+    --t-fast: 110ms;
     --t-med:  200ms;
+    --t-enter: 240ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-focus: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* Tipografía de marca (display) */
+    --font-display: "Helvetica Neue", "Segoe UI", "Samsung One", "Tizen Sans",
+                    Avenir, "Avenir Next", sans-serif;
+    --font-ui: "Samsung One", "SamsungOne", "Tizen Sans", "Helvetica Neue",
+               "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 html {
-    /* 120 = 1920/16 -> tam olcekleme */
     font-size: calc(100vw / 120);
-    /* Cok dar/genis ekranlarda tasmayi engelle */
     background: var(--bg);
 }
 
+/* Durante reproducción el fondo DEBE desaparecer: AVPlay / SurfaceView
+   se dibujan DEBAJO de la página. */
+html.player-active { background: transparent; }
+
 body {
-    font-family: "Samsung One", "SamsungOne", "Tizen Sans", "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: 1.75rem;           /* 28px @1080p */
+    font-family: var(--font-ui);
+    font-size: 1.75rem;
     line-height: 1.35;
     color: var(--text);
     -webkit-font-smoothing: antialiased;
 }
 
-/* Tipografi olcegi */
-.t-hero  { font-size: 3.5rem;  font-weight: 700; letter-spacing: -0.02em; }
+/* Escala tipográfica */
+.t-brand {
+    font-family: var(--font-display);
+    font-size: 3.75rem;
+    font-weight: 200;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+}
+.t-hero  {
+    font-family: var(--font-display);
+    font-size: 3.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
 .t-h1    { font-size: 2.75rem; font-weight: 700; }
 .t-h2    { font-size: 2.25rem; font-weight: 600; }
-.t-h3    { font-size: 1.875rem;font-weight: 600; }
+.t-h3    { font-size: 1.875rem; font-weight: 600; }
 .t-body  { font-size: 1.625rem; }
 .t-sm    { font-size: 1.375rem; color: var(--text-dim); }
 .t-xs    { font-size: 1.125rem; color: var(--text-mute); }
@@ -86,3 +110,21 @@ body {
 .c-accent{ color: var(--accent); }
 .c-danger{ color: var(--danger); }
 .c-gold  { color: var(--gold); }
+
+/* Entrada de filas (home rails) — GPU-cheap */
+@keyframes marea-enter {
+    from { opacity: 0; -webkit-transform: translateY(0.6rem); transform: translateY(0.6rem); }
+    to   { opacity: 1; -webkit-transform: translateY(0); transform: translateY(0); }
+}
+.marea-enter {
+    -webkit-animation: marea-enter var(--t-enter) var(--ease-out) both;
+    animation: marea-enter var(--t-enter) var(--ease-out) both;
+}
+.marea-enter-d1 { -webkit-animation-delay: 40ms; animation-delay: 40ms; }
+.marea-enter-d2 { -webkit-animation-delay: 80ms; animation-delay: 80ms; }
+.marea-enter-d3 { -webkit-animation-delay: 120ms; animation-delay: 120ms; }
+
+@keyframes marea-shimmer {
+    0%   { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}

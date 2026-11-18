@@ -57,8 +57,9 @@ def report(path, line, body, srcline):
         return
     print("%s:%d\t%s" % (path, line, body.replace("\n", "\\n")))
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 total = 0
-for p, line, body in ls.walk("."):
+for p, line, body in ls.walk(ROOT):
     try:
         srcline = io.open(p, encoding="utf-8").read().split("\n")[line - 1]
     except Exception:
@@ -67,7 +68,7 @@ for p, line, body in ls.walk("."):
     total += 1
 
 # Texto suelto dentro de index.html
-src = open("index.html", encoding="utf-8").read()
+src = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
 src = re.sub(r"<!--.*?-->", "", src, flags=re.S)
 src = re.sub(r"<script.*?</script>", "", src, flags=re.S)
 for m in re.finditer(r">([^<>]+)<", src):

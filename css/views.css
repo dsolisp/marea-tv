@@ -21,10 +21,10 @@
     margin: auto;
     width: 62rem; max-width: 100%;
     padding: 3rem 3.5rem;
-    background: rgba(18, 24, 36, .92);
+    background: rgba(14, 24, 32, .94);
     border: 1px solid var(--border);
-    border-radius: 1.5rem;
-    box-shadow: 0 2rem 6rem rgba(0,0,0,.6);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--elev-2);
 }
 .login__card--split {
     width: 104rem;
@@ -51,20 +51,31 @@
 .login__main .field { margin-bottom: 1.15rem; }
 .login__main .field__box { min-height: 4.25rem; }
 .login__main .tabs { margin-bottom: 1.5rem; }
-.login__brand { display: flex; align-items: center; gap: 1rem; margin-bottom: .5rem; }
+.login__brand { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
 .login__logo {
     position: relative;
-    width: 4.5rem; height: 4.5rem; border-radius: 1rem;
-    background: linear-gradient(140deg, var(--accent), var(--accent-2));
+    width: 5rem; height: 5rem; border-radius: 1.15rem;
+    background: linear-gradient(160deg, #0a2a32 0%, #04141c 100%);
+    box-shadow: inset 0 0 0 1px rgba(63,211,198,.35), var(--elev-1);
     display: flex; align-items: center; justify-content: center;
-    font-size: 2rem; color: #04121c; font-weight: 800;
     overflow: hidden;
+    flex: 0 0 auto;
 }
-/* Gercek uygulama ikonu degradenin uzerini orter; yuklenemezse degrade kalir */
+.login__logo-mark {
+    font-family: var(--font-display);
+    font-size: 2rem; font-weight: 300; letter-spacing: .08em;
+    color: var(--accent);
+}
 .login__logo-img {
     position: absolute; left: 0; top: 0;
     width: 100%; height: 100%;
     object-fit: cover;
+}
+.login__wordmark { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.login__wordmark .t-brand { font-size: 2.75rem; line-height: 1; }
+.login__wordmark-sub {
+    font-size: 1.125rem; font-weight: 600; letter-spacing: .35em;
+    color: var(--accent); text-transform: uppercase;
 }
 .login__sub { font-size: 1.375rem; color: var(--text-mute); margin-bottom: 2rem; }
 .login__pane { display: none; }
@@ -75,32 +86,154 @@
 .login__toggle { justify-content: flex-start !important; min-height: 3.5rem; margin-bottom: .25rem; }
 .login__main .srow { min-height: 4.5rem; margin: 1rem 0 0; }
 
-/* ---------------- ANA EKRAN (HOME) ---------------- */
-.home__hero { margin-bottom: 2.5rem; }
-.home__hello { font-size: 3.25rem; font-weight: 700; letter-spacing: -.02em; }
-.home__acct  { font-size: 1.375rem; color: var(--text-mute); margin-top: .5rem; }
+/* ---------------- HOME PREMIUM ---------------- */
+/* El foco de una tarjeta crece ~11px por lado (scale 1.05) y su halo llega a
+   ~29px, pero el body es caja de recorte y esa caja paraba en el margen seguro
+   (56px): anillo cortado en TV en vivo, Favoritos, Vistos hace poco y Ajustes.
+   Se saca la caja de recorte con margen negativo y el mismo relleno, asi el
+   contenido sigue alineado en 56px y el halo tiene donde respirar. */
+.body--home {
+    overflow-y: auto; overflow-x: hidden;
+    margin: 0 -2.5rem;
+    padding: 0 2.5rem 2rem;
+}
+.body--home::-webkit-scrollbar { width: 0; height: 0; }
 
-/* 4 sutun, kullanilabilir genisligi TAM doldurur (onceden sabit 26rem
-   genislikti ve sagda bos bir serit kaliyordu). */
-.home__cards { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+/* Todo el Inicio entra por encima de la barra de acciones: 760px utiles a
+   1080p. Si la suma crece, la ultima fila vuelve a quedar a medio tapar. */
+.home__hero { margin-bottom: 1rem; }
+.home__hello {
+    font-family: var(--font-display);
+    font-size: 3rem; font-weight: 600; letter-spacing: -.02em;
+}
+.home__acct  { font-size: 1.375rem; color: var(--text-mute); margin-top: .4rem; }
+
+.home__rail { margin-bottom: 1.25rem; }
+.home__rail.is-empty .home__rail-track { min-height: 4rem; }
+.home__rail-title {
+    font-size: 1.25rem; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--text-dim);
+    margin-bottom: .75rem;
+}
+/* Carrusel deslizante: antes era overflow:hidden y el tile cortado a la mitad
+   del ancho no se podia alcanzar nunca. Con auto, Nav.ensureVisible mueve el
+   eje X y el ultimo titulo se puede enfocar. */
+.home__rail-track {
+    display: flex; gap: 1.15rem;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 1.15rem;
+    margin: -1rem -1.15rem;
+    -webkit-overflow-scrolling: touch;
+}
+.home__rail-track::-webkit-scrollbar { width: 0; height: 0; }
+.home__rail-empty {
+    font-size: 1.375rem; color: var(--text-mute);
+    padding: 0.5rem 0;
+}
+.rail__tile {
+    position: relative;
+    flex: 0 0 14rem;
+    width: 14rem;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+}
+.rail__tile.is-focused {
+    -webkit-transform: scale(1.08);
+    transform: scale(1.08);
+    z-index: 6;
+}
+.rail__art {
+    width: 100%; height: 7rem;
+    background: linear-gradient(160deg, #152430, #0a141c);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+}
+.rail__art img { width: 100%; height: 100%; object-fit: cover; }
+.rail__pbar {
+    position: absolute; left: 0; right: 0; top: 6.65rem;
+    height: .28rem; background: rgba(255,255,255,.15);
+}
+.rail__pbar-fill {
+    height: 100%; width: 0;
+    background: var(--accent);
+}
+/* Altura justa para las dos lineas que admite clamp-2: 2 x 1.2rem * 1.25 =
+   48px de caja, y con box-sizing:border-box el padding entra ahi. Si sobra o
+   falta, la segunda linea se corta sin puntos suspensivos. */
+.rail__name {
+    padding: .3rem .7rem 0;
+    font-size: 1.2rem; font-weight: 600; line-height: 1.25;
+    height: 3.3rem; overflow: hidden;
+}
+.rail__meta {
+    padding: 0 .7rem .5rem;
+    font-size: 1.05rem; color: var(--text-mute);
+}
+
+.home__cards { display: flex; flex-wrap: wrap; gap: 1.25rem; }
 .hcard {
     position: relative;
-    width: calc((100% - 4.5rem) / 4); height: 16.5rem;
-    padding: 1.75rem;
-    background: linear-gradient(160deg, var(--surface-2), var(--surface));
-    border: 2px solid var(--border);
+    width: calc((100% - 3.75rem) / 4); height: 11rem;
+    padding: 1.5rem 1.6rem;
+    background: linear-gradient(165deg, rgba(28,49,64,.9), rgba(10,20,28,.95));
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     display: flex; flex-direction: column; justify-content: flex-end;
     overflow: hidden;
+    box-shadow: var(--elev-1);
 }
-.hcard.is-focused { transform: scale(1.04); }
-.hcard__glyph {
-    position: absolute; right: 1.25rem; top: .5rem;
-    font-size: 6.5rem; opacity: .16;
+.hcard.is-focused {
+    -webkit-transform: scale(1.05);
+    transform: scale(1.05);
 }
-.hcard__title { font-size: 2.25rem; font-weight: 700; }
-.hcard__desc  { font-size: 1.25rem; color: var(--text-mute); margin-top: .35rem; }
-.hcard__count { position: absolute; left: 1.75rem; top: 1.5rem; }
+.hcard__mark {
+    position: absolute; right: 1.1rem; top: 1.1rem;
+    width: 2.4rem; height: 2.4rem;
+    border-radius: 0.55rem;
+    background: rgba(63,211,198,.12);
+    box-shadow: inset 0 0 0 1px rgba(63,211,198,.28);
+}
+.hcard__mark::before {
+    content: "";
+    position: absolute; left: 50%; top: 50%;
+    width: 1.1rem; height: 1.1rem;
+    margin: -0.55rem 0 0 -0.55rem;
+    background: var(--accent);
+    opacity: .85;
+}
+.hcard__mark--live::before { border-radius: 50%; }
+.hcard__mark--film::before {
+    width: .85rem; height: 1.15rem; margin: -0.575rem 0 0 -0.425rem;
+    border-radius: .2rem;
+}
+.hcard__mark--series::before {
+    width: 1.2rem; height: .85rem; margin: -0.425rem 0 0 -0.6rem;
+    border-radius: .15rem;
+    box-shadow: 0.35rem 0.25rem 0 rgba(63,211,198,.45);
+}
+.hcard__mark--fav::before {
+    width: 0; height: 0; background: transparent;
+    border-left: .55rem solid transparent;
+    border-right: .55rem solid transparent;
+    border-bottom: .95rem solid var(--accent);
+    margin: -0.55rem 0 0 -0.55rem;
+}
+.hcard__mark--clock::before { border-radius: 50%; box-shadow: inset 0 0 0 .22rem var(--surface); }
+.hcard__mark--search::before {
+    width: .85rem; height: .85rem; border-radius: 50%;
+    background: transparent; border: .22rem solid var(--accent);
+    margin: -0.55rem 0 0 -0.65rem;
+    box-shadow: .45rem .45rem 0 -.28rem var(--accent);
+}
+.hcard__mark--list::before {
+    width: 1.1rem; height: .18rem; margin: -0.55rem 0 0 -0.55rem;
+    box-shadow: 0 .4rem 0 var(--accent), 0 .8rem 0 var(--accent);
+}
+.hcard__mark--gear::before { border-radius: 20%; }
+.hcard__title { font-size: 1.85rem; font-weight: 700; }
+.hcard__desc  { font-size: 1.2rem; color: var(--text-mute); margin-top: .3rem; }
+.hcard__count { position: absolute; left: 1.5rem; top: 1.25rem; }
 
 /* ---------------- CANLI TV ---------------- */
 /* Sag panel: EPG / onizleme */
@@ -177,6 +310,66 @@
     text-align: right; letter-spacing: .02em;
 }
 
+/* ---------------- PANEL DE FILTROS ----------------
+   Tapa la rejilla igual que la tira A-Z, pero aqui no se salta a una
+   letra: se elige donde se ve (Netflix, HBO...), en que calidad y en que
+   idioma, y el conteo de arriba dice cuantos quedan ANTES de cerrar. Todo
+   con flechas; escribir con el mando no es realista. */
+.fsheet {
+    position: absolute;
+    left: .75rem; right: .75rem; top: 2.5rem;
+    z-index: 6;
+    padding: 1rem 1.1rem .8rem;
+    background: rgba(8, 12, 20, .97);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 1rem 3rem rgba(0, 0, 0, .72);
+}
+.fsheet__head {
+    display: flex; align-items: baseline; gap: 1rem;
+    margin-bottom: .5rem;
+}
+.fsheet__title {
+    font-size: 1.375rem; font-weight: 700; letter-spacing: .08em;
+    color: var(--text);
+}
+.fsheet__count { font-size: 1.1875rem; color: var(--accent); }
+.fsheet__row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .4rem;
+    margin: .2rem 0 .6rem;
+}
+.fsheet__name {
+    flex: 0 0 11rem;
+    font-size: 1.1875rem; color: var(--text-mute);
+}
+.fchip {
+    flex: 0 0 auto;
+    min-height: 2.9rem;
+    padding: 0 1rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    font-size: 1.1875rem; font-weight: 700;
+    color: var(--text-dim);
+}
+.fchip.is-on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+}
+.fchip.is-focused {
+    background: var(--accent);
+    border-color: transparent;
+    color: #04121c;
+    transform: scale(1.05);
+}
+.fsheet__hint {
+    margin-top: .35rem;
+    font-size: 1.0625rem; color: var(--text-mute);
+    text-align: right; letter-spacing: .02em;
+}
+
 /* ---------------- FILM / DIZI IZGARA ---------------- */
 .grid { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
 .grid__viewport { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; }
@@ -216,6 +409,10 @@
     border-radius: var(--radius); font-size: 1.375rem;
 }
 .scope-chip.is-selected { background: var(--accent-soft); border-color: var(--accent); }
+/* ⚙ Filtrar comparte fila con los alcances: se ve como accion, no como otro
+   filtro de tipo de contenido, y se atenua cuando la lista no da facetas. */
+.scope-chip--action { min-width: 11rem; border-style: dashed; }
+.scope-chip--action.is-disabled { opacity: .45; }
 .search__results { position: absolute; left: 0; right: 0; top: 8.5rem; bottom: 0; }
 
 /* ---------------- AYARLAR ---------------- */
@@ -261,14 +458,15 @@
 /* Ust bilgi seridi */
 .osd {
     position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-    opacity: 0; transition: opacity var(--t-med) ease;
+    opacity: 0;
+    transition: opacity var(--t-med) var(--ease-out);
     pointer-events: none;
 }
 .osd.is-visible { opacity: 1; }
 .osd__top {
     position: absolute; left: 0; right: 0; top: 0;
     padding: var(--safe-y) var(--safe-x) 4rem;
-    background: linear-gradient(180deg, rgba(0,0,0,.85), rgba(0,0,0,0));
+    background: linear-gradient(180deg, rgba(2,10,14,.88), rgba(2,10,14,0));
     display: flex; align-items: flex-start; gap: 1.5rem;
 }
 .osd__logo {
@@ -287,7 +485,7 @@
 .osd__bottom {
     position: absolute; left: 0; right: 0; bottom: 0;
     padding: 4rem var(--safe-x) var(--safe-y);
-    background: linear-gradient(0deg, rgba(0,0,0,.85), rgba(0,0,0,0));
+    background: linear-gradient(0deg, rgba(2,10,14,.9), rgba(2,10,14,0));
 }
 .osd__times { display: flex; justify-content: space-between; font-size: 1.25rem;
               color: var(--text-dim); margin-top: .5rem; font-variant-numeric: tabular-nums; }
@@ -414,14 +612,16 @@
     bottom: calc(var(--safe-y) + 7rem);
     width: 38rem;
     padding: 1.5rem 1.75rem;
-    background: rgba(8, 12, 20, .95);
-    border: 2px solid var(--accent);
+    background: rgba(5, 14, 18, .82);
+    border: 1px solid rgba(63,211,198,.4);
     border-radius: var(--radius-lg);
-    box-shadow: 0 1.5rem 4rem rgba(0,0,0,.75);
+    box-shadow: var(--elev-2);
     opacity: 0;
-    -webkit-transform: translateY(1.5rem);
-    transform: translateY(1.5rem);
-    transition: opacity var(--t-med) ease, transform var(--t-med) ease;
+    -webkit-transform: translateY(1rem);
+    transform: translateY(1rem);
+    transition: opacity var(--t-med) var(--ease-out),
+                -webkit-transform var(--t-med) var(--ease-out),
+                transform var(--t-med) var(--ease-out);
     pointer-events: none;
 }
 .nextup.is-visible {
@@ -441,40 +641,58 @@
     position: absolute;
     right: var(--safe-x);
     bottom: calc(var(--safe-y) + 1rem);
-    display: flex; align-items: center;
-    padding: 1rem 1.5rem;
-    background: rgba(8, 12, 20, .9);
-    border: 2px solid var(--border-strong);
-    border-radius: var(--radius);
-    font-size: 1.5rem; font-weight: 600;
+    display: flex; align-items: center; gap: .75rem;
+    padding: .85rem 1.35rem .85rem 1.1rem;
+    background: rgba(5, 14, 18, .72);
+    border: 1px solid rgba(63,211,198,.35);
+    border-radius: var(--radius-pill);
+    font-size: 1.4rem; font-weight: 600;
+    letter-spacing: .02em;
     opacity: 0;
-    transition: opacity var(--t-med) ease;
+    -webkit-transform: translateY(0.4rem);
+    transform: translateY(0.4rem);
+    transition: opacity var(--t-med) var(--ease-out),
+                -webkit-transform var(--t-med) var(--ease-out),
+                transform var(--t-med) var(--ease-out);
     pointer-events: none;
+    box-shadow: var(--elev-1);
 }
-.introskip.is-visible { opacity: 1; }
+.introskip.is-visible {
+    opacity: 1;
+    -webkit-transform: translateY(0);
+    transform: translateY(0);
+}
 .introskip__key {
     display: inline-block;
-    min-width: 3rem; padding: .1rem .6rem;
+    min-width: 2.6rem; padding: .15rem .55rem;
     text-align: center;
     background: var(--accent); color: #04121c;
-    border-radius: .35rem;
-    font-size: 1.25rem; font-weight: 800;
+    border-radius: var(--radius-pill);
+    font-size: 1.15rem; font-weight: 800;
 }
 
-/* Hizlanan sarma gostergesi - ekran ortasi */
+/* Seek preview — píldora translúcida centrada */
 .seekpv {
     position: absolute;
     left: 50%; top: 50%;
-    -webkit-transform: translate(-50%, -50%);
-    transform: translate(-50%, -50%);
-    padding: 1.25rem 2.5rem;
-    background: rgba(8, 12, 20, .88);
-    border: 2px solid var(--border-strong);
-    border-radius: var(--radius-lg);
-    font-size: 2.5rem; font-weight: 700;
+    -webkit-transform: translate(-50%, -50%) scale(0.96);
+    transform: translate(-50%, -50%) scale(0.96);
+    padding: 1rem 2.25rem;
+    background: rgba(5, 14, 18, .78);
+    border: 1px solid rgba(242,245,244,.16);
+    border-radius: var(--radius-pill);
+    font-size: 2.25rem; font-weight: 600;
     font-variant-numeric: tabular-nums;
+    letter-spacing: .04em;
     opacity: 0;
-    transition: opacity var(--t-fast) ease;
+    transition: opacity var(--t-fast) var(--ease-out),
+                -webkit-transform var(--t-fast) var(--ease-out),
+                transform var(--t-fast) var(--ease-out);
     pointer-events: none;
+    box-shadow: var(--elev-2);
 }
-.seekpv.is-visible { opacity: 1; }
+.seekpv.is-visible {
+    opacity: 1;
+    -webkit-transform: translate(-50%, -50%) scale(1);
+    transform: translate(-50%, -50%) scale(1);
+}

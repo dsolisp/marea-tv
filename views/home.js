@@ -1,11 +1,7 @@
 /* ============================================================
    views/home.js
-   Pantalla de inicio: tarjetas grandes, simples, faciles de mover con la
-   pantalla del control.
-
-   Tarjetas: TV en vivo, Películas, Series, Favoritos, Vistos hace poco,
-             Buscar, Listas, Ajustes.
-   En la barra de arriba: hora y vencimiento de la cuenta.
+   Inicio premium: marca Marea, rail “Continuar viendo”, destinos
+   con mando (8 tarjetas data-card — contrato e2e).
    ============================================================ */
 (function (App) {
     'use strict';
@@ -16,19 +12,20 @@
     App.Views = App.Views || {};
 
     App.Views.home = function () {
-        var root, clockEl, acctEl, cardsEl;
+        var root, clockEl, acctEl, cardsEl, railEl, railHost;
         var clockTimer = null;
         var cards = [];
+        var railTiles = [];
 
         var DEFS = [
-            { id: 'live', title: 'TV en vivo', desc: 'Canales y guía de programación', glyph: '📡', view: 'live' },
-            { id: 'movies', title: 'Películas', desc: 'Catálogo de películas', glyph: '🎬', view: 'movies' },
-            { id: 'series', title: 'Series', desc: 'Temporadas y episodios', glyph: '📺', view: 'series' },
-            { id: 'favorites', title: 'Favoritos', desc: 'Lo que guardaste', glyph: '⭐', view: 'favorites' },
-            { id: 'recent', title: 'Vistos hace poco', desc: 'Continuar donde quedaste', glyph: '🕒', view: 'recent' },
-            { id: 'search', title: 'Buscar', desc: 'Buscar canal, película o serie', glyph: '🔍', view: 'search' },
-            { id: 'playlists', title: 'Listas', desc: 'Cambia entre tus listas guardadas', glyph: '📄', view: 'playlists' },
-            { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', glyph: '⚙', view: 'settings' }
+            { id: 'live', title: 'TV en vivo', desc: 'Canales y guía', mark: 'live', view: 'live' },
+            { id: 'movies', title: 'Películas', desc: 'Catálogo VOD', mark: 'film', view: 'movies' },
+            { id: 'series', title: 'Series', desc: 'Temporadas', mark: 'series', view: 'series' },
+            { id: 'favorites', title: 'Favoritos', desc: 'Lo que guardaste', mark: 'fav', view: 'favorites' },
+            { id: 'recent', title: 'Vistos hace poco', desc: 'Historial', mark: 'clock', view: 'recent' },
+            { id: 'search', title: 'Buscar', desc: 'Canal, película o serie', mark: 'search', view: 'search' },
+            { id: 'playlists', title: 'Listas', desc: 'Cambia de cuenta', mark: 'list', view: 'playlists' },
+            { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', mark: 'gear', view: 'settings' }
         ];
 
         function tickClock() {
@@ -78,8 +75,14 @@
             return '';
         }
 
+        function markNode(kind) {
+            var m = U.el('div', 'hcard__mark hcard__mark--' + kind);
+            m.setAttribute('aria-hidden', 'true');
+            return m;
+        }
+
         function buildCards() {
-            cardsEl = U.el('div', 'home__cards');
+            cardsEl = U.el('div', 'home__cards marea-enter marea-enter-d2');
             cards = [];
 
             for (var i = 0; i < DEFS.length; i++) {
@@ -87,7 +90,7 @@
                     var c = U.el('div', 'hcard');
                     c.setAttribute('data-card', def.id);
 
-                    c.appendChild(U.el('div', 'hcard__glyph', def.glyph));
+                    c.appendChild(markNode(def.mark));
 
                     var badge = badgeFor(def);
                     if (badge) {
@@ -106,8 +109,78 @@
             return cardsEl;
         }
 
+        function continueItems() {
+            var all = App.History.list();
+            var out = [];
+            var i;
+            for (i = 0; i < all.length && out.length < 12; i++) {
+                var it = all[i];
+                if (!it) { continue; }
+                if (it.type === 'movie' || it.type === 'episode' || it.type === 'live') {
+                    out.push(it);
+                }
+            }
+            return out;
+        }
+
+        function openRailItem(item, index, items) {
+            App.Actions.open(item, { items: items, index: index, returnTo: 'home' });
+        }
+
+        function buildRail() {
+            railEl = U.el('div', 'home__rail marea-enter marea-enter-d1');
+            railEl.appendChild(U.el('div', 'home__rail-title', 'Continuar viendo'));
+            railHost = U.el('div', 'home__rail-track');
+            railEl.appendChild(railHost);
+            railTiles = [];
+            paintRail();
+            return railEl;
+        }
+
+        function paintRail() {
+            if (!railHost) { return; }
+            U.empty(railHost);
+            railTiles = [];
+            var items = continueItems();
+            if (!items.length) {
+                railEl.classList.add('is-empty');
+                var empty = U.el('div', 'home__rail-empty',
+                    'Cuando reproduzcas algo, aparecerá aquí para continuar.');
+                railHost.appendChild(empty);
+                return;
+            }
+            railEl.classList.remove('is-empty');
+            var i;
+            for (i = 0; i < items.length; i++) {
+                (function (item, idx) {
+                    var tile = U.el('div', 'rail__tile');
+                    tile.setAttribute('data-rail', item.key || String(idx));
+
+                    var art = U.el('div', 'rail__art');
+                    App.UI.ImageLoader.into(art, item.logo, U.initials(item.name));
+                    tile.appendChild(art);
+
+                    if (item.type !== 'live' && item.duration > 0 && item.position > 0) {
+                        var bar = U.el('div', 'rail__pbar');
+                        var fill = U.el('div', 'rail__pbar-fill');
+                        fill.style.width = Math.min(100, Math.round(item.position * 100 / item.duration)) + '%';
+                        bar.appendChild(fill);
+                        tile.appendChild(bar);
+                    }
+
+                    tile.appendChild(U.el('div', 'rail__name clamp-2', item.name));
+                    tile.appendChild(U.el('div', 'rail__meta', App.Actions.typeName(item.type)));
+
+                    App.Nav.bind(tile, function () {
+                        openRailItem(item, idx, items);
+                    });
+                    railHost.appendChild(tile);
+                    railTiles.push(tile);
+                })(items[i], i);
+            }
+        }
+
         function open(def) {
-            /* La cuenta puede no traer series o peliculas: se avisa claro */
             if (def.id === 'series' && !App.Content.supports('series')) {
                 App.UI.Modal.alert('No se encontraron series',
                     'Tu cuenta no tiene series cargadas.\n\n' +
@@ -137,14 +210,12 @@
                     cards[i].insertBefore(b, cards[i].firstChild.nextSibling);
                 }
             }
+            paintRail();
         }
 
         var onFavChange = function () { refreshBadges(); };
         var onHistChange = function () { refreshBadges(); };
 
-        /* La cuenta Xtream se valida en SEGUNDO PLANO al abrir. Cuando llega el
-           resultado, se refresca al momento el "Vence: ..." de la barra de arriba.
-           Sin esto, el usuario solo veria su nombre de usuario. */
         var onUserInfo = function () {
             if (acctEl) { acctEl.textContent = accountText(); }
         };
@@ -169,9 +240,18 @@
             mount: function (container) {
                 root = container;
 
-                /* --- Ust bar --- */
                 var bar = U.el('div', 'topbar');
-                bar.appendChild(U.el('div', 'topbar__title', 'Marea TV'));
+                var brand = U.el('div', 'topbar__brand');
+                var logo = U.el('img', 'topbar__logo');
+                logo.setAttribute('src', 'assets/icon.png');
+                logo.setAttribute('alt', '');
+                logo.onerror = function () {
+                    if (logo.parentNode) { logo.parentNode.removeChild(logo); }
+                };
+                brand.appendChild(logo);
+                brand.appendChild(U.el('div', 'topbar__title', 'Marea'));
+                brand.appendChild(U.el('div', 'topbar__tag', 'TV'));
+                bar.appendChild(brand);
                 bar.appendChild(U.el('div', 'topbar__spacer'));
 
                 var meta = U.el('div', 'topbar__meta');
@@ -182,25 +262,21 @@
                 bar.appendChild(meta);
                 root.appendChild(bar);
 
-                /* --- Govde --- */
-                var body = U.el('div', 'body');
+                var body = U.el('div', 'body body--home');
 
-                var hero = U.el('div', 'home__hero');
+                var hero = U.el('div', 'home__hero marea-enter');
                 var name = '';
                 var p = App.Profile.get();
                 if (p && p.type === 'xtream' && p.username) { name = ', ' + p.username; }
-                hero.appendChild(U.el('div', 'home__hello', 'Bienvenido' + name));
+                hero.appendChild(U.el('div', 'home__hello', 'Hola' + name));
                 hero.appendChild(U.el('div', 'home__acct',
-                    'Mueve con las flechas y abre con OK.'));
+                    'Elige con las flechas. OK abre.'));
                 body.appendChild(hero);
 
+                body.appendChild(buildRail());
                 body.appendChild(buildCards());
                 root.appendChild(body);
 
-                /* --- Acciones ---
-                   Las tarjetas se alcanzan con las flechas; debajo queda la
-                   barra, a la que se llega con ▼ (▲ desde ella regresa a la
-                   tarjeta de encima). ROJO sigue siendo un atajo. */
                 App.UI.ActionBar.render(root, [
                     { key: KEY.RED, label: 'Actualizar el catálogo', run: refreshCatalog }
                 ], { help: '▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver', up: null });
@@ -212,7 +288,12 @@
                 App.Bus.on('history:change', onHistChange);
                 App.Bus.on('profile:userinfo', onUserInfo);
 
-                App.Nav.focus(cards[0]);
+                /* Foco: rail si hay tiles; si no, primera tarjeta. */
+                if (railTiles.length) {
+                    App.Nav.focus(railTiles[0]);
+                } else {
+                    App.Nav.focus(cards[0]);
+                }
             },
 
             onResume: function () {
@@ -230,7 +311,6 @@
                 return false;
             },
 
-            /* Pantalla raiz: Atrás -> el Router pide confirmación de salida */
             onBack: function () { return false; },
 
             unmount: function () {
@@ -239,6 +319,7 @@
                 App.Bus.off('history:change', onHistChange);
                 App.Bus.off('profile:userinfo', onUserInfo);
                 cards = [];
+                railTiles = [];
             }
         };
     };

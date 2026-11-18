@@ -9,7 +9,7 @@
      webapis.productinfo.getFirmware()     -> firmware surumu
      webapis.productinfo.isUdPanelSupported() -> 4K panel mi
      tizen.systeminfo.getCapability(
-        'http://tizen.org/feature/platform.versión') -> Tizen surumu
+        'http://tizen.org/feature/platform.version') -> Tizen surumu
    Hepsi try/catch icindedir; PC tarayicisinda "-" gosterilir.
    ============================================================ */
 (function (App) {
@@ -57,13 +57,14 @@
         { value: 15, label: '15 segundos' },
         { value: 30, label: '30 segundos' }
     ];
+    /* Es un PISO, no un temporizador: la apertura se queda hasta que el
+       arranque termine (barra al 100 %), y este valor es lo minimo que se
+       ve para que la imagen no parpadee. */
     var SPLASH_TIMES = [
         { value: 0, label: 'Desactivado' },
+        { value: 1, label: '1 segundo' },
         { value: 2, label: '2 segundos' },
-        { value: 3, label: '3 segundos' },
-        { value: 5, label: '5 segundos' },
-        { value: 8, label: '8 segundos' },
-        { value: 10, label: '10 segundos' }
+        { value: 3, label: '3 segundos' }
     ];
     var LOG_LEVELS = [
         { value: 'info', label: 'Normal' },
@@ -94,14 +95,23 @@
             try {
                 if (window.tizen && tizen.systeminfo) {
                     info['Versión de Tizen'] = tizen.systeminfo.getCapability(
-                        'http://tizen.org/feature/platform.versión');
+                        'http://tizen.org/feature/platform.version');
                 }
             } catch (e2) { /* yoksay */ }
 
-            info['Motor del reproductor'] = App.Player.engineName() === 'avplay'
+            if (App.Android && App.Android.available()) {
+                var android = App.Android.info();
+                info['Modelo del TV'] = android.model || '-';
+                info['Android'] = android.android || '-';
+                info['WebView'] = android.webview || '-';
+            }
+            info['Versión de Marea'] = App.VERSION
+                ? ('v' + App.VERSION + (App.BUILD ? (' · build ' + App.BUILD) : ''))
+                : '-';
+            info['Motor del reproductor'] = App.Player.engineName() === 'android' ? 'Android Media3' : App.Player.engineName() === 'avplay'
                 ? 'Samsung AVPlay' : 'Video HTML5 (modo de prueba)';
-            info['Pantalla'] = (document.documentElement.clientWidth || 0) + ' x ' +
-                            (document.documentElement.clientHeight || 0);
+            info['Pantalla'] = (App.Android && App.Android.available() ? App.Android.info().width || window.innerWidth : document.documentElement.clientWidth || 0) + ' x ' +
+                            (App.Android && App.Android.available() ? App.Android.info().height || window.innerHeight : document.documentElement.clientHeight || 0);
 
             var ks = App.Keys.status();
             info['Teclas registradas'] = ks.registered.length;
@@ -224,8 +234,8 @@
 
                 { id: 'vodPlayer', glyph: '🎬', title: 'Reproductor de películas y series',
                   desc: 'Reproductor que se usa con películas y series MKV.',
-                  value: labelOf(VOD_PLAYERS, s.vodPlayer),
-                  help: 'Automático: reproductor de Samsung (AVPlay). Solo los MKV que el TV no puede avanzar ' +
+                  value: App.Android && App.Android.available() ? 'Android Media3' : labelOf(VOD_PLAYERS, s.vodPlayer),
+                  help: App.Android && App.Android.available() ? 'Media3 usa los decodificadores de tu TV. Podés avanzar, retroceder y elegir audio o subtítulos desde el reproductor.' : 'Automático: reproductor de Samsung (AVPlay). Solo los MKV que el TV no puede avanzar ' +
                         'entra solo el reproductor de la app.\n\n\n\n' +
                         'Reproductor de la app: todas las películas y series MKV las lee la app.  ' +
                         'Adelantar va exacto al segundo pedido; saltos cortos como 10 s ' +
@@ -298,11 +308,14 @@
                         'antes de desaparecer de la pantalla.' },
 
                 { id: 'splashSeconds', glyph: '🖼', title: 'Imagen de apertura',
-                  desc: 'Imagen de bienvenida que se muestra al abrir la app.',
+                  desc: 'Imagen de bienvenida que se muestra mientras arranca.',
                   value: labelOf(SPLASH_TIMES, s.splashSeconds),
-                  help: 'Archivo de imagen: assets/splash.jpg\n' +
-                        'Reemplaza este archivo para poner tu propia foto\n' +
-                        '(se recomienda 1920x1080).\n\n' +
+                  help: 'La barra de abajo dice en qué está el arranque: lo que ha\n' +
+                        'bajado del proveedor y lo que falta por ordenar. La imagen se\n' +
+                        'va sola cuando llega al 100 %, no antes.\n\n' +
+                        'Este valor es el tiempo MÍNIMO que se ve la imagen, para que\n' +
+                        'no parpadee en una televisión rápida (0 = sin imagen).\n\n' +
+                        'Archivo de imagen: assets/splash.jpg (1920x1080).\n' +
                         'También puedes pasar con cualquier tecla antes de que termine.' },
 
                 { id: 'autoResume', glyph: '⏯', title: 'Continuar donde quedaste',
@@ -345,7 +358,7 @@
                 { id: 'backup', glyph: '💾', title: 'Copia al USB',
                   desc: 'Listas, favoritos e historial.',
                   value: App.Backup.isAvailable() ? '' : 'No disponible',
-                  help: 'IMPORTANTE: al reinstalar la app (nuevo .wgt), Tizen borra\n' +
+                  help: App.Android && App.Android.available() ? 'Elegí un archivo en USB o Descargas. Si el TV no tiene selector, podés copiar o pegar el respaldo como texto. Actualizar el APK conserva tus datos. Desinstalar borra los datos locales. La copia incluye contraseñas sin cifrar.' : 'IMPORTANTE: al reinstalar la app (nuevo .wgt), Tizen borra\n' +
                         'TODOS los datos guardados. Por eso saca una copia ANTES\n' +
                         'de instalar otra versión.\n\n' +
                         'El archivo "' + App.Backup.FILE_NAME + '" se escribe en el pendrive\n' +
@@ -497,6 +510,9 @@
                     return;
 
                 case 'vodPlayer':
+                    if (App.Android && App.Android.available()) {
+                        App.UI.Modal.alert('Reproductor de Android', 'Media3 reproduce las películas y series en este TV.'); return;
+                    }
                     var vp = App.Settings.cycle('vodPlayer', VOD_PLAYERS);
                     App.UI.Toast.info('Reproductor de películas y series:  ' + vp.label);
                     refreshRows(true);
@@ -691,7 +707,7 @@
             App.UI.Modal.confirm('¿Crear una copia de seguridad?',
                 'Listas guardadas, favoritos, historial y ajustes\n' +
                 'se escribirá en el archivo "' + App.Backup.FILE_NAME + '".\n\n' +
-                'Primero al USB conectado y, si no hay, a la carpeta Descargas.\n\n\n\n' +
+                (App.Android && App.Android.available() ? 'Elegí dónde guardar el archivo.\n\n' : 'Primero al USB conectado y, si no hay, a la carpeta Descargas.\n\n\n\n') +
                 '⚠ El archivo guarda tus contraseñas sin cifrar.',
                 { okText: 'Crear copia' })
                 .then(function (yes) {
@@ -699,6 +715,7 @@
                     App.UI.Loading.show('Escribiendo la copia...', { delay: 0 });
                     App.Backup.save().then(function (res) {
                         App.UI.Loading.hide(true);
+                        if (res.textOnly) { App.UI.Toast.info('Copia mostrada como texto. No se guardó ningún archivo.');refreshRows(true);return; }
                         App.UI.Modal.alert('Copia creada',
                             'Ubicación: ' + res.label + '\n' +
                             'Archivo: ' + App.Backup.FILE_NAME + '\n' +
@@ -707,10 +724,10 @@
                     }, function (err) {
                         App.UI.Loading.hide(true);
                         var e = App.AppError.wrap(err);
+                        if (e.code === App.ERR.ABORTED) { App.UI.Toast.info('Copia cancelada');return; }
                         App.UI.Modal.alert('No se pudo crear la copia',
                             e.message + '\n\n' +
-                            '¿Está conectado el pendrive? En algunos modelos de TV la\n' +
-                            'solo se permite en un USB.' +
+                            (App.Android && App.Android.available() ? 'Revisá el archivo elegido y el espacio disponible.' : '¿Está conectado el pendrive? En algunos modelos solo se permite guardar en USB.') +
                             (e.detail ? '\n\n(' + e.detail + ')' : ''));
                     });
                 });
@@ -724,7 +741,7 @@
             }
 
             App.UI.Modal.confirm('¿Restaurar desde la copia?',
-                'En el pendrive o en la carpeta Descargas del televisor\n' +
+                (App.Android && App.Android.available() ? 'Elegí una copia en USB o Descargas. Si no hay selector, pegá su texto.\n' : 'En el pendrive o en la carpeta Descargas del televisor\n') +
                 'Se leerá el archivo "' + App.Backup.FILE_NAME + '".\n\n' +
                 'Las listas ya guardadas NO SE AGREGAN OTRA VEZ.',
                 { okText: 'Restaurar' })
@@ -744,6 +761,7 @@
                     }, function (err) {
                         App.UI.Loading.hide(true);
                         var e = App.AppError.wrap(err);
+                        if (e.code === App.ERR.ABORTED) { App.UI.Toast.info('Restauración cancelada');return; }
                         App.UI.Modal.alert('No se pudo restaurar',
                             e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
                     });

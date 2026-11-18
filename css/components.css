@@ -28,12 +28,16 @@
     min-height: 4rem;
     padding: 0 2rem;
     background: var(--surface-2);
-    border: 2px solid var(--border);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     font-size: 1.625rem; font-weight: 600;
     color: var(--text);
 }
-.btn--primary { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: #04121c; border-color: transparent; }
+.btn--primary {
+    background: linear-gradient(180deg, var(--accent), var(--accent-2));
+    color: #04121c; border-color: transparent;
+    box-shadow: 0 0.4rem 1.2rem rgba(63, 211, 198, .22);
+}
 .btn--danger  { background: rgba(255,90,95,.16); border-color: rgba(255,90,95,.4); color: #ffd4d6; }
 .btn--ghost   { background: transparent; }
 .btn--block   { width: 100%; }
@@ -63,6 +67,7 @@
     font-size: 1.625rem;
     padding: .75rem 0;
 }
+textarea.field__input { width: 100%; resize: none; min-height: 10rem; font-size: 1.125rem; -webkit-user-select: text; user-select: text; }
 .field__input::-webkit-input-placeholder { color: var(--text-mute); }
 
 /* TV sanal klavyesi (IME) acikken alani altin renkle vurgula */
@@ -143,7 +148,14 @@
     overflow: hidden;
 }
 .ch__logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.ch__fallback { font-size: 1.25rem; font-weight: 700; color: var(--text-mute); }
+.ch__fallback {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%;
+    font-family: var(--font-display);
+    font-size: 1.25rem; font-weight: 500; letter-spacing: .06em;
+    color: var(--accent);
+    background: linear-gradient(160deg, rgba(63,211,198,.12), rgba(10,26,34,.9));
+}
 .ch__texts { flex: 1 1 auto; min-width: 0; }
 .ch__name { font-size: 1.5rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch__epg  { font-size: 1.125rem; color: var(--text-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -174,15 +186,21 @@
     z-index: 3;
     pointer-events: none;
 }
-.grid__item.is-focused { background: var(--surface-3); }
-.grid__item.is-focused::after { opacity: 1; }
-.grid__item.is-focused .poster__cap { color: #fff; background: rgba(46,197,255,.18); }
+.grid__item.is-focused {
+    background: transparent;
+    -webkit-transform: scale(1.06);
+    transform: scale(1.06);
+    z-index: 6;
+}
+.grid__item.is-focused::after { opacity: 1; box-shadow: inset 0 0 0 .28rem var(--focus-ring); }
+.grid__item.is-focused .poster__cap { color: #fff; background: rgba(63,211,198,.2); }
 .poster { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
 .poster__img {
     flex: 1 1 auto; min-height: 0;
-    background: linear-gradient(160deg, var(--surface-2), var(--surface));
+    background: linear-gradient(160deg, #152430, #0a141c);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 .poster__img img { width: 100%; height: 100%; object-fit: cover; }
 .poster__ph { font-size: 2.5rem; color: var(--text-mute); }
@@ -210,7 +228,8 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1rem; padding: 2rem; text-align: center;
 }
-.empty__icon  { font-size: 4.5rem; opacity: .5; }
+.empty__icon  { font-size: 2rem; opacity: .55; letter-spacing: .08em; color: var(--accent); }
+.empty__icon:empty { display: none; }
 .empty__title { font-size: 1.875rem; font-weight: 600; }
 .empty__desc  { font-size: 1.375rem; color: var(--text-mute); max-width: 40rem; }
 
@@ -227,18 +246,57 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem;
 }
 .spinner {
-    width: 5rem; height: 5rem;
-    border: .4rem solid rgba(255,255,255,.15);
+    width: 3.5rem; height: 3.5rem;
+    border: .28rem solid rgba(63,211,198,.18);
     border-top-color: var(--accent);
     border-radius: 50%;
-    -webkit-animation: spin .9s linear infinite;
-    animation: spin .9s linear infinite;
+    -webkit-animation: spin .85s linear infinite;
+    animation: spin .85s linear infinite;
 }
-.spinner--sm { width: 2.5rem; height: 2.5rem; border-width: .25rem; }
+.spinner--sm { width: 2.25rem; height: 2.25rem; border-width: .22rem; }
 @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
 @keyframes spin { to { transform: rotate(360deg); } }
-.loading__msg { font-size: 1.75rem; color: var(--text-dim); }
-.loading__sub { font-size: 1.25rem; color: var(--text-mute); }
+.loading__msg { font-size: 1.5rem; color: var(--text-dim); letter-spacing: .04em; }
+.loading__sub { font-size: 1.2rem; color: var(--text-mute); }
+
+/* Skeletons — geometría cercana a posters/rails */
+.skeleton-layer {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    z-index: 4; pointer-events: none;
+    padding: 0.75rem;
+    background: transparent;
+}
+.skeleton-layer.hidden { display: none; }
+.skeleton { width: 100%; height: 100%; }
+.skeleton--posters {
+    display: flex; flex-wrap: wrap; gap: 1rem; align-content: flex-start;
+}
+.skeleton__cell {
+    width: calc((100% - 3rem) / 4);
+}
+.skeleton--rail {
+    display: flex; gap: 1rem;
+}
+.skeleton__tile { flex: 0 0 14rem; width: 14rem; }
+.skeleton--rows { display: flex; flex-direction: column; gap: .85rem; }
+.skeleton__row { display: flex; gap: 1rem; align-items: center; }
+.skeleton__col { flex: 1 1 auto; min-width: 0; }
+.sk {
+    background: linear-gradient(90deg,
+        rgba(255,255,255,.04) 0%,
+        rgba(63,211,198,.1) 45%,
+        rgba(255,255,255,.04) 90%);
+    background-size: 200% 100%;
+    -webkit-animation: marea-shimmer 1.4s linear infinite;
+    animation: marea-shimmer 1.4s linear infinite;
+    border-radius: var(--radius);
+}
+.sk--poster { width: 100%; height: 16rem; }
+.sk--line { width: 88%; height: 1.1rem; margin-top: .55rem; }
+.sk--line-sm { width: 55%; height: .9rem; margin-top: .4rem; }
+.sk--avatar {
+    flex: 0 0 5.5rem; width: 5.5rem; height: 3.5rem;
+}
 
 /* Modal
    ODAK: Modal ogeleri #overlay-root icindedir ve Nav taramasina girmemeleri

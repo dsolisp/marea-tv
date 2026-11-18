@@ -82,7 +82,7 @@ def literals(src):
 
 def walk(root):
     for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in {".git", "tests", "tools", "node_modules"}]
+        dns[:] = [d for d in dns if d not in {".git", "tests", "tools", "node_modules", "build", ".gradle", "dist"}]
         for fn in sorted(fns):
             if not fn.endswith(".js"):
                 continue

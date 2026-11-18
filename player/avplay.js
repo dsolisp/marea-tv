@@ -391,7 +391,7 @@
     AvPlayer.prototype.play = function () {
         var a = av();
         if (!a) { return false; }
-        document.body.classList.add('player-active');
+        App.Utils.playerSurface(true);
         this.el.classList.add('is-avplay');
         var ok = true;
         this._run('playstate', function () {
@@ -425,7 +425,7 @@
 
     AvPlayer.prototype.stop = function () {
         var self = this;
-        document.body.classList.remove('player-active');
+        App.Utils.playerSurface(false);
         if (this.el) { this.el.classList.remove('is-avplay'); }
 
         if (!this._busy) { this._hardStop(); return; }

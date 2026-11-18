@@ -18,6 +18,7 @@
     App.Views = App.Views || {};
 
     App.Views.login = function () {
+        var android = !!(App.Android && App.Android.available());
         var root, card, actions;
         var f = {};                 /* campos */
         var showPassRow = null;
@@ -54,17 +55,14 @@
             p.appendChild(f.username.root);
             p.appendChild(f.password.root);
 
-            /* Fila para mostrar u ocultar la contrasena */
+            /* Fila para mostrar u ocultar la contrasena (sin emoji) */
             showPassRow = U.el('div', 'btn btn--ghost btn--block login__toggle');
-            var eye = U.el('span', '', '👁');
-            var lbl = U.el('span', '', ' Mostrar contraseña');
-            showPassRow.appendChild(eye);
+            var lbl = U.el('span', '', 'Mostrar contraseña');
             showPassRow.appendChild(lbl);
             App.Nav.bind(showPassRow, function () {
                 var nowSecret = !f.password.isSecret();
                 f.password.setSecret(nowSecret);
-                lbl.textContent = nowSecret ? ' Mostrar contraseña' : ' Ocultar contraseña';
-                eye.textContent = nowSecret ? '👁' : '🙈';
+                lbl.textContent = nowSecret ? 'Mostrar contraseña' : 'Ocultar contraseña';
             });
             p.appendChild(showPassRow);
 
@@ -93,8 +91,9 @@
                 '     http://mi-servidor:8080\n' +
                 '3) Usuario y contraseña son los que te dio tu proveedor.\n\n' +
                 'Si no los tienes a mano, pídelos a quien te dio el servicio.\n' +
-                'Tip: desde el teléfono puedes escribir en el TV con la app\n' +
-                'SmartThings (elige tu TV y toca el ícono del teclado).'
+                (android ? 'Pulsa OK en un campo para escribir con el teclado del TV.' :
+                    'Tip: desde el teléfono puedes escribir en el TV con la app\n' +
+                    'SmartThings (elige tu TV y toca el ícono del teclado).')
             );
         }
 
@@ -221,19 +220,22 @@
 
                 var brand = U.el('div', 'login__brand');
 
-                /* Icono de la app. Si no carga, queda el degradado con ▶
-                   definido en CSS, asi que nunca se ve un cuadro vacio. */
-                var logoBox = U.el('div', 'login__logo', '▶');
+                /* Icono de la app. Si no carga, queda el degradado de marca. */
+                var logoBox = U.el('div', 'login__logo');
+                logoBox.appendChild(U.el('span', 'login__logo-mark', 'M'));
                 var logoImg = U.el('img', 'login__logo-img');
                 logoImg.setAttribute('src', 'assets/icon.png');
-                logoImg.setAttribute('alt', '');
+                logoImg.setAttribute('alt', 'Marea');
                 logoImg.onerror = function () {
                     if (logoImg.parentNode) { logoImg.parentNode.removeChild(logoImg); }
                 };
                 logoBox.appendChild(logoImg);
                 brand.appendChild(logoBox);
 
-                brand.appendChild(U.el('div', 't-h1', 'Marea TV'));
+                var word = U.el('div', 'login__wordmark');
+                word.appendChild(U.el('div', 't-brand', 'Marea'));
+                word.appendChild(U.el('div', 'login__wordmark-sub', 'TV'));
+                brand.appendChild(word);
                 aside.appendChild(brand);
                 aside.appendChild(U.el('div', 'login__sub',
                     'Empieza con los datos de tu cuenta. Se guardan solo en este televisor.'));
@@ -242,16 +244,18 @@
                    Samsung permite usar el telefono como teclado (SmartThings);
                    es una funcion del TV, no hace falta codigo extra. */
                 aside.appendChild(U.el('div', 'login__tip',
-                    'Tip: puedes escribir desde el teléfono. Entra a un campo y pulsa OK ' +
-                    'y luego, en la app SmartThings del teléfono, elige tu TV ' +
-                    'y toca el ícono del teclado.'));
+                    android ? 'Pulsa OK en un campo para abrir el teclado del TV. Pulsa Atrás para cerrarlo y seguir con el control.' :
+                        'Tip: puedes escribir desde el teléfono. Entra a un campo y pulsa OK ' +
+                        'y luego, en la app SmartThings del teléfono, elige tu TV ' +
+                        'y toca el ícono del teclado.'));
                 /* Cada reinstalacion borra las cuentas guardadas; dejar los
                    datos una vez en el archivo de cuentas lo resuelve
                    (services/presets.js). */
                 aside.appendChild(U.el('div', 'login__tip login__tip--info',
-                    'Para no reescribir tus datos en cada instalación, déjalos ' +
-                    'una sola vez en el archivo cuentas.txt de la carpeta. La app ' +
-                    'los agrega sola cada vez que se instala.'));
+                    android ? 'Las actualizaciones conservan tus cuentas. Antes de desinstalar, guardá un respaldo desde Ajustes.' :
+                        'Para no reescribir tus datos en cada instalación, déjalos ' +
+                        'una sola vez en el archivo cuentas.txt de la carpeta. La app ' +
+                        'los agrega sola cada vez que se instala.'));
                 aside.appendChild(U.el('div', 'login__note',
                     'Esta app no entrega canales ni contenido: solo abre tu cuenta ' +
                     'y reproduce las señales a las que tienes derecho.'));
@@ -301,7 +305,7 @@
                     f.password.setValue(p.password || '');
                 }
 
-                App.Nav.focus(f.host.root);
+                App.Nav.focus(f.host.box);
             },
 
             /* Pantalla inicial: Back abre el aviso de salida (lo maneja Router) */

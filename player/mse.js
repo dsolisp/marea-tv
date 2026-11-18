@@ -807,7 +807,7 @@
     };
 
     MsePlayer.prototype.play = function () {
-        document.body.classList.add('player-active');
+        App.Utils.playerSurface(true);
         this.el.classList.add('is-mse');
         var p = this.el.play();
         if (p && p.catch) { p.catch(function (e) { log.warn('play', e && e.message); }); }
@@ -837,7 +837,7 @@
     MsePlayer.prototype.stop = function () {
         var hadSub = !!this.subShown;
         this._teardown();
-        document.body.classList.remove('player-active');
+        App.Utils.playerSurface(false);
         this.el.classList.remove('is-mse');
         if (hadSub) { this._fire('onSubtitle', '', 0); }
     };

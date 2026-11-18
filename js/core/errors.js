@@ -22,6 +22,7 @@
         OFFLINE:        'OFFLINE',        /* TV internete bagli degil */
         STORAGE:        'STORAGE',        /* localStorage kotasi doldu */
         ABORTED:        'ABORTED',
+        SIZE_LIMIT:     'SIZE_LIMIT',
         UNKNOWN:        'UNKNOWN'
     };
 
@@ -39,6 +40,7 @@
         OFFLINE:     'El televisor no tiene internet.\nRevisa la configuración de red.',
         STORAGE:     'El almacenamiento del televisor está lleno.\nPuedes limpiar la caché desde Ajustes.',
         ABORTED:     'Acción cancelada.',
+        SIZE_LIMIT:  'La respuesta supera el límite de 64 MiB. Pedí al proveedor una lista más pequeña.',
         UNKNOWN:     'Ocurrió un error inesperado.'
     };
 

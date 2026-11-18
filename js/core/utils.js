@@ -57,6 +57,20 @@
         if (on) { el.classList.add(c); } else { el.classList.remove(c); }
     };
 
+    /**
+     * CAPA DE VIDEO DETRAS DE LA PAGINA
+     *
+     * Tizen dibuja AVPlay y Android el SurfaceView nativo DEBAJO del
+     * documento, asi que durante la reproduccion todo fondo opaco tapa el
+     * video: el <html> pinta --bg en el viewport completo y la pantalla
+     * queda oscura aunque el audio y los segundos avancen. La clase tiene
+     * que salir de los dos elementos (html y body), no solo del body.
+     */
+    U.playerSurface = function (on) {
+        U.toggleClass(document.documentElement, 'player-active', on);
+        U.toggleClass(document.body, 'player-active', on);
+    };
+
     U.escapeHtml = function (s) {
         if (s === null || s === undefined) { return ''; }
         return String(s)
@@ -369,8 +383,8 @@
         sueco: 'Sueco', noruego: 'Noruego', danes: 'Dan\u00e9s',
         finlandes: 'Finland\u00e9s', hebreo: 'Hebreo', chino: 'Chino',
         japones: 'Japon\u00e9s', coreano: 'Coreano', indonesio: 'Indonesio',
-        vietnamita: 'Vietnamita', tailandes: 'Tailand\u00e9s', hindi: 'Hindi',
-        urdu: 'Urdu', farsi: 'Farsi', neerlandes: 'Neerland\u00e9s',
+        vietnamita: 'Vietnamita', tailandes: 'Tailand\u00e9s',
+        farsi: 'Farsi', neerlandes: 'Neerland\u00e9s',
         azerbaiyano: 'Azerbaiyano', estonio: 'Estonio', lituano: 'Lituano',
         nederlands: 'Neerland\u00e9s', dutch: 'Neerland\u00e9s',
         gaelic: 'Ga\u00e9lico', kelt: 'Ga\u00e9lico'

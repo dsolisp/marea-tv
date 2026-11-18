@@ -57,6 +57,14 @@
         return item.enabled ? !!item.enabled() : true;
     }
 
+    /* Un boton atenuado tiene que explicar por que lo esta; el silencio se
+       lee como «la app no responde». */
+    function explainDisabled(item) {
+        var msg = (typeof item.disabledHelp === 'function')
+            ? item.disabledHelp() : item.disabledHelp;
+        if (msg) { App.UI.Toast.info(msg); }
+    }
+
     function paint(handle, silent) {
         if (!handle || handle.painting || !handle.el || !handle.el.parentNode) { return; }
         handle.painting = true;
@@ -121,7 +129,7 @@
         if (handle.upSel) { btn.setAttribute('data-nav-up', handle.upSel); }
 
         App.Nav.bind(btn, function () {
-            if (!enabledOf(item)) { return; }
+            if (!enabledOf(item)) { explainDisabled(item); return; }
             if (typeof item.run === 'function') { item.run(); }
             /* Ejecutar cambia el estado vivo (favorito, temporada...): el texto
                del boton tiene que decir la verdad sin esperar otro movimiento. */
@@ -134,7 +142,7 @@
         btn.addEventListener('click', function (ev) {
             ev.preventDefault();
             App.Nav.focus(btn);
-            if (!enabledOf(item)) { return; }
+            if (!enabledOf(item)) { explainDisabled(item); return; }
             if (typeof item.run === 'function') { item.run(); }
             paint(handle, true);
         }, false);
@@ -180,7 +188,14 @@
         /* Texto vivo: se recalcula con cada cambio de foco (al pasar de un canal
            a otro, el boton "Favorito" tiene que decir la verdad). */
         App.Bus.on('nav:focus', repaintBound);
-        handle.detach = function () { App.Bus.off('nav:focus', repaintBound); };
+        /* ... y cada vez que cambia el contenido de una lista: los datos
+           llegan despues de pintar la pantalla, asi que «Filtrar» o «Saltar a
+           la letra» nacen atenuados y tienen que despertarse solos. */
+        App.Bus.on('list:change', repaintBound);
+        handle.detach = function () {
+            App.Bus.off('nav:focus', repaintBound);
+            App.Bus.off('list:change', repaintBound);
+        };
 
         current = handle;
         paint(handle, true);

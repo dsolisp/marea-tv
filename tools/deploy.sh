@@ -29,9 +29,10 @@ find "$STAGE_DIR" -name '.DS_Store' -delete
 
 mksquashfs "$STAGE_DIR" "$LOCAL_TMG" -comp gzip -noappend -no-xattrs -no-progress -b 131072 >/dev/null
 echo "tmg: $(wc -c < "$LOCAL_TMG") bytes"
-# El md5 del index.html montado debe coincidir con este; si da error de E/S, el
-# squashfs sigue apuntando al paquete viejo.
-echo "local md5: $(md5 -q "$STAGE_DIR/index.html" 2>/dev/null || md5sum "$STAGE_DIR/index.html" | cut -d' ' -f1)"
+# El md5 del index.html montado debe coincidir con este; se baja como ancla para
+# que la receta no pueda dar verde sumando hashes de lecturas rotas.
+INDEX_MD5="$(md5 -q "$STAGE_DIR/index.html" 2>/dev/null || md5sum "$STAGE_DIR/index.html" | cut -d' ' -f1)"
+echo "local md5: $INDEX_MD5"
 
 "$SDB" connect "$TVHOST:26101" >/dev/null 2>&1 || true
 "$SDB" -s "$TVHOST:26101" push "$LOCAL_TMG" "$REMOTE_STAGE/$STAGE_NAME" >/dev/null
@@ -39,4 +40,4 @@ echo "empujado a $REMOTE_STAGE/$STAGE_NAME"
 
 python3 "$UNTIZEN/tools/tv.py" --host "$TVHOST" --firmware "$FW" --sdb "$SDB" \
     exec --script "$REPO/tools/tv/apply-on-tv.sh" \
-    --arg "$REMOTE_STAGE/$STAGE_NAME" --arg "$LAUNCH"
+    --arg "$REMOTE_STAGE/$STAGE_NAME" --arg "$LAUNCH" --arg deploy --arg "$INDEX_MD5"

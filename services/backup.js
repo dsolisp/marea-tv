@@ -262,10 +262,91 @@
         });
     }
 
+    function validateAndroidBackup(data) {
+        function invalid() { throw new App.AppError(App.ERR.PARSE, 'La copia no tiene el formato esperado.'); }
+        if (!data || data.app !== 'IPTV Player' || data.version !== FORMAT_VERSION) { invalid(); }
+        ['profiles', 'favorites', 'history'].forEach(function (k) {
+            if (data[k] !== undefined && (!Array.isArray(data[k]) || data[k].length > 20000)) { invalid(); }
+        });
+        function object(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+        function text(value, max, required) {
+            if (typeof value !== 'string' || value.length > max || (required && !value.trim())) { invalid(); }
+        }
+        function number(value, max) {
+            if (typeof value !== 'number' || !isFinite(value) || value < 0 || value > max) { invalid(); }
+        }
+        function url(value) {
+            text(value, 8192, true);
+            var a = document.createElement('a'); a.href = value;
+            if (!/^https?:\/\/[^\/?#]/i.test(value) || !a.hostname || a.username || a.password || /[\x00-\x20\x7f]/.test(value)) { invalid(); }
+        }
+        function item(rec) {
+            if (!object(rec) || ['live', 'movie', 'series', 'episode'].indexOf(rec.type) === -1) { invalid(); }
+            if (typeof rec.id === 'number') { number(rec.id, 9007199254740991); }
+            else { text(rec.id, 512, true); }
+            text(rec.key, 1024, true);
+            if (rec.key !== rec.type + ':' + rec.id) { invalid(); }
+            ['name', 'logo', 'url', 'categoryName', 'containerExtension', 'epgChannelId', 'seriesName'].forEach(function (k) {
+                if (rec[k] !== undefined) { text(rec[k], k === 'logo' || k === 'url' ? 8192 : 4096, false); }
+            });
+            ['categoryId', 'seriesId'].forEach(function (k) {
+                if (rec[k] === undefined) { return; }
+                if (typeof rec[k] === 'number') { number(rec[k], 9007199254740991); }
+                else { text(rec[k], 512, false); }
+            });
+            ['num', 'season', 'episodeNum', 'addedAt', 'watchedAt', 'duration', 'position'].forEach(function (k) {
+                if (rec[k] !== undefined) { number(rec[k], 9007199254740991); }
+            });
+            if (rec.finished !== undefined && typeof rec.finished !== 'boolean') { invalid(); }
+        }
+        (data.profiles || []).forEach(function (p) {
+            if (!object(p) || typeof p.type !== 'string') { invalid(); }
+            // Legacy non-Xtream accounts are ignored by apply(), never activated.
+            if (p.type !== 'xtream') { return; }
+            url(p.host); text(p.username, 4096, true); text(p.password, 4096, false);
+            if (p.name !== undefined) { text(p.name, 4096, false); }
+            if (p.epgUrl !== undefined && p.epgUrl !== '') { url(p.epgUrl); }
+        });
+        (data.favorites || []).forEach(item);
+        (data.history || []).forEach(item);
+        if (data.settings !== undefined) {
+            if (!object(data.settings)) { invalid(); }
+            var enums = {
+                displayMode: ['PLAYER_DISPLAY_MODE_LETTER_BOX', 'PLAYER_DISPLAY_MODE_FULL_SCREEN', 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO'],
+                preferredFormat: ['m3u8', 'ts'], vodPlayer: ['auto', 'mse'], startupView: ['home', 'live'],
+                epgSource: ['auto', 'xmltv', 'off'], logLevel: ['debug', 'info', 'warn', 'error', 'none']
+            };
+            Object.keys(App.Settings.DEFAULTS).forEach(function (k) {
+                if (!Object.prototype.hasOwnProperty.call(data.settings, k)) { return; }
+                var value = data.settings[k], expected = typeof App.Settings.DEFAULTS[k];
+                if (typeof value !== expected) { invalid(); }
+                if (expected === 'number') { number(value, 86400); }
+                if (expected === 'string') { text(value, k === 'userAgent' ? 4096 : 128, false); }
+                if (enums[k] && enums[k].indexOf(value) === -1) { invalid(); }
+                if (k === 'userAgent' && /[\r\n\x00]/.test(value)) { invalid(); }
+            });
+        }
+    }
+
+    function textFallback(exporting, text) {
+        App.UI.Loading.hide(true);
+        return App.UI.Modal.promptText(exporting ? 'Copia como texto' : 'Restaurar desde texto',
+            'Este TV no tiene selector de archivos. No se guardó ningún archivo.\n' +
+            (exporting ? 'Copiá este JSON a un lugar seguro. Incluye contraseñas sin cifrar.' :
+                'Pegá el JSON de una copia. Cancelar conserva tus datos.'),
+            { value: exporting ? text : '', readOnly: exporting,
+                copy: exporting ? function (value) { return App.Android.command('backup.copy', { text: value }); } : null }
+        ).then(function (value) {
+            if (value === undefined) { throw new App.AppError(App.ERR.ABORTED, 'Cancelaste la copia.'); }
+            return exporting ? { textOnly: true, label: 'Texto mostrado; ningún archivo guardado', bytes: 0 } :
+                { text: value, label: 'Texto pegado' };
+        });
+    }
+
     var B = {
         FILE_NAME: FILE_NAME,
 
-        isAvailable: function () { return !!fsApi(); },
+        isAvailable: function () { return !!fsApi() || !!(App.Android && App.Android.available()); },
 
         collect: collect,
         apply: apply,
@@ -281,6 +362,12 @@
          */
         save: function () {
             var text = B.toText();
+            if (App.Android && App.Android.available()) {
+                return App.Android.request('backup.save', { text: text }, { timeout: 600000 }).catch(function (e) {
+                    if (e.code !== App.ERR.UNSUPPORTED) { throw e; }
+                    return textFallback(true, text);
+                });
+            }
             return listTargets().then(function (targets) {
                 var t = targets[0];    /* USB varsa o, yoksa Indirilenler */
                 return writeFile(t.dir, text).then(function (path) {
@@ -295,6 +382,19 @@
          * @returns {Promise<object>} ozet
          */
         restore: function (opts) {
+            if (App.Android && App.Android.available()) {
+                return App.Android.request('backup.open', {}, { timeout: 600000 }).catch(function (e) {
+                    if (e.code !== App.ERR.UNSUPPORTED) { throw e; }
+                    return textFallback(false);
+                }).then(function (found) {
+                    var data;
+                    try { data = JSON.parse(found.text); }
+                    catch (e) { throw new App.AppError(App.ERR.PARSE, 'La copia está dañada.'); }
+                    validateAndroidBackup(data);
+                    var summary = apply(data, opts); summary.label = found.label; summary.createdAt = data.createdAt;
+                    return summary;
+                });
+            }
             return listTargets().then(function (targets) {
                 /* Dosyayi bulana kadar hedefleri sirayla dene */
                 var idx = 0;

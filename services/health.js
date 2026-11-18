@@ -57,6 +57,7 @@
     var calibrated = false;           /* ya sabemos que la sonda funciona */
     var queue = [];
     var running = 0;
+    var active = {};                  /* id -> sondeo en curso; no se duplica */
     var waiters = {};                 /* id -> [resolve] */
 
     /* ---------------- Cache ---------------- */
@@ -108,6 +109,7 @@
         if (!list) { return; }
         delete waiters[id];
         for (var i = 0; i < list.length; i++) {
+            clearTimeout(list[i].timer);
             try { list[i].fn(state(id)); } catch (e) { /* ignora */ }
         }
     }
@@ -157,6 +159,9 @@
      */
     function grab(url, opts) {
         opts = opts || {};
+        if (App.Android && App.Android.available()) {
+            return App.Android.http(url, { timeout: opts.timeout || T_SEG, binary: !!opts.binary });
+        }
         return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
             var settled = false;
@@ -343,13 +348,15 @@
         if (!seg) { return Promise.resolve(null); }
         var url = resolveSegment(seg, pl.url);
         if (!url) {
-            /* Sin la URL final no se puede resolver el segmento: la
-               playlist existe, asi que el canal existe. */
-            return Promise.resolve('ok');
+            /* La playlist llego, pero sin la URL final no se puede pedir el
+               primer segmento: el canal queda sin confirmar, no "ok". */
+            return Promise.resolve(null);
         }
         return grab(url, { timeout: T_SEG, binary: true }).then(function (r) {
-            if (r.bytes > 0) { return 'ok'; }
+            /* El estado manda antes que el cuerpo: un 404 con bytes de error
+               no es senal. */
             if (r.status === 404 || r.status === 410) { return 'sin'; }
+            if (r.status >= 200 && r.status < 300 && r.bytes > 0) { return 'ok'; }
             return null;
         }, function () {
             /* El segmento no llego: no se puede distinguir de un corte de
@@ -361,19 +368,23 @@
 
     /* ---------------- Cola ---------------- */
 
+    function run(job) {
+        var id = String(job.item.id);
+        active[id] = job;
+        running++;
+        probe(job.item).then(function (res) {
+            job.resolve(res);
+        }, function () {
+            job.resolve(null);
+        }).then(function () {
+            delete active[id];
+            running--;
+            pump();
+        });
+    }
+
     function pump() {
-        while (running < CONCURRENCY && queue.length) {
-            var job = queue.shift();
-            running++;
-            probe(job.item).then(function (res) {
-                job.resolve(res);
-            }, function () {
-                job.resolve(null);
-            }).then(function () {
-                running--;
-                pump();
-            });
-        }
+        while (running < CONCURRENCY && queue.length) { run(queue.shift()); }
     }
 
     /**
@@ -382,9 +393,13 @@
      * @returns {Promise<string|null>}
      */
     function check(item) {
-        var s = state(item && item.id);
+        if (!item || item.id === undefined || item.id === null) { return Promise.resolve(null); }
+        var s = state(item.id);
         if (s) { return Promise.resolve(s); }
-        var id = String(item && item.id);
+        var id = String(item.id);
+        /* Ya se esta sondeando: se comparte ese resultado en vez de abrir
+           una segunda peticion al mismo canal. */
+        if (active[id]) { return active[id].promise; }
         for (var i = 0; i < queue.length; i++) {
             if (String(queue[i].item.id) === id) { return queue[i].promise; }
         }

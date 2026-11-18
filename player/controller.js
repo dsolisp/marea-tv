@@ -91,6 +91,11 @@
        acilista (ve MAVI tusla yeniden baslatinca) ayni noktaya sarip
        yine donuyordu. */
     var goodPos = 0;
+    var androidPausedStart = false;
+    /* Hay un prepare en curso: el PAUSED que el motor nativo emite al
+       detener el stream viejo NO es una pausa del usuario. Sin esto, el
+       zapping mostraba el cartel "En pausa" mientras abria el canal nuevo. */
+    var preparing = false;
     /* Kaldigi yerden devam sarmasi bekleniyor: o ana kadar 0'dan oynayan
        ilk kareler konum sayilmaz. */
     var resumeHold = false;
@@ -119,7 +124,10 @@
 
     function defaultEngine() {
         if (!baseEngine) {
-            if (App.AvPlayer.isAvailable()) {
+            if (App.AndroidPlayer && App.AndroidPlayer.isAvailable()) {
+                baseEngine = new App.AndroidPlayer();
+                log.info('motor: Android Media3');
+            } else if (App.AvPlayer.isAvailable()) {
                 baseEngine = new App.AvPlayer();
                 log.info('motor: AVPlay (reproductor del hardware Samsung)');
             } else {
@@ -177,6 +185,30 @@
                 App.Health.mark(current.item.id, 'ok');
             }
         },
+        onState: function (s) {
+            if (!current || chooseEngine().name !== 'android') { return; }
+            /* Tras un error fatal el cartel de error (Reintentar / Siguiente
+               canal) debe quedarse: los snapshots tardios del motor nativo
+               (PAUSED/PLAYING al apagarse) no pueden borrarlo. */
+            if (state === STATE.ERROR) { return; }
+            if (s === 'PAUSED' && !preparing && state !== STATE.LOADING && state !== STATE.IDLE) {
+                androidPausedStart = true; setState(STATE.PAUSED);
+            } else if (s === 'PLAYING') {
+                androidPausedStart = false; setState(STATE.PLAYING);
+            }
+        },
+        onMediaCommand: function (e) {
+            if (!current || chooseEngine().name !== 'android') { return Promise.resolve(false); }
+            switch (e.action) {
+                case 'play': if (state === STATE.PAUSED) { P.togglePause(); } return state === STATE.PLAYING;
+                case 'pause': if (P.isPlaying()) { P.togglePause(); } return state === STATE.PAUSED;
+                case 'stop': P.stop(); return true;
+                case 'seek': return P.seekTo(e.position);
+                case 'next': return current.isLive ? P.zap(1) : P.playNext();
+                case 'previous': return P.zap(-1);
+                default: return false;
+            }
+        },
         onTime: function (ms) {
             /* Sarma surerken gelen konumlar ESKI konumdur - yok say */
             if (seekState.busy || resumeHold) { return; }
@@ -186,7 +218,7 @@
             position = ms || 0;
             noteProgress(position);
             if (!duration) { duration = engine.getDuration(); }
-            if (state === STATE.BUFFERING) { setState(STATE.PLAYING); }
+            if (state === STATE.BUFFERING && (engine.name !== 'android' || engine.getState() === 'PLAYING')) { setState(STATE.PLAYING); }
             App.Bus.emit('player:time', { position: position, duration: duration });
         },
         onComplete: function () {
@@ -347,7 +379,12 @@
             seekState.settleUntil = Date.now() + 1500;
             seekState.settleTarget = position;
             if (ok) {
-                armWatch(target, seekState.resume);
+                if (eng.name === 'android') {
+                    // Media3 confirms a completed seek with the actual native position.
+                    position = eng.getCurrentTime(); goodPos = position;
+                    seekState.settleTarget = position;
+                    App.Bus.emit('player:time', { position: position, duration: duration });
+                } else { armWatch(target, seekState.resume); }
             } else {
                 var stuck = eng.lastSeekFail === 'timeout';
                 seekFailed(target, stuck ? 'sin respuesta' : 'error', seekState.resume, stuck);
@@ -586,6 +623,7 @@
     function startStream(item, url, isRetry) {
         var isLive = (item.type === 'live');
         var gen = ++streamGen;
+        preparing = true;
 
         current = { item: item, url: url, isLive: isLive };
         if (!isRetry) { attempt = 0; triedAlt = false; lastError = null; }
@@ -617,7 +655,8 @@
             isLive: isLive,
             displayMode: App.Settings.get('displayMode'),
             use4K: App.Settings.get('mode4K') !== false,
-            userAgent: App.Settings.get('userAgent') || ''
+            userAgent: App.Settings.get('userAgent') || '',
+            androidPaused: androidPausedStart
         };
 
         log.info('iniciando:', item.name, '|', U.truncate(url, 100));
@@ -648,6 +687,7 @@
      * biter. Sonuc belirsizse hicbir sey degismez.
      */
     function precheck(item, url) {
+        if (App.AndroidPlayer && App.AndroidPlayer.isAvailable()) { return Promise.resolve(); }
         var rec = trouble();
         if (!App.SeekCheck || !current || current.isLive || rec.verdict) {
             return Promise.resolve();
@@ -664,6 +704,11 @@
      *  - digerleri, canli yayin ve MSE'nin acamadigi dosyalar -> AVPlay
      */
     function decideEngine(rec, item, url) {
+        if (App.AndroidPlayer && App.AndroidPlayer.isAvailable()) {
+            if (rec.kind !== 'android') { rec.fails = 0; rec.noSeek = false; rec.noResume = false; rec.reason = ''; }
+            rec.useMse = false; rec.kind = 'android';
+            return;
+        }
         var mse = false;
         if (current && !current.isLive && mseUsable() && !rec.noMse) {
             var mkv = !!(App.SeekCheck && App.SeekCheck.isMkv(item, url));
@@ -699,10 +744,14 @@
         return eng.prepare(url, opts).then(function () {
             /* Bu arada baska bir yayin istendiyse bu sonuc gecersizdir */
             if (gen !== streamGen) { return false; }
+            preparing = false;
 
             duration = eng.getDuration();
-            eng.play();
-            setState(STATE.PLAYING);
+            if (eng.name === 'android') {
+                position = eng.getCurrentTime(); goodPos = position; seekPending = 0;
+            }
+            if (eng.name === 'android' && opts.androidPaused) { setState(STATE.PAUSED); }
+            else { eng.play(); setState(STATE.PLAYING); }
 
             /* Kaldigi yerden devam */
             if (!isLive && seekPending > 0) {
@@ -731,6 +780,7 @@
             return true;
         }, function (err) {
             if (gen !== streamGen) { return false; }
+            preparing = false;
             var rec = trouble();
             if (eng === mseEngine && rec.useMse) {
                 /* MSE acilamadi (desteklenmeyen kodek vb.): normal oynaticiyla ac.
@@ -762,6 +812,7 @@
          */
         play: function (item, opts) {
             opts = opts || {};
+            androidPausedStart = !!opts.androidPaused;
             if (!item) { return Promise.resolve(false); }
 
             if (opts.context) {
@@ -844,6 +895,7 @@
             } else if (state === STATE.PAUSED) {
                 if (eng.resume()) { setState(STATE.PLAYING); }
             }
+            androidPausedStart = state === STATE.PAUSED;
             return state;
         },
 
@@ -896,6 +948,20 @@
             return startStream(item, url, false);
         },
 
+        suspendAndroid: function (snapshot) {
+            if (!current || chooseEngine().name !== 'android') { P.stop(); return null; }
+            var saved = { item: current.item, context: context, position: goodPos,
+                paused: snapshot.generation === engine.generation && typeof snapshot.playWhenReady === 'boolean' ? !snapshot.playWhenReady : state === STATE.PAUSED,
+                account: App.Xtream && App.Xtream.isConfigured() ? JSON.stringify(App.Xtream.getConfig()) : '' };
+            if (snapshot.generation === engine.generation && !seekState.busy && !resumeHold && !watch &&
+                typeof snapshot.position === 'number' && isFinite(snapshot.position)) {
+                goodPos = Math.max(0, snapshot.position); saved.position = goodPos;
+                if (snapshot.duration > 0) { duration = snapshot.duration; }
+            }
+            P.stop();
+            return saved;
+        },
+
         stop: function () {
             stopPositionSaver();
             if (prefTimer) { clearTimeout(prefTimer); prefTimer = null; }
@@ -906,6 +972,7 @@
             }
             if (engine) { engine.stop(); }
             streamGen++;          /* bekleyen sonuc/zamanlayicilar gecersiz */
+            preparing = false;
             current = null;
             position = 0;
             duration = 0;
@@ -948,12 +1015,14 @@
         },
 
         selectTrack: function (type, index) {
-            var ok = chooseEngine().selectTrack(type, index);
-            if (ok) {
-                selectedTrack[type] = index;
-                manualPick[type] = true;   /* otomatik tercih bunu ezmesin */
+            var eng = chooseEngine(), gen = streamGen;
+            function remember(ok) {
+                if (gen !== streamGen) { return false; }
+                if (ok) { selectedTrack[type] = index; manualPick[type] = true; }
+                return ok;
             }
-            return ok;
+            if (eng.selectTrackAsync) { return eng.selectTrackAsync(type, index).then(remember); }
+            return remember(eng.selectTrack(type, index));
         },
 
         /**

@@ -24,7 +24,7 @@ import os, re, sys, unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 TARGETS = [a for a in sys.argv[1:] if not a.startswith('--')]
 ROOT = os.path.abspath(TARGETS[0]) if TARGETS else os.path.dirname(HERE)
-SKIP = {'.git', 'node_modules', 'tests', 'tools', 'docs', '.qoder', '__pycache__'}
+SKIP = {'.git', 'node_modules', 'tests', 'tools', 'docs', '.qoder', '__pycache__', 'build', '.gradle', 'dist'}
 EXT = {'.js', '.html', '.css'}
 TOKEN = re.compile(r"[a-z]{4,}")
 

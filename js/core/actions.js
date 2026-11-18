@@ -61,7 +61,7 @@
 
         typeGlyph: function (type) {
             return ({
-                live: '📡', movie: '🎬', series: '📺', episode: '🎞'
+                live: 'TV', movie: 'VOD', series: 'SER', episode: 'EP'
             })[type] || '•';
         }
     };

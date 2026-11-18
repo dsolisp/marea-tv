@@ -58,6 +58,9 @@
      * Odakli ogeyi kaydirilabilir atasinin gorunur alanina getirir.
      * (Sanal listeler kendi kaydirmasini yaptigi icin burada yalnizca
      *  overflow:auto/scroll olan basit kapsayicilar hedeflenir.)
+     * Eksen X de islenir: yatay karusellerde (Ana Sayfa "Devam et") sagda
+     * kalan ogeler dokunulmazda kalmasin. Her eksen icin maliyet yalnizca o
+     * eksen kaydirilabiliyorsa odenir.
      */
     function ensureVisible(el) {
         /* PERFORMANS: Sanal listeler kendi kaydirmasini yapar; onlar icin
@@ -69,15 +72,30 @@
         var depth = 0;
         while (p && p !== document.body && depth++ < 6) {
             var style = window.getComputedStyle(p);
-            var scrollableY = (style.overflowY === 'auto' || style.overflowY === 'scroll');
-            if (scrollableY && p.scrollHeight > p.clientHeight + 2) {
+            var scrollY = (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+                          p.scrollHeight > p.clientHeight + 2;
+            var scrollX = (style.overflowX === 'auto' || style.overflowX === 'scroll') &&
+                          p.scrollWidth > p.clientWidth + 2;
+            if (scrollY || scrollX) {
                 var er = el.getBoundingClientRect();
                 var pr = p.getBoundingClientRect();
                 var pad = 24;
-                if (er.top < pr.top + pad) {
-                    p.scrollTop -= (pr.top + pad - er.top);
-                } else if (er.bottom > pr.bottom - pad) {
-                    p.scrollTop += (er.bottom - pr.bottom + pad);
+                if (scrollY) {
+                    if (er.top < pr.top + pad) {
+                        p.scrollTop -= (pr.top + pad - er.top);
+                    } else if (er.bottom > pr.bottom - pad) {
+                        p.scrollTop += (er.bottom - pr.bottom + pad);
+                    }
+                }
+                if (scrollX) {
+                    /* X sonraki: scrollTop degisimi rect'i kaydirir, taze olc. */
+                    er = el.getBoundingClientRect();
+                    pr = p.getBoundingClientRect();
+                    if (er.left < pr.left + pad) {
+                        p.scrollLeft -= (pr.left + pad - er.left);
+                    } else if (er.right > pr.right - pad) {
+                        p.scrollLeft += (er.right - pr.right + pad);
+                    }
                 }
                 return;
             }

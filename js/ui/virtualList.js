@@ -45,7 +45,7 @@
             create: null,        /* function(node) - iskeleti bir kez kurar */
             update: null,        /* function(node, item, index) - sadece gunceller */
             emptyText: 'Lista vacía',
-            emptyIcon: '📭',
+            emptyIcon: '',
             render: function () { },
             onSelect: null,
             onFocusChange: null,
@@ -75,10 +75,14 @@
         var destroyed = false;
 
         /* Salto de pagina al mantener ▲ o ▼ (ver pageStep) */
-        var holdCode = 0, holdAt = 0, holdStreak = 0;
-        /* Pulsaciones seguidas que hacen falta para saltar una pantalla.
-           Con tres, un triple toque sin querer teleportaba la lista. */
-        var PAGE_STREAK = 4;
+        var holdCode = 0, holdAt = 0, holdFast = 0;
+        /* Intervalo entre eventos de un boton MANTENIDO en el mando: metronomico,
+           entre 30 y 50 ms. Ningun pulgar humano toca dos veces tan rapido ni,
+           sobre todo, tan regular. */
+        var REPEAT_MS = 60;
+        /* Eventos mantenidos que hacen falta antes de empezar a acelerar: los
+           primeros movimientos son siempre fila a fila. */
+        var HOLD_MIN = 12;
 
         /* ---------- Iskelet ---------- */
         U.empty(host);
@@ -280,28 +284,36 @@
         /**
          * Aceleracion de la navegacion vertical.
          *
-         * El mando de esta TV no tiene CH+/CH- ni numeros: sin esto,
-         * recorrer cuatro mil canales es una flecha por toque. Cuando el
-         * mismo boton se sigue pulsando (evento .repeat en el navegador de
-         * la TV, o tres toques en menos de 350 ms donde el firmware no lo
-         * informa) el paso deja de ser una fila y pasa a ser una pantalla.
+         * El mando de esta TV no tiene CH+/CH- en todos los modelos, así que
+         * mantener la flecha tiene que recorrer una lista de miles de canales.
+         * Pero "mantener" y "tocar rapido" no son lo mismo para quien mira la
+         * pantalla: tocando rapido se va canal a canal y CADA TOQUE tiene que
+         * mover UNA fila. El parte de la TV era exactamente ese caso; la
+         * heuristica antigua contaba toques de menos de 350 ms como si fueran
+         * un boton mantenido y teletransportaba la lista.
+         *
+         * Unicas señales de "mantenido" (las que aceleran):
+         *   - `ev.repeat`, cuando el navegador de la TV lo informa, o
+         *   - intervalos por debajo de REPEAT_MS, cuando no lo informa.
          *
          * @param {number} code KEY.UP o KEY.DOWN
          * @param {object} [ev] evento de teclado original
-         * @returns {number} 0 = paso normal; >0 = filas de salto
+         * @returns {number} 0 = una fila; >0 = filas de salto
          */
         function pageStep(code, ev) {
             var now = Date.now();
-            var same = code === holdCode && (now - holdAt) < 350;
+            var gap = now - holdAt;
+            var held = (ev && ev.repeat) || (code === holdCode && gap < REPEAT_MS);
             holdCode = code;
             holdAt = now;
-            holdStreak = same ? holdStreak + 1 : 1;
-            /* Mantener el boton pulsado: pagina seguida (repeticion del
-               firmware). Cuatro pulsaciones seguidas: ya es intencion del
-               usuario, no un triple toque sin querer. */
-            if (ev && ev.repeat) { holdStreak = PAGE_STREAK; }
-            if (holdStreak < PAGE_STREAK) { return 0; }
-            var rows = visibleRows() * o.columns;
+            if (!held) { holdFast = 0; return 0; }
+            holdFast++;
+            if (holdFast < HOLD_MIN) { return 0; }
+            /* Media pantalla al empezar a mantener y pantalla entera cuando ya
+               lleva un rato: el salto brusco de golpe era lo que se veía como
+               "brinco" en la lista. */
+            var rows = Math.max(2, Math.round(visibleRows() * o.columns / 2));
+            if (holdFast > HOLD_MIN * 2) { rows = visibleRows() * o.columns; }
             /* En una lista corta el salto no deja nada que ganar */
             if (rows < 2 || items.length <= rows + 1) { return 0; }
             return rows;
@@ -353,6 +365,13 @@
                     showEmpty(true, opts2.emptyText, opts2.emptyIcon);
                     canvas.style.height = '0px';
                 }
+                /* Aviso de contenido nuevo. La barra de acciones decide boton
+                   por boton si tiene algo que hacer («Filtrar» solo cuando la
+                   lista da de donde elegir); sin este aviso se queda pintada
+                   como cuando estaba vacia, porque la vista vuelve a enfocar
+                   lo que ya estaba enfocado y no hay cambio de foco que la
+                   despierte. */
+                App.Bus.emit('list:change', api);
                 return api;
             },
 
@@ -417,12 +436,19 @@
 
                 /* BOS LISTE: Onceden 'false' donuluyordu; bu durumda tuslar
                    genel spatial-nav'a dusuyor ve odak bambaska bir kolona
-                   kaciyordu ("problema de selección dentro de la categoría"). Artik
-                   yukari/asagi yutulur, sag/sol ise kolon degistirmek icin
-                   onEdge'e verilir. */
+                   kaciyordu ("problema de selección dentro de la categoría").
+                   ENTER yutulur (no hay nada que abrir); yukari/asagi tambien,
+                   pero ANTES se pregunta a onEdge: la rejilla vacia debe poder
+                   salir a la barra de acciones (▼) o al buscador (▲); si no,
+                   la pantalla parece muerta (favoritas vacias en Chromecast). */
                 if (!items.length) {
-                    if (code === KEY.UP || code === KEY.DOWN ||
-                        code === KEY.CH_UP || code === KEY.CH_DOWN || code === KEY.ENTER) {
+                    if (code === KEY.ENTER) { return true; }
+                    if (code === KEY.UP || code === KEY.CH_UP) {
+                        if (o.onEdge) { o.onEdge('up'); }
+                        return true;
+                    }
+                    if (code === KEY.DOWN || code === KEY.CH_DOWN) {
+                        if (o.onEdge) { o.onEdge('down'); }
                         return true;
                     }
                     if (code === KEY.LEFT)  { return o.onEdge ? o.onEdge('left') === true : false; }
@@ -430,7 +456,7 @@
                     return false;
                 }
 
-                if (code !== KEY.UP && code !== KEY.DOWN) { holdStreak = 0; }
+                if (code !== KEY.UP && code !== KEY.DOWN) { holdFast = 0; }
 
                 switch (code) {
                     case KEY.UP:
