@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Capa de video del reproductor nativo.
+
+  surface_type="texture_view" es obligatorio: con el SurfaceView por defecto
+  el firmware (Amlogic/HWC) manda el video a un plano fisico por DEBAJO del
+  framebuffer de la ventana. La ventana de Marea es opaca y el WebView va
+  encima, asi que ese plano nunca se ve: se oia el audio y los segundos
+  avanzaban, pero la pantalla quedaba oscura. Con TextureView los cuadros
+  entran al framebuffer de la ventana y la pagina transparente (ver
+  App.Utils.playerSurface) los deja pasar. Tambien permite verificar el
+  video con capturas de pantalla, algo imposible con el plano HWC.
+-->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:surface_type="texture_view"
+    app:show_buffering="never"
+    app:use_controller="false" />

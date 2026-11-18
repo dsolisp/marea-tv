@@ -1,0 +1,87 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'tv.marea.app'
+    buildFeatures { buildConfig true }
+    compileSdk { version = release(36) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId 'tv.marea.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 4
+        versionName '1.1.2'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildTypes {
+        debug {
+            enableUnitTestCoverage = providers.gradleProperty('coverage').isPresent()
+            enableAndroidTestCoverage = providers.gradleProperty('coverage').isPresent()
+        }
+        release { minifyEnabled false }
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/marea/assets')
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/marea/res')
+    testOptions { unitTests.returnDefaultValues = true }
+}
+
+def webRoot = rootProject.projectDir.parentFile
+def assetFiles = fileTree(webRoot) {
+    include 'index.html', 'css/*.css', 'js/**/*.js', 'views/*.js', 'services/*.js', 'player/*.js'
+    include 'assets/icon.png', 'assets/icon.svg', 'assets/splash.jpg', 'assets/splash.svg'
+    exclude 'services/diag.js'
+}
+tasks.register('packageMareaAssets') {
+    inputs.files(assetFiles)
+    outputs.dir(layout.buildDirectory.dir('generated/marea'))
+    doLast {
+        def out = layout.buildDirectory.dir('generated/marea').get().asFile
+        delete(out)
+        copy { from assetFiles; into new File(out, 'assets/web') }
+        def entry = new File(out, 'assets/web/index.html')
+        def verName = android.defaultConfig.versionName
+        def verCode = android.defaultConfig.versionCode
+        entry.text = entry.getText('UTF-8').replace('<script src="$WEBAPIS/webapis/webapis.js"></script>', '')
+            // Keep the shared 1920x1080 logical layout; wide viewport + overview mode scale it to
+            // fit the physical panel (720p/1080p/4K). Do not pin initial-scale or use device-width,
+            // which crops the fixed-px layout on panels smaller than 1920.
+            .replace('<meta name="viewport" content="width=1920, initial-scale=1, user-scalable=no">',
+                '<meta name="viewport" content="width=1920, user-scalable=no">')
+            .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: https:; connect-src \'self\'; object-src \'none\'; frame-src \'none\'; base-uri \'none\'">')
+            // Splash version must match the APK badging (install proof).
+            .replaceAll(/(id="splash-ver"[^>]*>)[^<]*/, "\$1v${verName}")
+        def verJs = new File(out, 'assets/web/js/core/version.js')
+        if (verJs.exists()) {
+            verJs.text = verJs.getText('UTF-8')
+                .replaceAll(/App\.VERSION\s*=\s*'[^']*'/, "App.VERSION = '${verName}'")
+                .replaceAll(/App\.BUILD\s*=\s*\d+/, "App.BUILD = ${verCode}")
+        }
+        // Android artwork is intercepted through native networking, including HTTP provider logos.
+        copy { from new File(webRoot, 'assets/icon.png'); into new File(out, 'res/drawable-nodpi'); rename { 'marea_icon.png' } }
+        // Native window background uses the same artwork as the HTML splash: the brand
+        // shows from the first native frame, before the WebView's first draw.
+        copy { from new File(webRoot, 'assets/splash.jpg'); into new File(out, 'res/drawable-nodpi'); rename { 'marea_splash_art.jpg' } }
+        def image = javax.imageio.ImageIO.read(new File(webRoot, 'assets/splash.jpg'))
+        def banner = new java.awt.image.BufferedImage(320, 180, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        def g = banner.createGraphics(); g.drawImage(image, 0, 0, 320, 180, null); g.dispose()
+        javax.imageio.ImageIO.write(banner, 'png', new File(out, 'res/drawable-nodpi/marea_banner.png'))
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'packageMareaAssets' }
+
+dependencies {
+    def media3 = '1.11.1'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    implementation "androidx.media3:media3-session:$media3"
+    implementation 'androidx.webkit:webkit:1.18.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    testImplementation 'org.json:json:20240303'
+    androidTestImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
