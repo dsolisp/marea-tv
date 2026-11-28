@@ -144,16 +144,16 @@ firmar y se conserva el arranque del contenedor.
 1. TV encendida y **Modo desarrollador** activo, con la IP de este equipo aceptada
    en la TV (no al revés). En esta unidad el registry no tiene paquete de Developer
    Mode, así que no aparece en Apps: el panel se abre desde el shell de Samsung,
-   enfocando **App Settings** en la tira de Apps y tecleando `<PIN_TV>` con los números
+   enfocando **App Settings** en la tira de Apps y tecleando el PIN de Modo desarrollador (`<PIN_TV>`) con los números
    del mando. Como el HOME propio es el launcher de `untizen`, primero hay que pasar
    por la tesela **Samsung home** al final de «Your Apps», que es la única puerta al
    shell donde vive ese panel. Después: toggle ON, Host PC IP con la IP de este equipo
-   (hoy `192.168.x.x`; léala con `ipconfig getifaddr en0`, no la suponga), y reiniciar
+   (léala con `ipconfig getifaddr en0` en este equipo, no la suponga), y reiniciar
    la TV. Si la TV se apagó y encendió, el toggle vuelve a OFF.
-2. `~/tizen-studio/tools/sdb connect 192.168.x.x:26101`
-   - La TV es `.121` (MAC `XX:XX:XX (MAC omitida)`, OUI de Samsung) y abre el puerto cuando el
-     Modo desarrollador está encendido. `tools/deploy.sh` usa esa IP por defecto;
-     cámbiala con `TVHOST=... bash tools/deploy.sh`.
+2. `~/tizen-studio/tools/sdb connect <IP_TV>:26101`
+   - `<IP_TV>` es la IP fija de la TV en tu red (reserva en el router). Abre el puerto
+     cuando el Modo desarrollador está encendido. `tools/deploy.sh` y `tools/restore.sh`
+     exigen `TVHOST`: `TVHOST=<IP_TV> bash tools/deploy.sh`.
    - Si el TCP entra pero responde `failed to connect to …:26101`, la TV está
      rechazando el origen: el campo Host PC IP dice otra máquina, o la que tenía
      este equipo antes de que el DHCP lo moviera. Se arregla en el panel del

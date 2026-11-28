@@ -27,10 +27,11 @@
 
     App.Views = App.Views || {};
 
-    /* PIN de la carpeta «Adultos». Control parental de casa: no es un cifrado,
-       quien tenga la app puede leerlo en el codigo. Se pide una vez por sesion
+    /* PIN de la carpeta «Adultos». Control parental de casa: se crea la
+       primera vez que se abre la carpeta y se guarda en este dispositivo. No
+       va en el codigo fuente. No es un cifrado. Se pide una vez por sesion
        (hasta cerrar la app), no al pasar por la fila. */
-    var ADULT_PIN = '<retirado>';
+    var K_ADULT_PIN = 'live.adultPin';
     var adultOpen = false;
 
     App.Views.live = function () {
@@ -457,25 +458,56 @@
             return rows;
         }
 
-        /* PIN de «Adultos». Un acierto abre la carpeta para toda la sesion. */
+        /* PIN de «Adultos». Sin PIN guardado, primero se crea uno. Un acierto
+           abre la carpeta para toda la sesion. */
         function askAdultPin() {
+            var saved = String(App.Storage.get(K_ADULT_PIN, '') || '');
+            if (!saved) { return createAdultPin(); }
             return App.UI.Modal.promptPin('Adultos', 'Introduce el PIN para ver esta carpeta.')
                 .then(function (pin) {
                     if (pin === undefined) { return false; }
-                    if (String(pin).trim() !== ADULT_PIN) {
+                    if (String(pin).trim() !== saved) {
                         App.UI.Toast.error('PIN incorrecto');
                         return false;
                     }
-                    adultOpen = true;
-                    for (var i = 0; i < categories.length; i++) {
-                        if (categories[i].id === App.Catalog.ADULT_ID) {
-                            categories[i].glyph = '\uD83D\uDD13';
-                            catList.refreshIndex(i);
-                            break;
-                        }
-                    }
-                    return true;
+                    return openAdultFolder();
                 });
+        }
+
+        /* Primera vez: el PIN se escribe dos veces para no guardar un error de tecleo. */
+        function createAdultPin() {
+            return App.UI.Modal.promptPin('Adultos', 'Crea un PIN de 4 a 8 digitos para esta carpeta.')
+                .then(function (first) {
+                    if (first === undefined) { return false; }
+                    var pin = String(first).trim();
+                    if (!/^\d{4,8}$/.test(pin)) {
+                        App.UI.Toast.error('El PIN debe tener de 4 a 8 digitos');
+                        return false;
+                    }
+                    return App.UI.Modal.promptPin('Adultos', 'Repite el PIN para confirmarlo.')
+                        .then(function (again) {
+                            if (again === undefined) { return false; }
+                            if (String(again).trim() !== pin) {
+                                App.UI.Toast.error('Los PIN no coinciden');
+                                return false;
+                            }
+                            App.Storage.set(K_ADULT_PIN, pin);
+                            App.UI.Toast.info('PIN de Adultos creado');
+                            return openAdultFolder();
+                        });
+                });
+        }
+
+        function openAdultFolder() {
+            adultOpen = true;
+            for (var i = 0; i < categories.length; i++) {
+                if (categories[i].id === App.Catalog.ADULT_ID) {
+                    categories[i].glyph = '\uD83D\uDD13';
+                    catList.refreshIndex(i);
+                    break;
+                }
+            }
+            return true;
         }
 
         /* La primera eleccion debe tener canales: los atajos de arriba suelen

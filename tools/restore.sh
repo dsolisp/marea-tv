@@ -5,7 +5,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SDB="${SDB:-$HOME/tizen-studio/tools/sdb}"
-TVHOST="${TVHOST:-192.168.x.x}"
+TVHOST="${TVHOST:?define TVHOST con la IP de la TV}"
 UNTIZEN="${UNTIZEN:-$HOME/Documents/GitHub/Personal/untizen}"
 FW="${FW:-T-PTMCUABC-0090-2220.4}"
 BACKUP="/opt/usr/share/marea-backups/smarters-original.tmg"

@@ -58,7 +58,7 @@ Ajustes del sistema > Android TV Enterprise > Depuración inalámbrica, y el pue
 conexión cambia en cada sesión.
 
 ```sh
-adb connect 192.168.x.x:39615          # Chromecast, el puerto es de esta sesión
+adb connect <IP_CHROMECAST>:<PUERTO>      # Chromecast, el puerto es de esta sesión
 adb -s <serial> shell am start -n tv.marea.app/.MainActivity
 adb -s <serial> shell input keyevent <código>
 adb -s <serial> exec-out screencap -p > .local/shots/prueba.png
@@ -199,7 +199,7 @@ Instalarlo con `npm --prefix tests i playwright` deja la comprobación autónoma
 
 1. **Revisión visual en el Haier 4K.** La ronda de capturas del arreglo geométrico se hizo
    en la Chromecast. Queda el mismo par de fotos en el panel 4K para descartar recortes por
-   escalado distinto. Ojo: el Haier responde en `192.168.x.x:5555` y el puerto de la
+   escalado distinto. Ojo: el Haier responde en `<IP_HAIER>:5555` y el puerto de la
    Chromecast cambia en cada sesión.
 2. **Reempaquetar el widget Tizen** con los cambios de `css/views.css` y `js/core/nav.js`,
    y verificar el Inicio en la Samsung. El CSS es compartido, así que el arreglo llega al
