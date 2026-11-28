@@ -21,10 +21,11 @@ const { createRequire } = require('module');
  * al lado. Sin navegador no hay nada que medir: se sale con código 2 y un mensaje
  * claro, no con un require ilegible. */
 function loadChromium() {
+    /* PLAYWRIGHT_PKG apunta a un package.json de otro workspace, si hace falta. */
     const orígenes = [
         path.join(__dirname, 'package.json'),
-        '/ruta/al/workspace/package.json',
-    ];
+        process.env.PLAYWRIGHT_PKG,
+    ].filter(Boolean);
     for (const g of orígenes) {
         try { return createRequire(g)('playwright').chromium; } catch (e) { /* otro origen */ }
     }

@@ -8,7 +8,8 @@
 'use strict';
 const path = require('path');
 const { createRequire } = require('module');
-const req = createRequire('/ruta/al/workspace/package.json');
+/* PLAYWRIGHT_PKG apunta a un package.json con Playwright instalado. */
+const req = createRequire(process.env.PLAYWRIGHT_PKG || path.join(__dirname, 'package.json'));
 const { chromium } = req('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
