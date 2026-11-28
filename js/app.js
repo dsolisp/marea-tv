@@ -50,16 +50,15 @@
             return;
         }
 
-        /* (a) Metin girisi yapiliyor: tuslar TV klavyesine aittir.
-               ui/field.js kendi keydown dinleyicisiyle Enter/Back'i yonetir. */
-        if (App.UI.Field.isEditing()) { return; }
-
-        /* (b) Modal her seyin onunde */
+        /* (a) Modal primero: si hay aviso abierto, el teclado IME no lo traga. */
         if (App.UI.Modal.isOpen()) {
             App.UI.Modal.onKey(code);
             e.preventDefault();
             return;
         }
+
+        /* (b) Texto en edición: las teclas van al IME del TV. */
+        if (App.UI.Field.isEditing()) { return; }
 
         /* Yukleniyor ekrani acikken yalnizca Back calissin (iptal hissi) */
         if (App.UI.Loading.isVisible() && code !== KEY.BACK && code !== KEY.EXIT) {

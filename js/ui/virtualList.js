@@ -127,7 +127,7 @@
 
             ensurePool();
 
-            var firstRow = Math.max(0, Math.floor(scrollTop / rowH) - o.buffer);
+            var firstRow = Math.max(0, ((scrollTop / rowH) | 0) - o.buffer);
             var lastRow = Math.min(rowCount() - 1, firstRow + visibleRows() + o.buffer * 2 - 1);
             var start = firstRow * o.columns;
             var end = Math.min(items.length - 1, (lastRow + 1) * o.columns - 1);
@@ -139,7 +139,7 @@
                 var slot = pool[p++];
                 if (!slot) { break; }
                 var node = slot.node;
-                var row = o.columns > 1 ? Math.floor(i / o.columns) : i;
+                var row = o.columns > 1 ? ((i / o.columns) | 0) : i;
                 var col = o.columns > 1 ? (i % o.columns) : 0;
 
                 node.style.display = '';
@@ -174,8 +174,16 @@
                     }
                 }
 
-                U.toggleClass(node, 'is-focused', active && i === index);
-                U.toggleClass(node, 'is-current', !active && i === index);
+                var wantFocus = !!(active && i === index);
+                var wantCurrent = !!(!active && i === index);
+                if (node.__focused !== wantFocus) {
+                    node.__focused = wantFocus;
+                    U.toggleClass(node, 'is-focused', wantFocus);
+                }
+                if (node.__current !== wantCurrent) {
+                    node.__current = wantCurrent;
+                    U.toggleClass(node, 'is-current', wantCurrent);
+                }
             }
 
             /* Kullanilmayan havuz ogelerini gizle */

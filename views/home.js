@@ -116,6 +116,7 @@
             for (i = 0; i < all.length && out.length < 12; i++) {
                 var it = all[i];
                 if (!it) { continue; }
+                if (it.type === 'live' && App.Catalog.isAdultItem(it)) { continue; }
                 if (it.type === 'movie' || it.type === 'episode' || it.type === 'live') {
                     out.push(it);
                 }
@@ -163,7 +164,8 @@
                     if (item.type !== 'live' && item.duration > 0 && item.position > 0) {
                         var bar = U.el('div', 'rail__pbar');
                         var fill = U.el('div', 'rail__pbar-fill');
-                        fill.style.width = Math.min(100, Math.round(item.position * 100 / item.duration)) + '%';
+                        fill.style.transform = 'scaleX(' +
+                            Math.max(0, Math.min(1, item.position / item.duration)) + ')';
                         bar.appendChild(fill);
                         tile.appendChild(bar);
                     }

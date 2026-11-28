@@ -48,7 +48,7 @@
 
             var sub = [App.Actions.typeName(item.type), timeAgo(item.watchedAt)];
             if (item.type === 'episode' && item.season) {
-                sub.splice(1, 0, 'S' + U.pad2(item.season) + 'B' + U.pad2(item.episodeNum));
+                sub.splice(1, 0, 'T' + U.pad2(item.season) + 'E' + U.pad2(item.episodeNum));
             }
             if (item.type !== 'live' && item.position > 0 && item.duration > 0) {
                 sub.push(U.duration(item.position) + ' / ' + U.duration(item.duration));
@@ -59,7 +59,8 @@
                 var bar = U.el('div', 'pbar');
                 bar.style.marginTop = '.35rem';
                 var fill = U.el('div', 'pbar__fill');
-                fill.style.width = Math.min(100, Math.round(item.position * 100 / item.duration)) + '%';
+                fill.style.transform = 'scaleX(' +
+                    Math.max(0, Math.min(1, item.position / item.duration)) + ')';
                 bar.appendChild(fill);
                 texts.appendChild(bar);
             }
@@ -69,7 +70,9 @@
         }
 
         function reload() {
-            items = App.History.list();
+            items = App.History.list().filter(function (it) {
+                return !(it && it.type === 'live' && App.Catalog.isAdultItem(it));
+            });
             headEl.textContent = 'VISTOS HACE POCO  (' + items.length + ')';
             App.UI.ImageLoader.flush();
             list.setItems(items, {

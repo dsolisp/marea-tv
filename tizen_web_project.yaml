@@ -53,6 +53,7 @@ files:
   - js/core/utils.js
   - js/ui/field.js
   - js/ui/imageLoader.js
+  - js/ui/letterRail.js
   - js/ui/loading.js
   - js/ui/modal.js
   - js/ui/toast.js

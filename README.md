@@ -45,7 +45,8 @@ adaptada a Xtream Codes y con la interfaz en español.
   que «Filtrar» se ve atenuado y el aviso «Aún no hay nada en la lista que
   filtrar» por fin puede aparecer.
 - **Buscar ya no es un cuadro de texto**: al entrar muestra el catálogo completo
-  del alcance elegido, ordenado A-Z, y se recorre con 🔤 Saltar a la letra. Con
+  del alcance elegido, ordenado A-Z, y se recorre con el carril de letras a la
+  derecha (▶ desde la lista, ▲ ▼ para elegir letra, OK para saltar). Con
   la cuenta real son 102 657 títulos. El botón **SEARCH** del mando abre esa
   pantalla desde el Inicio, y volver a pulsarlo pasa al teclado si uno quiere
   escribir. La última búsqueda que dio resultados queda guardada y vuelve con

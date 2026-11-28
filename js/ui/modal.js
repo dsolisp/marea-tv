@@ -226,6 +226,24 @@
                 copy: opts.copy, buttons: buttons, cancelValue: undefined });
         },
 
+        /**
+         * PIN de una carpeta protegida. Campo oculto y teclado numerico si la
+         * TV lo ofrece. @returns {Promise<string|undefined>} undefined = cancelo
+         */
+        promptPin: function (title, message) {
+            return open({
+                title: title,
+                message: message,
+                field: { label: 'PIN', value: '', type: 'password', inputMode: 'numeric',
+                         maxLength: 8, hint: 'OK para escribir el PIN. Atrás cancela.' },
+                buttons: [
+                    { text: 'Entrar', value: 'text', className: 'btn--primary' },
+                    { text: 'Cancelar', value: undefined }
+                ],
+                cancelValue: undefined
+            });
+        },
+
         close: close,
 
         /** app.js tarafindan cagrilir. @returns {boolean} tus tuketildi mi */

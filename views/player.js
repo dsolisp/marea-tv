@@ -222,6 +222,9 @@
 
             U.empty(elBadges);
             if (isLive) { elBadges.appendChild(U.el('span', 'badge badge--live', 'EN VIVO')); }
+            if (isLive && App.Health && App.Health.state(item.id) === 'sin') {
+                elBadges.appendChild(U.el('span', 'badge badge--warn', 'SIN SEÑAL'));
+            }
             /* Dosya turu (MKV, MP4, AVI...): sarma sorunlarinin cogu
                dosya turune baglidir, ariza bildirirken isimize yarar */
             if (!isLive && item.containerExtension) {
@@ -230,7 +233,7 @@
             if (App.Favorites.has(item)) { elBadges.appendChild(U.el('span', 'badge', '★')); }
 
             lastProg = null;
-            elFill.style.width = '0%';
+            elFill.style.transform = 'scaleX(0)';
             if (isLive) {
                 elCur.textContent = '';
                 elDur.textContent = '';
@@ -265,12 +268,12 @@
                 if (nn && nn.now) {
                     elNow.textContent = 'Ahora: ' + nn.now.title + '   ' + App.EPG.timeRange(nn.now);
                     var pct = App.EPG.progressOf(nn.now);
-                    elFill.style.width = Math.round(pct * 100) + '%';
+                    elFill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, pct)) + ')';
                     elCur.textContent = U.hhmm(nn.now.start);
                     elDur.textContent = nn.now.stop ? U.hhmm(nn.now.stop) : '';
                 } else {
                     elNow.textContent = 'No hay información del programa';
-                    elFill.style.width = '0%';
+                    elFill.style.transform = 'scaleX(0)';
                 }
                 elNext.textContent = (nn && nn.next) ? ('Siguiente:  ' + nn.next.title) : '';
             });
@@ -295,7 +298,9 @@
             var dur = d ? U.duration(d / 1000) : '--:--';
             if (elCur.textContent !== cur) { elCur.textContent = cur; }
             if (elDur.textContent !== dur) { elDur.textContent = dur; }
-            elFill.style.width = d ? (Math.min(100, lastProg.p * 100 / d) + '%') : '0%';
+            elFill.style.transform = d
+                ? ('scaleX(' + Math.max(0, Math.min(1, lastProg.p / d)) + ')')
+                : 'scaleX(0)';
         }
 
         /* ================= Hizlanan sarma ================= */
@@ -417,7 +422,7 @@
             nextUpEl.appendChild(U.el('div', 'nextup__label', title));
 
             var name = nx.type === 'episode'
-                ? ('S' + U.pad2(nx.season) + 'B' + U.pad2(nx.episodeNum) + '  ' + nx.name)
+                ? ('T' + U.pad2(nx.season) + 'E' + U.pad2(nx.episodeNum) + '  ' + nx.name)
                 : nx.name;
             nextUpEl.appendChild(U.el('div', 'nextup__name', name));
 
@@ -1079,7 +1084,7 @@
                 return;
             }
 
-            var label = q.query + (q.season ? ('  S' + U.pad2(q.season) + 'B' + U.pad2(q.episode)) : '');
+            var label = q.query + (q.season ? ('  T' + U.pad2(q.season) + 'E' + U.pad2(q.episode)) : '');
 
             /* ONBELLEK: daha once indirildiyse internete hic cikma */
             App.SubtitleCache.get(item).then(function (cached) {
@@ -1276,7 +1281,7 @@
 
                 var ep = todo[i++];
                 App.UI.Loading.setProgress(
-                    i + ' / ' + todo.length + '   •   S' + U.pad2(ep.season) + 'B' + U.pad2(ep.episodeNum) +
+                    i + ' / ' + todo.length + '   •   T' + U.pad2(ep.season) + 'E' + U.pad2(ep.episodeNum) +
                     '   •   encontrados: ' + ok);
 
                 var q = App.OpenSubtitles.queryFor(ep, seriesTitleFromContext());
@@ -1449,6 +1454,9 @@
                 showBuffering('Abriendo transmisión...');
                 showOsd(true);
 
+                /* Sale del preview lateral (si venía de live) a pantalla completa. */
+                if (App.Player.setFullscreen) { App.Player.setFullscreen(); }
+
                 /* ONEMLI: play() promise'i BILEREK dondurulmuyor.
                    Dondurulseydi router gecisi yayin hazir olana kadar
                    beklerdi ve yayin acilmiyorsa kullanici 30 saniye
@@ -1456,7 +1464,8 @@
                 App.Player.play(item, {
                     context: params.context,
                     startMs: params.startMs,
-                    resume: App.Settings.get('autoResume')
+                    resume: App.Settings.get('autoResume'),
+                    adopt: !!params.adopt
                 });
             },
 

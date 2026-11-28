@@ -34,7 +34,7 @@
 
         var catMode = 'themes';   /* 'themes' | 'countries' | 'folders' */
         var loadedCatId = null;
-        var marks = null, azOpen = false, azBar = null, azChips = [], azFirstRowY = 0;
+        var azRail = null;
         var fSel = {};            /* facetas elegidas: { plataforma:'netflix', ... } */
         var sheetHost = null;     /* columna donde vive el panel de filtros */
 
@@ -104,7 +104,7 @@
 
             var prog = App.History.progressOf(item.key);
             r.bar.style.display = prog > 0.02 ? '' : 'none';
-            r.fill.style.width = Math.round(prog * 100) + '%';
+            r.fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, prog)) + ')';
 
             App.UI.ImageLoader.into(r.img, item.logo, '🎬');
         }
@@ -317,6 +317,8 @@
             return out;
         }
 
+        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 250);
+
         function applyFilter() {
             var raw = filterField ? filterField.getValue() : '';
             var q = U.normalize(raw);
@@ -349,94 +351,11 @@
                 emptyIcon: q ? '🔍' : (byFacets ? '⚙' : '📭')
             });
 
-            marks = null;
-            hideLetters();
 
             var cat = catList && catList.getItem();
             headEl.textContent = 'PELÍCULAS  —    ' + ((cat && cat.name) || '') +
                 App.UI.Filters.note(fSel) +
                 '  (' + movies.length + ((q || byFacets) ? (' / ' + allMovies.length) : '') + ')';
-        }
-
-        /* ---------------- Salto A-Z ----------------
-           Este mando no tiene numeros y el teclado de la TV se mueve letra
-           por letra, asi que la via rapida para caer en una pelicula es una
-           fila de letras: ◀ ▶ para elegirla, OK para saltar. Solo aparece
-           cuando la lista es larga de verdad. */
-
-        function ensureMarks() {
-            if (!marks) { marks = App.Catalog.letters(movies); }
-            return marks;
-        }
-
-        function buildLetters() {
-            var m = ensureMarks();
-            U.empty(azBar);
-            azChips = [];
-            for (var i = 0; i < m.length; i++) {
-                (function (mark, idx) {
-                    var chip = U.el('button', 'azchip',
-                                    mark.letter === '#' ? '#' : mark.letter.toUpperCase());
-                    chip.setAttribute('type', 'button');
-                    chip.setAttribute('id', 'az-m-' + idx);
-                    chip.setAttribute('data-no-auto-focus', 'true');
-                    App.Nav.bind(chip, function () { jumpLetter(mark); });
-                    azBar.appendChild(chip);
-                    azChips.push(chip);
-                })(m[i], i);
-            }
-            /* La tira se parte en dos filas y Nav busca por geometria: el
-               ultimo chip de la primera fila no tiene nada a su derecha.
-               Encadenarlos por indice cruza el salto de fila sin sorpresas. */
-            for (var j = 0; j < azChips.length; j++) {
-                if (j > 0) { azChips[j].setAttribute('data-nav-left', '#az-m-' + (j - 1)); }
-                if (j < azChips.length - 1) {
-                    azChips[j].setAttribute('data-nav-right', '#az-m-' + (j + 1));
-                }
-            }
-            azBar.appendChild(U.el('div', 'azbar__hint',
-                                   '◀ ▶  letra     OK  saltar     ▲  volver a la lista'));
-        }
-
-        /** ▲ solo sale de la tira cuando se esta en su primera fila; si no,
-            la fila de arriba pide otra letra. */
-        function azOnFirstRow() {
-            var el = App.Nav.get();
-            return !!el && azChips.indexOf(el) !== -1 && el.offsetTop <= azFirstRowY;
-        }
-
-        function showLetters() {
-            if (movies.length < 30) {
-                App.UI.Toast.info('La lista es corta: se recorre con ▼');
-                return false;
-            }
-            buildLetters();
-            azOpen = true;
-            azBar.classList.remove('hidden');
-            /* hasta aqui la tira estaba en display:none y no tenia medida */
-            azFirstRowY = azChips.length ? azChips[0].offsetTop : 0;
-            /* cae en la letra de la pelicula que se esta mirando */
-            var cur = grid.getItem();
-            var want = cur ? App.Catalog.letterOfItem(cur) : '';
-            for (var i = 0; i < azChips.length; i++) {
-                if (String(azChips[i].textContent).toLowerCase() === want) {
-                    App.Nav.focus(azChips[i]);
-                    return true;
-                }
-            }
-            App.Nav.focus(azChips[0]);
-            return true;
-        }
-
-        function hideLetters() {
-            azOpen = false;
-            if (azBar) { azBar.classList.add('hidden'); }
-        }
-
-        function jumpLetter(mark) {
-            hideLetters();
-            grid.setIndex(mark.index, { jump: true });
-            App.Nav.focus(gridHost);
         }
 
         /* Al cambiar el foco de categoria se cargan las peliculas (con
@@ -587,7 +506,7 @@
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
                     placeholder: '🔍  Buscar películas en esta categoría...',
-                    onChange: function () { applyFilter(); },
+                    onChange: function () { applyFilterSoon(); },
                     onSubmit: function () {
                         applyFilter();
                         App.Nav.focus(gridHost);
@@ -607,11 +526,6 @@
                     App.UI.Skeleton.mount(skLayer, { kind: 'posters', count: 8 });
                 }
 
-                /* Tira A-Z: vive oculta y solo se ve mientras se elige letra.
-                   Va ENCIMA del pie de la rejilla (absoluta) para que la
-                   geometria del virtualList no se desplace al abrirla. */
-                azBar = U.el('div', 'azbar hidden');
-                colGrid.appendChild(azBar);
 
                 cols.appendChild(colGrid);
 
@@ -637,10 +551,6 @@
                       enabled: function () { return !!App.Catalog.vod.facets(allMovies).length; },
                       disabledHelp: App.UI.Filters.noWhere,
                       run: openFilters },
-                    { keyText: '🔤', label: 'Saltar a la letra',
-                      enabled: function () { return movies.length >= 30; },
-                      disabledHelp: 'La lista es corta: se recorre con ▼',
-                      run: showLetters },
                     { keyText: '▲', label: 'Buscar en la categoría',
                       run: function () { filterField.focusBox(); } },
                     { label: 'Buscar en todo el catálogo',
@@ -678,10 +588,19 @@
                         if (dir === 'left') { App.Nav.focus(catHost); return true; }
                         if (dir === 'up') { filterField.focusBox(); return true; }
                         /* ▼ al final de la rejilla (y ▶ en la esquina) abren la barra */
+                        if (dir === 'right' && azRail.focusFor(grid.getItem())) { return true; }
                         if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
                         return false;
                     }
                 });
+
+                /* Carril A-Z a la derecha de la lista (listas >= 30) */
+                azRail = App.UI.LetterRail.create({
+                    column: colGrid,
+                    body: gridHost,
+                    list: function () { return grid; }
+                });
+                azRail.render();
 
                 App.Nav.bind(catHost, function () { catList.select(); }, {
                     onFocus: function () { catList.setActive(true); },
@@ -723,24 +642,13 @@
             onKey: function (code) {
                 /* El panel de filtros esta abierto: las teclas son suyas. */
                 if (App.UI.Filters.onKey(code)) { return true; }
-                /* La tira A-Z es una capa encima de la lista: ▲ o ATRAS
-                   cierran la tira, no la pantalla. */
-                if (azOpen && (code === KEY.BACK || (code === KEY.UP && azOnFirstRow()))) {
-                    hideLetters();
-                    App.Nav.focus(gridHost);
-                    return true;
-                }
                 if (code === KEY.YELLOW) { toggleFav(); return true; }
                 if (code === KEY.SEARCH) { App.Router.go('search', { scope: 'movie' }); return true; }
                 return false;
             },
 
             onBack: function () {
-                if (azOpen) {
-                    hideLetters();
-                    App.Nav.focus(gridHost);
-                    return true;
-                }
+                if (azRail && azRail.hasFocus()) { azRail.back(); return true; }
                 /* En una vista secundaria (paises, carpetas del proveedor),
                    ATRAS vuelve a temas: es el camino por el que se entro. */
                 if (catMode !== 'themes') {
@@ -766,9 +674,7 @@
                 catList = grid = null;
                 filterField = null;
                 sheetHost = null;
-                azChips = [];
-                azBar = null;
-                azOpen = false;
+                if (azRail) { azRail.destroy(); azRail = null; }
             }
         };
     };

@@ -402,10 +402,15 @@ function barOk(name) {
     chk('account expiry shown', /Vence: /.test(q('.topbar__meta').textContent), q('.topbar__meta').textContent.trim());
 
     // ---- Canli TV ----
+    App.Storage.remove('live.catMode');
     App.Storage.set('live.lastCategory', '__all__');
     await openCard('live'); await wait(300);
     chk('live view mounted', view() === 'live', view());
     chk('live categories rendered', qa('.col--cats .list__item').length > 0, qa('.col--cats .list__item').length);
+    chk('default: carpetas del proveedor al abrir',
+        /Volver a temas/.test(q('.col--cats').textContent) ||
+        /CATEGORÍAS — carpetas/.test(q('.col--cats').textContent),
+        q('.col--cats .col__head') ? q('.col--cats .col__head').textContent : q('.col--cats').textContent.slice(0, 80));
     const chRows = qa('.col--channels .list__item');
     chk('live channels virtualised', chRows.length > 0 && chRows.length < 40, chRows.length + ' DOM rows');
     const vl = q('.col--channels .col__body').__vlist;
@@ -450,6 +455,13 @@ function barOk(name) {
     chk('el salto de pagina tambien cae en la rejilla',
         Math.abs(scrollOf() % rowH) < 0.01, 'scroll=' + scrollOf());
     chk('channel row has logo+name', !!q('.col--channels .ch__logo') && !!q('.col--channels .ch__name'));
+    /* El numero del proveedor se ve en cada fila: es lo que sirve para teclear un canal. */
+    const numRow = q('.col--channels .list__item');
+    const numEl = numRow && numRow.querySelector('.ch__num');
+    const numList = q('.col--channels .col__body').__vlist.getItems();
+    chk('cada fila de canal muestra su numero', !!numEl && /^\d+$/.test(numEl.textContent) &&
+        numList.some(it => String(it.num) === numEl.textContent),
+        numEl ? numEl.textContent : 'sin .ch__num');
     await wait(600); // EPG debounce
     chk('EPG panel filled', /Şimdiki Program/.test(q('.col--side').textContent),
         q('.side__prog') ? q('.side__prog').textContent : 'n/a');
@@ -468,9 +480,13 @@ function barOk(name) {
 
     /* ---- Acciones con FLECHAS: el mando sin teclas de color ----
        El usuario llega a ROJO/VERDE/AMARILLO/AZUL tras ~10 toques, asi que
-       ▶ tiene que abrir una barra navegable y OK ejecutar la accion. */
+       ▶ tiene que llegar a una barra navegable y OK ejecutar la accion.
+       Con la lista larga, ▶ primero entra al carril A-Z y otro ▶ abre la barra. */
     key(K.RIGHT);
-    chk('▶ desde el canal abre la barra', App.UI.ActionBar.isFocused());
+    chk('▶ desde el canal entra al carril A-Z', App.Nav.get() && App.Nav.get().classList.contains('azrail__chip'),
+        App.Nav.get() ? App.Nav.get().className : 'null');
+    key(K.RIGHT);
+    chk('▶ desde el carril abre la barra', App.UI.ActionBar.isFocused());
     const btn = App.Nav.get();
     chk('el boton dice la verdad', /Poner en favoritos/.test(btn.textContent), btn.textContent.trim());
     key(K.ENTER);
@@ -487,28 +503,22 @@ function barOk(name) {
         App.Nav.get() ? App.Nav.get().className : 'null');
     barOk('live');
 
-    /* ---- DISTRIBUCION POR TEMA Y PAIS ----
-       La columna izquierda ya no es la lista del proveedor: son temas, y de
-       ahi se baja a los paises o a las carpetas crudas. */
+    /* ---- DISTRIBUCION: default = carpetas; temas/paises siguen accesibles ---- */
     const catVl = q('.col--cats .col__body').__vlist;
+    const catHostEl = q('.col--cats .col__body');
     const catTxt = () => q('.col--cats').textContent;
-    chk('temas: sin adornos del proveedor',
-        !/& DEPORTES/.test(catTxt()) && !/P\+/.test(catTxt()), catTxt().slice(0, 60));
-    chk('temas: deportes, cine y noticias como filas',
-        /Deportes/.test(catTxt()) && /Cine/.test(catTxt()) && /Noticias/.test(catTxt()));
-    chk('temas: los paises sueltos no aparecen', !/MEXICO/.test(catTxt()), catTxt().slice(0, 80));
-    chk('temas: atajos para las otras vistas',
-        /Ver por país/.test(catTxt()) && /Carpetas del proveedor/.test(catTxt()) &&
-        /Todos los canales/.test(catTxt()));
-    chk('temas: cada fila lleva su glifo', qa('.col--cats .cat__glyph').length > 0,
-        qa('.col--cats .cat__glyph').length);
+    function focusCats() { App.Nav.focus(catHostEl); }
 
     key(K.BACK); await wait(60);                    // canales -> categorias
     chk('el foco esta en la columna de carpetas',
-        App.Nav.get() === q('.col--cats .col__body'));
+        App.Nav.get() === catHostEl);
 
-    catVl.jumpTo(r => r.go === 'folders'); key(K.ENTER); await wait(60);
-    chk('carpetas del proveedor: se abre la lista cruda',
+    /* Si un BACK previo subió a temas, volvemos a carpetas para medirlas. */
+    if (!/Volver a temas/.test(catTxt())) {
+        focusCats();
+        catVl.jumpTo(r => r.go === 'folders'); key(K.ENTER); await wait(80);
+    }
+    chk('carpetas del proveedor: lista cruda',
         /Volver a temas/.test(catTxt()) && /DEPORTES/.test(catTxt()) &&
         /Kategori 6/.test(catTxt()), catTxt().slice(0, 80));
     chk('carpetas del proveedor: sin prefijos de adorno',
@@ -520,10 +530,30 @@ function barOk(name) {
     }
     chk('carpetas del proveedor: orden A-Z natural, no el del servidor', lOrd,
         lFolders.map(r => r.name).join('|').slice(0, 90));
-    key(K.BACK); await wait(60);
+
+    focusCats();
+    catVl.jumpTo(r => r.go === 'themes'); key(K.ENTER); await wait(80);
+    chk('temas: sin adornos del proveedor',
+        !/& DEPORTES/.test(catTxt()) && !/P\+/.test(catTxt()), catTxt().slice(0, 60));
+    chk('temas: deportes, cine y noticias como filas',
+        /Deportes/.test(catTxt()) && /Cine/.test(catTxt()) && /Noticias/.test(catTxt()));
+    chk('temas: los paises sueltos no aparecen', !/MEXICO/.test(catTxt()), catTxt().slice(0, 80));
+    chk('temas: atajos para las otras vistas',
+        /Ver por país/.test(catTxt()) && /Carpetas del proveedor/.test(catTxt()) &&
+        /Todos los canales/.test(catTxt()));
+    chk('temas: cada fila lleva su glifo', qa('.col--cats .cat__glyph').length > 0,
+        qa('.col--cats .cat__glyph').length);
+
+    focusCats();
+    catVl.jumpTo(r => r.go === 'folders'); key(K.ENTER); await wait(80);
+    key(K.BACK); await wait(60);                    // en columna cats → temas
+    if (App.Nav.get() === q('.col--channels .col__body')) {
+        key(K.BACK); await wait(60);
+    }
     chk('ATRÁS vuelve a temas desde las carpetas', /Ver por país/.test(catTxt()));
 
-    catVl.jumpTo(r => r.go === 'countries'); key(K.ENTER); await wait(60);
+    focusCats();
+    catVl.jumpTo(r => r.go === 'countries'); key(K.ENTER); await wait(80);
     chk('por país: una fila por país, México unido',
         /México/.test(catTxt()) && !/MEXICO 2/.test(catTxt()), catTxt().slice(0, 90));
     catVl.jumpTo(r => String(r.id).indexOf('pais:') === 0);
@@ -542,8 +572,15 @@ function barOk(name) {
 
     /* Se vuelve al estado que el resto del test espera: la lista entera y el
        foco sobre Kanal 100, como despues del salto numerico. */
-    catVl.jumpTo(r => r.id === App.Content.ALL_ID);
-    key(K.ENTER); await wait(300);
+    focusCats();
+    if (!/Ver por país/.test(catTxt()) || /CATEGORÍAS — países/.test(catTxt())) {
+        catVl.jumpTo(r => r.go === 'themes'); key(K.ENTER); await wait(100);
+        focusCats();
+    }
+    const allIdx = catVl.jumpTo(r => r.id === App.Content.ALL_ID);
+    chk('temas: fila Todos los canales enfocable', allIdx >= 0 && catVl.getItem().id === App.Content.ALL_ID,
+        allIdx + ' / ' + (catVl.getItem() && catVl.getItem().id));
+    key(K.ENTER); await wait(500);
     chk('temas: «Todos los canales» deja la lista entera', vl.count() === 2500, vl.count());
     key(K.N1); key(K.N0); key(K.N0); await wait(1400);
     chk('foco listo para el reproductor', vl.getItem().num === 100, 'num=' + vl.getItem().num);
@@ -617,17 +654,23 @@ function barOk(name) {
 
     key(K.ENTER); await wait(250);
     key(K.DOWN); key(K.ENTER); await wait(400);
-    chk('senal: se puede abrir de todos modos', view() === 'player', view());
-    key(K.BACK); await wait(80);
-    if (view() === 'player') { key(K.BACK); await wait(250); }
-    chk('senal: se vuelve a la lista', view() === 'live', view());
+    /* «Probar en preview» deja la grilla; el video va al panel lateral. */
+    chk('senal: probar en preview sigue en la lista', view() === 'live', view());
+    chk('senal: preview activo tras forzar',
+        !!(App.Player.isPreview && App.Player.isPreview()), String(App.Player.isPreview && App.Player.isPreview()));
+    key(K.BACK); await wait(200);
+    chk('senal: atras corta el preview',
+        view() === 'live' && !(App.Player.isPreview && App.Player.isPreview()), view());
 
     key(K.ENTER); await wait(250);
     key(K.ENTER); await wait(450);
-    chk('senal: saltar abre otro canal', view() === 'player', view());
-    const skippedName = q('.osd__name') ? q('.osd__name').textContent : '';
+    chk('senal: saltar abre preview de otro canal', view() === 'live', view());
+    const skippedItem = vl.getItem();
     chk('senal: el canal saltado no es el muerto',
-        !!skippedName && !/Kanal 3$/.test(skippedName), skippedName);
+        !!skippedItem && skippedItem.id !== 3, skippedItem ? skippedItem.name : 'n/a');
+    /* Segundo OK (o PLAY) sube a pantalla completa. */
+    key(K.ENTER); await wait(400);
+    chk('senal: segundo OK abre pantalla completa', view() === 'player', view());
     key(K.BACK); await wait(80);
     if (view() === 'player') { key(K.BACK); await wait(250); }
     chk('senal: se vuelve a la lista', view() === 'live', view());
@@ -653,10 +696,21 @@ function barOk(name) {
     chk('foco de vuelta en el canal del reproductor',
         vl.getItem().num === 100, 'num=' + vl.getItem().num);
 
-    // ---- Player ----
+    // ---- Player (OK = preview, 2.º OK = completa) ----
+    /* Cuenta las aperturas de stream: preview + pantalla completa del MISMO
+       canal deben ser UNA conexion (la segunda llegaba a colgarse). */
+    let streamOpens = 0;
+    const origStreamUrl = App.Content.streamUrl;
+    App.Content.streamUrl = function () { streamOpens++; return origStreamUrl.apply(App.Content, arguments); };
+    key(K.ENTER);
+    await wait(350);
+    chk('preview opened on live grid', view() === 'live', view());
     key(K.ENTER);
     await wait(400);
     chk('player view opened', view() === 'player', view());
+    App.Content.streamUrl = origStreamUrl;
+    chk('pantalla completa reutiliza el stream del preview', streamOpens === 1, 'aperturas=' + streamOpens);
+    chk('pantalla completa ya no es preview', !App.Player.isPreview());
     chk('OSD shows channel name', /Kanal 100/.test(q('.osd__name').textContent), q('.osd__name').textContent);
     chk('history recorded', App.History.count() > 0, App.History.count());
     await wait(1200); // html5 prepare fails in jsdom -> recovery -> error box
@@ -676,8 +730,33 @@ function barOk(name) {
     if (view() === 'player') { key(K.BACK); await wait(200); }
     chk('back returns to live', view() === 'live', view());
 
-    key(K.BACK); await wait(60);   // channels -> categories
-    key(K.BACK); await wait(300);  // -> home
+    /* Con un preview activo, cambiar de canal cambia tambien el preview. */
+    const followFrom = vl.getItem();
+    key(K.ENTER); await wait(300);
+    chk('seguir: preview del canal enfocado',
+        App.Player.isPreview() && App.Player.getItem() && App.Player.getItem().id === followFrom.id,
+        App.Player.getItem() ? App.Player.getItem().name : 'sin item');
+    key(K.DOWN);
+    await wait(120);
+    chk('seguir: al mover el foco se corta el video anterior (un solo stream)',
+        !App.Player.isPreview() || !App.Player.getItem() || App.Player.getItem().id !== followFrom.id,
+        App.Player.getItem() ? App.Player.getItem().name : 'sin item');
+    await wait(600);
+    const followTo = vl.getItem();
+    chk('seguir: el preview pasa al nuevo canal',
+        followTo.id !== followFrom.id && App.Player.isPreview() &&
+        !!App.Player.getItem() && App.Player.getItem().id === followTo.id,
+        (App.Player.getItem() ? App.Player.getItem().name : 'sin item') + ' / foco ' + followTo.name);
+    key(K.BACK); await wait(150);
+    chk('seguir: atras apaga el preview y sus siguientes cambios',
+        !App.Player.isPreview(), String(App.Player.isPreview()));
+    key(K.DOWN); await wait(800);
+    chk('seguir: sin preview, mover el foco no abre video', !App.Player.isPreview());
+
+    /* Subir a Inicio: canales → categorías → (temas si hacía falta) → home. */
+    for (let i = 0; i < 5 && view() === 'live'; i++) {
+        key(K.BACK); await wait(120);
+    }
     chk('back returns to home', view() === 'home', view());
 
     // ---- Peliculas: el mismo modelo de navegacion que el en vivo ----
@@ -842,26 +921,18 @@ function barOk(name) {
     App.Nav.focus(q('.col.fill .col__body'));
     mg.jumpTo(r => r.name === 'Film 1'); await wait(30);
 
-    /* Salto A-Z sobre la rejilla: ◀ ▶ eligen letra, OK salta. */
-    const mAzBtn = abBtn('Saltar a la letra');
+    /* Carril A-Z: ▲ ▼ eligen letra, OK salta a la primera de esa letra. */
     const mAzTxt = () => (App.Nav.get() ? App.Nav.get().textContent : 'sin foco');
-    App.Nav.focus(mAzBtn);
-    key(K.ENTER); await wait(80);
-    const mChips = qa('.azchip');
-    chk('peliculas: la tira A-Z aparece con las letras de la lista',
-        mChips.length === 2 && !q('.azbar').classList.contains('hidden'),
-        mChips.length + ' letras');
-    /* Al cambiar a «Todas» se conserva la pelicula enfocada (un Film):
-       la tira arranca en su letra, que es la ultima de la lista. */
-    chk('peliculas: la tira arranca en la letra de la pelicula enfocada',
-        mAzTxt() === 'F', mAzTxt());
-    key(K.LEFT); await wait(30);
-    chk('peliculas: ◀ pasa a la letra anterior', mAzTxt() === 'E', mAzTxt());
-    key(K.RIGHT); await wait(30);
-    chk('peliculas: ▶ pasa a la siguiente letra', mAzTxt() === 'F', mAzTxt());
+    const mRail = qa('.azrail__chip');
+    chk('peliculas: el carril A-Z aparece con las letras de la lista',
+        mRail.length === 2 && !q('.azrail').classList.contains('hidden'),
+        mRail.length + ' letras');
+    App.Nav.focus(mRail[1]);
+    chk('peliculas: ▲ pasa a la letra anterior', (key(K.UP), mAzTxt() === 'E'), mAzTxt());
+    chk('peliculas: ▼ pasa a la siguiente letra', (key(K.DOWN), mAzTxt() === 'F'), mAzTxt());
     key(K.ENTER); await wait(120);
     chk('peliculas: OK salta a la primera pelicula de esa letra',
-        mg.getItem().name === 'Film 1' && q('.azbar').classList.contains('hidden') &&
+        mg.getItem().name === 'Film 1' && !q('.azrail').classList.contains('hidden') &&
         App.Nav.get() === q('.col.fill .col__body'),
         mg.getItem().name + ' @' + mg.getIndex());
 
@@ -1218,25 +1289,17 @@ function barOk(name) {
         sg.getItems().filter(r => r.name === 'Dizi Repetida').length === 2,
         sg.getItems().filter(r => r.name === 'Dizi Repetida').length);
 
-    const sAzBtn = abBtn('Saltar a la letra');
-    App.Nav.focus(sAzBtn);
-    key(K.ENTER); await wait(80);
-    const sChips = qa('.azchip');
-    chk('series: la tira A-Z aparece con las letras de la lista',
-        sChips.length === 2 && !q('.azbar').classList.contains('hidden'),
-        sChips.length + ' letras');
+    const sRail = qa('.azrail__chip');
+    chk('series: el carril A-Z aparece con las letras de la lista',
+        sRail.length === 2 && !q('.azrail').classList.contains('hidden'),
+        sRail.length + ' letras');
     const sAzTxt = () => (App.Nav.get() ? App.Nav.get().textContent : 'sin foco');
-    /* La serie conservada al pasar a «Todas» es un Dizi: letra final. */
-    chk('series: la tira arranca en la letra de la serie enfocada',
-        sAzTxt() === 'D', sAzTxt());
-    key(K.LEFT); await wait(30);
-    chk('series: ◀ pasa a la letra anterior', sAzTxt() === 'A', sAzTxt());
-    key(K.RIGHT); await wait(30);
-    chk('series: ▶ pasa a la siguiente letra', sAzTxt() === 'D', sAzTxt());
+    App.Nav.focus(sRail[1]);
+    chk('series: ▲ pasa a la letra anterior', (key(K.UP), sAzTxt() === 'A'), sAzTxt());
+    chk('series: ▼ pasa a la siguiente letra', (key(K.DOWN), sAzTxt() === 'D'), sAzTxt());
     key(K.ENTER); await wait(120);
     chk('series: OK salta a la primera serie de esa letra',
-        sg.getItem().name === 'Dizi 1' && q('.azbar').classList.contains('hidden') &&
-        App.Nav.get() === q('.col.fill .col__body'),
+        sg.getItem().name === 'Dizi 1' && App.Nav.get() === q('.col.fill .col__body'),
         sg.getItem().name + ' @' + sg.getIndex());
     chk('series: las carpetas dicen cuántas series tienen',
         [...qa('.cat__count')].some(el => el.textContent.trim() === '123'),
@@ -1381,16 +1444,15 @@ function barOk(name) {
         App.Catalog.vod.facets(fillMovies).length + ' | ' + fillMovies.length + ' titulos');
 
     /* La tira A-Z: con miles de filas, bajar con ▼ no es navegar. */
-    App.Nav.focus(abBtn('Saltar')); key(K.ENTER); await wait(80);
-    const azChips = [...qa('.azchip')];
+    const azChips = [...qa('.azrail__chip')];
     const bLetters = new Set(bv.getItems().map(r => App.Catalog.letterOfItem(r)));
-    chk('search: la tira A-Z abre con una letra por cada letra de la lista',
-        !q('.azbar').classList.contains('hidden') && azChips.length === bLetters.size,
+    chk('search: el carril A-Z tiene una letra por cada letra de la lista',
+        !q('.azrail').classList.contains('hidden') && azChips.length === bLetters.size,
         azChips.map(el => el.textContent).join('') + ' vs ' + [...bLetters].join(''));
     const azWant = azChips.find(el => el.textContent !== '#');
     App.Nav.focus(azWant); key(K.ENTER); await wait(80);
     chk('search: elegir una letra cae en un elemento de esa letra',
-        q('.azbar').classList.contains('hidden') &&
+        App.Nav.get() === q('.search__results .col__body') &&
         norm(bv.getItem()).charAt(0) === azWant.textContent.toLowerCase(),
         azWant.textContent + ' -> ' + (bv.getItem() && bv.getItem().name));
     /* El alcance estrecha lo que se recorre sin escribir nada. */
@@ -1665,23 +1727,24 @@ function barOk(name) {
           son falsos y Nav se iría por otro lado (el recorrido ◀ ▶ de la barra
           se mide con geometria real en tests/nav.test.js); se enfoca el boton. ---- */
     const chList2 = q('.col--channels .col__body').__vlist;
-    const azBtn = abBtn('Saltar a la letra');
-    App.Nav.focus(azBtn);
-    key(K.ENTER); await wait(80);
-    const chips = qa('.azchip');
-    chk('la tira A-Z aparece con las letras de la lista',
-        chips.length >= 2 && !q('.azbar').classList.contains('hidden'), chips.length + ' letras');
-    chk('la tira arranca en la letra del canal que se mira',
-        App.Nav.get().classList.contains('azchip') && App.Nav.get().textContent === 'D',
-        App.Nav.get().textContent);
+    const chBody = q('.col--channels .col__body');
+    App.Nav.focus(chBody);
+    const chRail = qa('.azrail__chip');
+    chk('el carril A-Z aparece con las letras de la lista',
+        chRail.length >= 2 && !q('.azrail').classList.contains('hidden'), chRail.length + ' letras');
+    /* ▶ desde la lista entra al carril, en la letra del canal enfocado. */
+    const curLetter = App.Catalog.letterOfItem(chList2.getItem()).toUpperCase();
     key(K.RIGHT); await wait(30);
-    chk('▶ pasa a la siguiente letra', App.Nav.get().textContent === 'K',
+    chk('▶ desde la lista entra al carril en la letra del canal',
+        App.Nav.get().classList.contains('azrail__chip') && App.Nav.get().textContent === curLetter,
+        App.Nav.get().textContent + ' vs ' + curLetter);
+    key(K.DOWN); await wait(30);
+    chk('▼ pasa a la siguiente letra', App.Nav.get().textContent === 'K',
         App.Nav.get().textContent);
     key(K.ENTER); await wait(120);
-    chk('OK salta al primer canal de esa letra y cierra la tira',
+    chk('OK salta al primer canal de esa letra y deja el foco en la lista',
         chList2.getItem().name === 'Kanal 1' && chList2.getIndex() === 5 &&
-        q('.azbar').classList.contains('hidden') &&
-        App.Nav.get() === q('.col--channels .col__body'),
+        App.Nav.get() === chBody,
         chList2.getItem().name + ' @' + chList2.getIndex());
     chk('el encabezado dice en qué letra se está',
         !q('.col__badge').classList.contains('hidden') && q('.col__badge').textContent === 'K',
@@ -1689,11 +1752,11 @@ function barOk(name) {
     chk('las carpetas dicen cuántos canales tienen',
         [...qa('.cat__count')].some(el => el.textContent.trim() === '2500'),
         [...qa('.cat__count')].map(el => el.textContent.trim()).join(','));
-    App.Nav.focus(azBtn); key(K.ENTER); await wait(60);
-    key(K.UP); await wait(60);
-    chk('▲ sale de la tira y deja el foco en la lista',
-        q('.azbar').classList.contains('hidden') && App.Nav.get() === q('.col--channels .col__body'),
-        App.Nav.get() ? App.Nav.get().className : 'null');
+    /* ATRAS desde el carril devuelve el foco a la lista, sin salir de la pantalla. */
+    App.Nav.focus(qa('.azrail__chip')[0]);
+    key(K.BACK); await wait(60);
+    chk('ATRAS desde el carril devuelve el foco a la lista',
+        App.Nav.get() === chBody, App.Nav.get() ? App.Nav.get().className : 'null');
 
     /* En vivo la faceta que importa es la calidad: el proveedor la escribe
        en el nombre de la carpeta («... FHD/HD», «(4K)»). */

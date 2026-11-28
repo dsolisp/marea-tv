@@ -42,7 +42,7 @@
     }
 
     App.Views.search = function () {
-        var root, listHost, headEl, field, scopeEl, resultsEl, azBar;
+        var root, listHost, headEl, field, scopeEl, resultsEl, azRail = null;
         var list = null;
         var results = [];       /* lo que da la pantalla: consulta o catalogo */
         var shown = [];         /* lo que se ve: encima, los filtros puestos */
@@ -58,17 +58,12 @@
         var gen = 0;            /* lo que llega tarde no pisa la pantalla */
         var lastQ = '';         /* ultima busqueda que dio resultados */
 
-        var marks = null;       /* saltos A-Z de lo que esta en pantalla */
-        var azChips = [];
-        var azOpen = false;
-        var azFirstRowY = 0;    /* altura de la primera fila de la tira */
 
         var K_FACETS = 'search.facets';
         var K_LAST = 'search.last';
 
         /* Una lista por debajo de este numero se recorre mejor con ▼ que con
            una tira de letras: la tira costaria mas teclas de las que ahorra. */
-        var AZ_MIN = 30;
 
         var SCOPES = [
             { id: 'all', label: 'Todos' },
@@ -260,7 +255,6 @@
            quien la vacio (los filtros, o que aun no llego nada). */
         function renderResults() {
             shown = App.UI.Filters.narrow(mixed, results, fSel);
-            marks = null;                       /* la tira apunta a otra lista */
             syncFilterChip();
 
             var noun = browsing ? 'EXPLORAR' : 'RESULTADOS';
@@ -397,7 +391,6 @@
             var q = field.getValue();
             gen++;
             if (searchTimer) { clearTimeout(searchTimer); }
-            hideLetters();
 
             if (q.length < 2) { showBrowse(); return; }
 
@@ -441,87 +434,6 @@
             list.refreshIndex(list.getIndex());
         }
 
-        /* ---------------- Salto A-Z ----------------
-           iguales teclas y igual tira que en TV en vivo, peliculas y series:
-           aqui la lista es larga de verdad (miles de elementos), y sin numeros
-           en el mando la letra es la unica forma de caer en «T» sin bajar
-           400 filas. */
-
-        function ensureMarks() {
-            if (!marks) { marks = App.Catalog.letters(shown); }
-            return marks;
-        }
-
-        function buildLetters() {
-            var m = ensureMarks();
-            U.empty(azBar);
-            azChips = [];
-            for (var i = 0; i < m.length; i++) {
-                (function (mark, idx) {
-                    var chip = U.el('button', 'azchip',
-                                    mark.letter === '#' ? '#' : mark.letter.toUpperCase());
-                    chip.setAttribute('type', 'button');
-                    chip.setAttribute('id', 'az-s-' + idx);
-                    chip.setAttribute('data-no-auto-focus', 'true');
-                    App.Nav.bind(chip, function () { jumpLetter(mark); });
-                    azBar.appendChild(chip);
-                    azChips.push(chip);
-                })(m[i], i);
-            }
-            /* La tira se parte en varias filas y Nav busca por geometria: el
-               ultimo chip de una fila no tiene nada a su derecha. Encadenarlos
-               por indice cruza el salto de fila sin sorpresas. */
-            for (var j = 0; j < azChips.length; j++) {
-                if (j > 0) { azChips[j].setAttribute('data-nav-left', '#az-s-' + (j - 1)); }
-                if (j < azChips.length - 1) {
-                    azChips[j].setAttribute('data-nav-right', '#az-s-' + (j + 1));
-                }
-            }
-            azBar.appendChild(U.el('div', 'azbar__hint',
-                                   '◀ ▶  letra     OK  saltar     ▲  volver a la lista'));
-        }
-
-        /** ▲ solo sale de la tira cuando se esta en su primera fila; si no,
-            la fila de arriba pide otra letra. */
-        function azOnFirstRow() {
-            var el = App.Nav.get();
-            return !!el && azChips.indexOf(el) !== -1 && el.offsetTop <= azFirstRowY;
-        }
-
-        function showLetters() {
-            if (shown.length < AZ_MIN) {
-                App.UI.Toast.info('La lista es corta: se recorre con ▼');
-                return false;
-            }
-            buildLetters();
-            azOpen = true;
-            azBar.classList.remove('hidden');
-            /* hasta aqui la tira estaba en display:none y no tenia medida */
-            azFirstRowY = azChips.length ? azChips[0].offsetTop : 0;
-            /* cae en la letra del elemento que se esta mirando */
-            var cur = list && list.getItem();
-            var want = cur ? App.Catalog.letterOfItem(cur) : '';
-            for (var i = 0; i < azChips.length; i++) {
-                if (String(azChips[i].textContent).toLowerCase() === want) {
-                    App.Nav.focus(azChips[i]);
-                    return true;
-                }
-            }
-            App.Nav.focus(azChips[0]);
-            return true;
-        }
-
-        function hideLetters() {
-            azOpen = false;
-            if (azBar) { azBar.classList.add('hidden'); }
-        }
-
-        function jumpLetter(mark) {
-            hideLetters();
-            list.setIndex(mark.index, { jump: true });
-            App.Nav.focus(listHost);
-        }
-
         return {
             id: 'search',
             title: 'Buscar',
@@ -537,7 +449,6 @@
                 memo = null;
                 browse = (browseCache && browseCache.stamp === browseStamp())
                     ? browseCache : null;
-                marks = null;
                 results = [];
                 shown = [];
 
@@ -591,18 +502,13 @@
                 listHost = U.el('div', 'col__body');
                 col.appendChild(listHost);
 
-                /* La tira A-Z vive oculta y solo se ve mientras se elige letra.
-                   Va ENCIMA del pie de la lista (absoluta) para que la
-                   geometria del virtualList no se desplace al abrirla. */
-                azBar = U.el('div', 'azbar hidden');
-                col.appendChild(azBar);
 
                 body.appendChild(col);
                 root.appendChild(body);
 
                 /* --- Acciones ---
                    La barra se abre con ▼ o ▶ al final de la lista, OK ejecuta
-                   y ▲ devuelve el foco a la lista. ⚙ y 🔤 funcionan aunque no
+                   y ▲ devuelve el foco a la lista. ⚙ funciona aunque no
                    se haya escrito nada: recorrer el catalogo sin teclado es
                    justamente para lo que sirve esta pantalla. */
                 App.UI.ActionBar.render(root, [
@@ -622,10 +528,6 @@
                           ? 'Estos elementos no tienen plataforma, calidad ni idioma que elegir'
                           : 'Aún no hay nada en la lista que filtrar',
                       run: openFilters },
-                    { keyText: '🔤', label: 'Saltar a la letra',
-                      enabled: function () { return shown.length >= AZ_MIN; },
-                      disabledHelp: 'La lista es corta: se recorre con ▼',
-                      run: showLetters },
                     { keyText: '↺',
                       label: function () { return 'Repetir la última búsqueda: ' + lastQ; },
                       visible: function () { return !!lastQ; },
@@ -640,10 +542,19 @@
                     onEdge: function (dir) {
                         if (dir === 'up') { field.focusBox(); return true; }
                         /* ▶ / ▼ abren la barra de acciones */
+                        if (dir === 'right' && azRail.focusFor(list.getItem())) { return true; }
                         if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
                         return false;
                     }
                 });
+
+                /* Carril A-Z a la derecha de los resultados (listas >= 30) */
+                azRail = App.UI.LetterRail.create({
+                    column: col,
+                    body: listHost,
+                    list: function () { return list; }
+                });
+                azRail.render();
 
                 App.Nav.bind(listHost, function () { list.select(); }, {
                     onFocus: function () { list.setActive(true); },
@@ -659,13 +570,6 @@
             onKey: function (code) {
                 /* El panel de filtros esta abierto: las teclas son suyas. */
                 if (App.UI.Filters.onKey(code)) { return true; }
-                /* La tira A-Z es una capa encima de la lista: ▲ o ATRAS
-                   cierran la tira, no la pantalla. */
-                if (azOpen && (code === KEY.BACK || (code === KEY.UP && azOnFirstRow()))) {
-                    hideLetters();
-                    App.Nav.focus(listHost);
-                    return true;
-                }
                 if (code === KEY.YELLOW) {
                     if (App.Nav.get() === listHost) { toggleFavCurrent(); }
                     return true;
@@ -674,7 +578,6 @@
                    Inicio. Pulsarlo otra vez es el gesto de «quiero escribir»,
                    así que pasa el foco al cuadro: la lista sigue intacta. */
                 if (code === KEY.SEARCH) {
-                    hideLetters();
                     field.focusBox();
                     return true;
                 }
@@ -682,11 +585,7 @@
             },
 
             onBack: function () {
-                if (azOpen) {
-                    hideLetters();
-                    App.Nav.focus(listHost);
-                    return true;
-                }
+                if (azRail && azRail.hasFocus()) { azRail.back(); return true; }
                 /* ATRAS sobre la lista devuelve el foco al cuadro de texto:
                    lo escrito se conserva, borrarlo es decision de quien mira. */
                 if (App.Nav.get() === listHost) { field.focusBox(); return true; }
@@ -705,11 +604,7 @@
                 scopeChips = [];
                 filterChip = null;
                 resultsEl = null;
-                azChips = [];
-                azBar = null;
-                azOpen = false;
-                azFirstRowY = 0;
-                marks = null;
+                if (azRail) { azRail.destroy(); azRail = null; }
                 /* Las filas de esta pantalla se sueltan; la copia ordenada se
                    queda en el modulo para la proxima entrada. */
                 browse = null;

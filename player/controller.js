@@ -35,6 +35,8 @@
 
     var RETRY_LIMIT = 2;
     var RETRY_DELAY = 1500;
+    /* Live: si el motor no pasa a PLAYING, cortar (evita cuelgue infinito). */
+    var LIVE_OPEN_MS = 15000;
     var POSITION_SAVE_MS = 15000;
     /* Basarili gorunen bir sarmadan sonra oynatma bu sure icinde hic
        ilerlemezse goruntu donmus sayilir. Tampon zaman asimi 10 sn
@@ -110,10 +112,31 @@
        oturumda varsayilana dondu, tekrar secilmeli. */
     var reselect = false;
     var startNotice = '';
+    var liveOpenTimer = null;
+    var previewMode = false;
+
+    function clearLiveOpen() {
+        if (liveOpenTimer) { clearTimeout(liveOpenTimer); liveOpenTimer = null; }
+    }
+
+    /** Si el vivo no llega a PLAYING a tiempo, recuperar (corta cuelgues). */
+    function armLiveOpen(gen) {
+        clearLiveOpen();
+        if (!current || !current.isLive) { return; }
+        liveOpenTimer = setTimeout(function () {
+            liveOpenTimer = null;
+            if (gen !== streamGen || !current || !current.isLive) { return; }
+            if (state === STATE.PLAYING || state === STATE.PAUSED) { return; }
+            log.warn('apertura en vivo agotada tras', LIVE_OPEN_MS, 'ms');
+            recover(new App.AppError(App.ERR.PLAYER, 'El canal no respondió a tiempo'));
+        }, LIVE_OPEN_MS);
+    }
 
     function setState(s) {
         if (state === s) { return; }
         state = s;
+        if (s === STATE.PLAYING || s === STATE.PAUSED) { clearLiveOpen(); }
+        if (s === STATE.IDLE || s === STATE.ERROR) { clearLiveOpen(); }
         App.Bus.emit('player:state', { state: s, item: current ? current.item : null });
     }
 
@@ -574,12 +597,11 @@
             }
         }
 
-        /* 2) Sinirli sayida yeniden deneme.
-              Film/bolumde ag kopmasi sonrasi BASTAN degil, kalinan
-              yerden devam edilir. */
-        if (attempt < RETRY_LIMIT) {
+        /* 2) Reintentos: solo VOD. En vivo ya se probó el formato
+           alterno; repetir alarga el cuelgue en canales muertos. */
+        if (!current.isLive && attempt < RETRY_LIMIT) {
             attempt++;
-            if (!current.isLive && goodPos > 5000) { seekPending = goodPos; }
+            if (goodPos > 5000) { seekPending = goodPos; }
             log.info('reintento', attempt + '/' + RETRY_LIMIT);
             App.Bus.emit('player:recovering', { reason: 'retry', attempt: attempt });
             setTimeout(function () {
@@ -631,6 +653,7 @@
         position = 0;
         duration = 0;
         disarmWatch();
+        armLiveOpen(gen);
         resumeHold = false;
         startNotice = '';
         seekState = { busy: 0, target: -1, settleUntil: 0, settleTarget: 0, resume: false };
@@ -795,6 +818,33 @@
         });
     }
 
+    /* El mismo canal en vivo ya esta abierto (el preview pasa a pantalla
+       completa): abrirlo otra vez es una conexion NUEVA al mismo canal, justo
+       despues de cerrar la primera. El proveedor tarda en soltar la sesion
+       vieja y a veces deja colgada la nueva hasta agotar LIVE_OPEN_MS: el
+       preview cargaba y la pantalla completa no. Se conserva el stream que ya
+       suena; solo cambian el modo y el contexto de zapping. */
+    function canAdopt(item) {
+        return !!(current && current.isLive && item && item.type === 'live' &&
+            current.item && current.item.key === item.key &&
+            (state === STATE.PLAYING || state === STATE.BUFFERING || state === STATE.LOADING));
+    }
+
+    function adopt() {
+        log.info('se conserva el stream que ya suena:', current.item.name);
+        /* La vista que acaba de montarse no vio los eventos anteriores. */
+        App.Bus.emit('player:state', { state: state, item: current.item });
+        if (!preparing) {
+            App.Bus.emit('player:item', {
+                item: current.item,
+                index: context.index,
+                total: context.items.length,
+                retry: false
+            });
+        }
+        return Promise.resolve(true);
+    }
+
     var P = {
         STATE: STATE,
 
@@ -808,11 +858,13 @@
         /**
          * Icerik oynat.
          * @param {object} item  normalize edilmis icerik
-         * @param {object} [opts] {context:{items,index}, resume:boolean, startMs:number}
+         * @param {object} [opts] {context:{items,index}, resume:boolean, startMs:number,
+         *        adopt:boolean (reutiliza el stream si ese canal en vivo ya suena)}
          */
         play: function (item, opts) {
             opts = opts || {};
             androidPausedStart = !!opts.androidPaused;
+            previewMode = !!opts.preview;
             if (!item) { return Promise.resolve(false); }
 
             if (opts.context) {
@@ -821,6 +873,8 @@
                     index: (opts.context.index !== undefined) ? opts.context.index : -1
                 };
             }
+
+            if (opts.adopt && canAdopt(item)) { return adopt(); }
 
             var url = App.Content.streamUrl(item);
             if (!url) {
@@ -859,16 +913,28 @@
         },
 
         /**
-         * Kanal degistir. delta = +1 sonraki, -1 onceki
-         * Liste sonuna gelince basa doner (canli TV aliskanligi).
+         * Cambia de canal. Salta los marcados sin señal para no encadenar
+         * reconexiones muertas. Si todos están 'sin', abre el siguiente igual.
          */
         zap: function (delta) {
             if (!context.items.length) { return Promise.resolve(false); }
             var n = context.items.length;
-            var next = context.index + delta;
+            var step = delta >= 0 ? 1 : -1;
+            var next = context.index + step;
             if (next < 0) { next = n - 1; }
             if (next >= n) { next = 0; }
-            return P.playIndex(next);
+            var start = next;
+            for (var guard = 0; guard < n; guard++) {
+                var it = context.items[next];
+                if (!it || it.type !== 'live' || App.Health.state(it.id) !== 'sin') {
+                    return P.playIndex(next);
+                }
+                next += step;
+                if (next < 0) { next = n - 1; }
+                if (next >= n) { next = 0; }
+                if (next === context.index) { break; }
+            }
+            return P.playIndex(start);
         },
 
         /** Kanal numarasi ile gecis (numpad) */
@@ -966,6 +1032,7 @@
             stopPositionSaver();
             if (prefTimer) { clearTimeout(prefTimer); prefTimer = null; }
             disarmWatch();
+            clearLiveOpen();
             if (current && !current.isLive && goodPos > 0) {
                 App.History.updatePosition(current.item.key,
                     Math.floor(goodPos / 1000), Math.floor(duration / 1000));
@@ -974,6 +1041,7 @@
             streamGen++;          /* bekleyen sonuc/zamanlayicilar gecersiz */
             preparing = false;
             current = null;
+            previewMode = false;
             position = 0;
             duration = 0;
             goodPos = 0;
@@ -985,13 +1053,32 @@
         dispose: function () {
             stopPositionSaver();
             disarmWatch();
+            clearLiveOpen();
             if (engine) { try { engine.dispose(); } catch (e) { } }
             engine = null;
             baseEngine = null;
             mseEngine = null;
             current = null;
+            previewMode = false;
             state = STATE.IDLE;
         },
+
+        /** Recorta el plano de video (preview en panel lateral). */
+        setDisplayRect: function (x, y, w, h) {
+            var eng = chooseEngine();
+            if (eng && eng.setDisplayRect) { eng.setDisplayRect(x, y, w, h); }
+        },
+
+        setFullscreen: function () {
+            var eng = chooseEngine();
+            if (eng && eng.setFullscreen) { eng.setFullscreen(); }
+            else if (eng && eng.setDisplayRect) {
+                eng.setDisplayRect(0, 0, window.innerWidth, window.innerHeight);
+            }
+            previewMode = false;
+        },
+
+        isPreview: function () { return !!previewMode; },
 
         /* ---------- Sorgu ---------- */
         getState: function () { return state; },

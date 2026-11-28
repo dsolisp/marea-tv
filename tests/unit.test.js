@@ -147,8 +147,9 @@ function report(title, ok, extra) {
     report('apertura: dice cuanto ha bajado', /MB/.test(App.Splash.label()),
         App.Splash.label());
     report('apertura: la barra pinta su ancho',
-        window.document.getElementById('splash-fill').style.width === App.Splash.percent() + '%',
-        window.document.getElementById('splash-fill').style.width);
+        window.document.getElementById('splash-fill').style.transform ===
+            ('scaleX(' + (App.Splash.percent() / 100) + ')'),
+        window.document.getElementById('splash-fill').style.transform);
 
     App.Splash.stage('indice');
     App.Splash.set(1);
@@ -422,7 +423,10 @@ function report(title, ok, extra) {
         fam('& UEFA EURO QUALIFIERS') === 'deportes' &&
         fam('& NBA/MLB/NHL/NFL PASS') === 'deportes' &&
         fam('& LMP PASS') === 'deportes' &&
-        fam('VIP | FORMULA 1 CAMARAS') === 'deportes', fam('& LMP PASS'));
+        fam('VIP | FORMULA 1 CAMARAS') === 'deportes' &&
+        fam('Premier League') === 'deportes' &&
+        fam('P+ BUNDESLIGA HD') === 'deportes' &&
+        fam('DAZN F1') === 'deportes', fam('Premier League'));
     report('familyOf separa taquilla y cine',
         fam('& EVENTOS STAR+ FIJOS') === 'eventos' &&
         fam('P+ STARZ PACK') === 'cine' &&
@@ -500,6 +504,34 @@ function report(title, ok, extra) {
     ], [{ id: 'x', name: 'ACCION' }, { id: 'y', name: 'TERROR' }], vfam);
     report('indexList: carpetas que no coinciden desactivan el atajo',
         badIdx.byCatUsable === false && badIdx.famOrder === null);
+
+    /* --- ADULTOS: se aparta del indice en vivo, no de la busqueda por nombre --- */
+    const isAdult = App.Catalog._isAdultText;
+    const splitAdult = App.Catalog._splitAdult;
+    report('adultos: un canal «pornbox» dentro de deportes es adulto',
+        isAdult('PORNBOX 4K') && isAdult('Pornbox') && isAdult('NEW PORNHUB HD'),
+        'pornbox=' + isAdult('PORNBOX 4K'));
+    report('adultos: XXX, +18 y ADULTOS como palabra fuerte',
+        isAdult('XXX Canal 1') && isAdult('Canal +18') && isAdult('Canal 18+') && isAdult('ADULTOS 2'));
+    report('adultos: no marca Sexto, Portugal ni Premier',
+        !isAdult('Sexto Sentido') && !isAdult('PORTUGAL 1') && !isAdult('Premier League HD') &&
+        !isAdult('Canal 18') && !isAdult('Sexta Avenida'),
+        'sexto=' + isAdult('Sexto Sentido'));
+    const adSplit = splitAdult([
+        { key: 'live:1', id: 1, name: 'ESPN 1', categoryId: 'd' },
+        { key: 'live:2', id: 2, name: 'PORNBOX 1', categoryId: 'd' },
+        { key: 'live:3', id: 3, name: 'Canal Uno', categoryId: 'x' },
+        { key: 'live:4', id: 4, name: 'Canal Dos', categoryId: 'x' }
+    ], [{ id: 'd', name: '& DEPORTES' }, { id: 'x', name: 'XXX ADULTOS' }]);
+    report('adultos: el split saca el canal de deportes y la carpeta entera',
+        adSplit.clean.length === 1 && adSplit.clean[0].key === 'live:1' &&
+        adSplit.adult.length === 3 && adSplit.keys['live:2'] === true &&
+        adSplit.folders.x === true && !adSplit.folders.d,
+        'clean=' + adSplit.clean.length + ' adult=' + adSplit.adult.length);
+    const adIdx = idxOf(adSplit.clean, [{ id: 'd', name: '& DEPORTES' }], fam);
+    report('adultos: el indice sin ellos cuenta solo canales limpios',
+        adIdx.total === 1 && adIdx.counts.d === 1 && adIdx.counts.x === undefined,
+        adIdx.total + '/' + adIdx.counts.d);
 
     /* --- FACETAS: los filtros de verdad, leidos del nombre de carpeta --- */
     const facetsOf = App.Catalog._facetsOfName;

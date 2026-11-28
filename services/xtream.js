@@ -146,10 +146,41 @@
          */
         getLiveStreams: function (categoryId, force, reqOpts) {
             var key = App.Profile.key('live.streams.' + (categoryId || 'all'));
-            return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, function () {
+            var bigKey = 'xtream.' + key;
+            var all = !categoryId;
+
+            function fromNet() {
                 return call('get_live_streams', categoryId ? { category_id: categoryId } : null, reqOpts)
-                    .then(function (raw) { return normalizeLive(raw); });
-            }, { force: force, persist: true });
+                    .then(function (raw) { return normalizeLive(raw); })
+                    .then(function (list) {
+                        /* IndexedDB aguanta la lista completa; localStorage no.
+                           Se escribe en paralelo: el arranque siguiente evita red. */
+                        if (all && App.BigStore) {
+                            App.BigStore.set(bigKey, list, App.Cache.TTL.MEDIUM)
+                                .then(null, function () { /* cuota / IDB: no bloquea */ });
+                        }
+                        return list;
+                    });
+            }
+
+            if (!force && all && App.BigStore) {
+                var memHit = App.Cache.get(key);
+                if (memHit !== undefined) { return Promise.resolve(memHit); }
+                return App.BigStore.get(bigKey).then(function (v) {
+                    if (v !== undefined && v && v.length) {
+                        App.Cache.set(key, v, App.Cache.TTL.MEDIUM, false);
+                        return v;
+                    }
+                    return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, fromNet,
+                                         { force: true, persist: true });
+                }, function () {
+                    return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, fromNet,
+                                         { force: force, persist: true });
+                });
+            }
+
+            return App.Cache.wrap(key, App.Cache.TTL.MEDIUM, fromNet,
+                                 { force: force, persist: true });
         },
 
         /* ==================== FILMLER (VOD) ==================== */
@@ -300,7 +331,23 @@
 
     /* ==================== NORMALIZASYON ====================
        Farkli panel surumleri alan adlarini degistirebiliyor.
-       Uygulamanin geri kalani DAIMA ayni sekli gorur. */
+       Uygulamanin geri kalani DAIMA ayni sekli gorur.
+
+       INTERN: categoryId, type, extensiones y epg vacio se repiten
+       decenas de miles de veces. Un diccionario comparte la misma
+       referencia de cadena y baja el heap en listas grandes. */
+
+    var STR = Object.create(null);
+    function intern(s) {
+        if (s === undefined || s === null || s === '') { return ''; }
+        s = String(s);
+        return STR[s] || (STR[s] = s);
+    }
+    var T_LIVE = intern('live');
+    var T_MOVIE = intern('movie');
+    var T_SERIES = intern('series');
+    var T_EPISODE = intern('episode');
+    var EXT_MP4 = intern('mp4');
 
     function normalizeCategories(raw) {
         var arr = U.arr(raw);
@@ -311,7 +358,7 @@
             var id = c.category_id !== undefined ? String(c.category_id) : String(c.id || '');
             var name = c.category_name || c.name || ('Categoría ' + id);
             if (!id) { continue; }
-            out.push({ id: id, name: String(name).trim(), parentId: c.parent_id || 0 });
+            out.push({ id: intern(id), name: String(name).trim(), parentId: c.parent_id || 0 });
         }
         return out;
     }
@@ -325,14 +372,14 @@
             var id = s.stream_id !== undefined ? s.stream_id : s.id;
             if (id === undefined || id === null) { continue; }
             out.push({
-                key: 'live:' + id,
-                type: 'live',
+                key: intern('live:' + id),
+                type: T_LIVE,
                 id: id,
                 name: String(s.name || 'Canal ' + id).trim(),
                 logo: s.stream_icon || '',
                 num: U.toInt(s.num, i + 1),
-                categoryId: s.category_id !== undefined ? String(s.category_id) : '',
-                epgChannelId: s.epg_channel_id || '',
+                categoryId: intern(s.category_id !== undefined ? String(s.category_id) : ''),
+                epgChannelId: intern(s.epg_channel_id || ''),
                 tvArchive: U.toInt(s.tv_archive, 0) === 1,
                 archiveDuration: U.toInt(s.tv_archive_duration, 0),
                 added: s.added || ''
@@ -350,14 +397,14 @@
             var id = s.stream_id !== undefined ? s.stream_id : s.id;
             if (id === undefined || id === null) { continue; }
             out.push({
-                key: 'movie:' + id,
-                type: 'movie',
+                key: intern('movie:' + id),
+                type: T_MOVIE,
                 id: id,
                 name: String(s.name || 'Película ' + id).trim(),
                 logo: s.stream_icon || s.cover || '',
-                categoryId: s.category_id !== undefined ? String(s.category_id) : '',
-                rating: s.rating || s.rating_5based || '',
-                containerExtension: s.container_extension || 'mp4',
+                categoryId: intern(s.category_id !== undefined ? String(s.category_id) : ''),
+                rating: intern(s.rating || s.rating_5based || ''),
+                containerExtension: intern(s.container_extension || '') || EXT_MP4,
                 added: s.added || '',
                 num: U.toInt(s.num, i + 1)
             });
@@ -374,17 +421,17 @@
             var id = s.series_id !== undefined ? s.series_id : s.id;
             if (id === undefined || id === null) { continue; }
             out.push({
-                key: 'series:' + id,
-                type: 'series',
+                key: intern('series:' + id),
+                type: T_SERIES,
                 id: id,
                 name: String(s.name || 'Serie ' + id).trim(),
                 logo: s.cover || s.stream_icon || '',
-                categoryId: s.category_id !== undefined ? String(s.category_id) : '',
+                categoryId: intern(s.category_id !== undefined ? String(s.category_id) : ''),
                 plot: s.plot || '',
                 cast: s.cast || '',
                 director: s.director || '',
-                genre: s.genre || '',
-                rating: s.rating || '',
+                genre: intern(s.genre || ''),
+                rating: intern(s.rating || ''),
                 releaseDate: s.releaseDate || s.release_date || '',
                 lastModified: s.last_modified || ''
             });
@@ -414,20 +461,20 @@
                 if (!e) { continue; }
                 var ei = (e.info) || {};
                 eps.push({
-                    key: 'episode:' + e.id,
-                    type: 'episode',
+                    key: intern('episode:' + e.id),
+                    type: T_EPISODE,
                     id: e.id,
                     seriesId: seriesId,
                     seriesName: info.name || '',
                     season: U.toInt(sn, 0),
                     episodeNum: U.toInt(e.episode_num, j + 1),
                     name: String(e.title || ('Episodio ' + (j + 1))).trim(),
-                    containerExtension: e.container_extension || 'mp4',
+                    containerExtension: intern(e.container_extension || '') || EXT_MP4,
                     plot: ei.plot || ei.overview || '',
                     durationSecs: U.toInt(ei.duration_secs, 0),
                     duration: ei.duration || '',
                     logo: ei.movie_image || info.cover || '',
-                    rating: ei.rating || '',
+                    rating: intern(ei.rating || ''),
                     added: e.added || ''
                 });
             }

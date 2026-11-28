@@ -12,8 +12,8 @@
    Mando (el de esta TV no tiene numeros, ni teclas de color, ni CH+/CH-):
      ▲ ▼        una fila; al mantener, salta una pantalla
      ◀ ▶        cambiar de columna
-     OK         abrir el canal a pantalla completa
-     ▶ / ▼ fin  abrir la barra de acciones (★, letra, mis canales, refresco)
+     OK         preview en el panel (2.º OK = pantalla completa)
+     ▶ / ▼ fin  abrir la barra de acciones (★, completa, letra, mis canales…)
      ◀ ▶ dentro  de la barra: moverse   OK: elegir   ▲: volver
      ▲ desde la lista: escribir en el buscador de la columna
      RETURN: volver al pantalla anterior
@@ -27,25 +27,31 @@
 
     App.Views = App.Views || {};
 
+    /* PIN de la carpeta «Adultos». Control parental de casa: no es un cifrado,
+       quien tenga la app puede leerlo en el codigo. Se pide una vez por sesion
+       (hasta cerrar la app), no al pasar por la fila. */
+    var ADULT_PIN = '<retirado>';
+    var adultOpen = false;
+
     App.Views.live = function () {
-        var root, catHost, catHeadEl, chHost, sideEl, chHeadEl, chLetterEl, azBar;
+        var root, catHost, catHeadEl, chHost, sideEl, chHeadEl, chLetterEl, azRail = null;
         var catList = null, chList = null;
         var categories = [];      /* las filas que se ven en la columna */
         var rawCats = [];         /* las carpetas tal como las manda el proveedor */
-        var catMode = 'themes';   /* 'themes' | 'countries' | 'folders' */
+        var catMode = 'folders';  /* 'themes' | 'countries' | 'folders' */
         var allChannels = [];   /* TUM los canales de donde se esta mirando */
         var channels = [];      /* los que pasaron el filtro: los de pantalla */
         var filterField = null;
         var epgTimer = null, chanTimer = null;
         var loadedCatId = null;      /* evita pedir dos veces lo mismo */
         var numBuffer = '', numTimer = null, numEl = null;
-        var marks = null;            /* salto A-Z de la lista en pantalla */
-        var azChips = [];
-        var azOpen = false;
-        var azFirstRowY = 0;         /* altura de la primera fila de la tira */
         var destroyed = false;
         var fSel = {};            /* facetas elegidas: { calidad:'hd', ... } */
         var sheetHost = null;     /* columna donde vive el panel de filtros */
+        var previewId = null;     /* canal en preview lateral (null = apagado) */
+        var previewOn = false;    /* modo preview: cambiar de canal cambia el preview */
+        var previewTimer = null;  /* espera a que el foco se quede quieto */
+        var onPreviewError = null;
 
         var K_LAST_CAT = 'live.lastCategory';
         var K_CAT_MODE = 'live.catMode';
@@ -90,6 +96,7 @@
             node.style.height = U.rem(5.5) + 'px';
             var texts = U.el('div', 'ch__texts');
             var r = node.__r = {
+                num: U.el('span', 'ch__num'),
                 logo: U.el('div', 'ch__logo'),
                 name: U.el('div', 'ch__name'),
                 epg: U.el('div', 'ch__epg'),
@@ -98,6 +105,7 @@
             };
             texts.appendChild(r.name);
             texts.appendChild(r.epg);
+            node.appendChild(r.num);
             node.appendChild(r.logo);
             node.appendChild(texts);
             node.appendChild(r.flag);
@@ -135,8 +143,9 @@
 
         function updateChannel(node, item) {
             var r = node.__r;
-            /* Sin numero: el del proveedor (2783, 3604) no se puede marcar en
-               este mando y solo estorba al leer la lista de arriba abajo. */
+            /* El numero es el del proveedor: el mismo que sirve para saltar
+               tecleando en el mando (ver pushNumber). */
+            r.num.textContent = item.num ? String(item.num) : '';
             r.name.textContent = item.name;
 
             /* Bellekte XMLTV varsa satirda da program adini goster (ag istegi yok) */
@@ -171,24 +180,24 @@
             if (idx >= 0) { chList.refreshIndex(idx); }
         }
 
-        function probeOne(item) {
-            if (!item) { return; }
-            App.Health.check(item).then(function (res) {
+        function checkAround(idx) {
+            if (!chList || !App.Settings.get('checkSignal')) { return; }
+            var items = chList.getItems();
+            /* Ventana corta: 2 arriba + foco + 3 abajo. Un solo lote HTTP. */
+            var from = Math.max(0, idx - 2);
+            var to = Math.min(items.length - 1, idx + 3);
+            var batch = [], i, it;
+            for (i = from; i <= to; i++) {
+                it = items[i];
+                if (it && !App.Health.state(it.id)) { batch.push(it); }
+            }
+            if (!batch.length) { return; }
+            App.Health.checkAll(batch, function (res, item) {
                 repaintChannel(item);
-                /* Si el ajuste esta activo, el canal muerto se aparta de
-                   la lista en el momento en que se comprueba. */
                 if (res === 'sin' && App.Settings.get('hideDeadChannels')) {
                     applyFilter();
                 }
             });
-        }
-
-        function checkAround(idx) {
-            if (!chList || !App.Settings.get('checkSignal')) { return; }
-            var items = chList.getItems();
-            var from = Math.max(0, idx - 3);
-            var to = Math.min(items.length - 1, idx + 6);
-            for (var i = from; i <= to; i++) { probeOne(items[i]); }
         }
 
         function scheduleCheck(item) {
@@ -197,12 +206,12 @@
             /* La sonda tarda: el panel puede pasar 10 s antes de responder.
                Si ya hay muchas en cola, esta espera: el usuario esta
                recorriendo la lista y no necesita un parte de cada canal. */
-            if (App.Health.pending() > 8) { return; }
+            if (App.Health.pending() > 6) { return; }
             if (checkTimer) { clearTimeout(checkTimer); }
             checkTimer = setTimeout(function () {
                 checkTimer = null;
                 checkAround(chList ? chList.getIndex() : 0);
-            }, 400);
+            }, 450);
         }
 
         /* Revision por TANDAS: pedir los 2500 canales de golpe es una
@@ -210,7 +219,7 @@
            pulsacion revisa una tanda y la siguiente sigue donde termino la
            anterior, asi que el usuario barre la carpeta a su ritmo. Los
            ya comprobados quedan en la cache y no se vuelven a pedir. */
-        var CHECK_BATCH = 150;
+        var CHECK_BATCH = 40;
         var checkCursor = 0;
 
         function checkFolder() {
@@ -234,7 +243,7 @@
 
             var toast = App.UI.Toast.info('Comprobando ' + batch.length + ' canales…', 900000);
             var done = 0, alive = 0, dead = 0, quiet = 0;
-            App.Health.checkAll(batch, function (res) {
+            App.Health.checkAll(batch, function (res, item) {
                 done++;
                 if (res === 'ok') { alive++; }
                 else if (res === 'sin') { dead++; }
@@ -243,7 +252,7 @@
                     toast.textContent = 'Comprobando ' + done + ' de ' + batch.length +
                         '… (' + alive + ' con señal, ' + dead + ' sin señal)';
                 }
-                repaintChannel(batch[done - 1]);
+                repaintChannel(item);
             }).then(function () {
                 if (toast && toast.parentNode) { toast.parentNode.removeChild(toast); }
                 /* El recuento dice las TRES cosas: los que tienen señal, los
@@ -322,7 +331,7 @@
                 if (pct > 0) {
                     var bar = U.el('div', 'pbar side__prog-bar');
                     var fill = U.el('div', 'pbar__fill');
-                    fill.style.width = Math.round(pct * 100) + '%';
+                    fill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, pct)) + ')';
                     bar.appendChild(fill);
                     wrap.appendChild(bar);
                 }
@@ -435,7 +444,38 @@
                 catMode = 'folders';
                 rows = folderRows();
             }
+            return withAdultRow(rows);
+        }
+
+        /* La carpeta «Adultos» va al final, con candado hasta que se abre. */
+        function withAdultRow(rows) {
+            var n = App.Catalog.adultCount();
+            if (n) {
+                rows.push({ id: App.Catalog.ADULT_ID, name: 'Adultos',
+                            glyph: adultOpen ? '\uD83D\uDD13' : '\uD83D\uDD12', count: n });
+            }
             return rows;
+        }
+
+        /* PIN de «Adultos». Un acierto abre la carpeta para toda la sesion. */
+        function askAdultPin() {
+            return App.UI.Modal.promptPin('Adultos', 'Introduce el PIN para ver esta carpeta.')
+                .then(function (pin) {
+                    if (pin === undefined) { return false; }
+                    if (String(pin).trim() !== ADULT_PIN) {
+                        App.UI.Toast.error('PIN incorrecto');
+                        return false;
+                    }
+                    adultOpen = true;
+                    for (var i = 0; i < categories.length; i++) {
+                        if (categories[i].id === App.Catalog.ADULT_ID) {
+                            categories[i].glyph = '\uD83D\uDD13';
+                            catList.refreshIndex(i);
+                            break;
+                        }
+                    }
+                    return true;
+                });
         }
 
         /* La primera eleccion debe tener canales: los atajos de arriba suelen
@@ -454,7 +494,9 @@
         }
 
         function loadCategories() {
-            catMode = App.Storage.get(K_CAT_MODE, 'themes');
+            /* Default: carpetas del proveedor (estructura real). Temas siguen
+               disponibles con «Volver a temas» / agrupación. */
+            catMode = App.Storage.get(K_CAT_MODE, 'folders');
             fSel = App.Storage.get(K_FACETS, {}) || {};
             /* El indice se arma con UNA peticion de toda la lista. Si el
                servidor esta lento o la cuenta no contesta, la pantalla abre
@@ -517,6 +559,18 @@
         function loadChannels(cat) {
             if (!cat) { return Promise.resolve(); }
             if (cat.go) { return setCatMode(cat.go); }
+            /* Otra carpeta: el preview y su modo terminan (la lista cambia entera,
+               no debe abrir un stream por cada carpeta que se recorre). */
+            if (previewOn || previewId) { stopPreview(); }
+            /* Carpeta de adultos bloqueada: al pasar por la fila solo se vacia
+               la lista; el PIN se pide al pulsar OK (selectCategory). */
+            if (cat.id === App.Catalog.ADULT_ID && !adultOpen) {
+                loadedCatId = cat.id;
+                chHeadEl.textContent = 'ADULTOS  —  bloqueada: OK para el PIN';
+                allChannels = [];
+                applyFilter();
+                return Promise.resolve();
+            }
             App.Storage.trySet(K_LAST_CAT, cat.id);
             loadedCatId = cat.id;
             chHeadEl.textContent = 'CANALES  —    ' + cat.name;
@@ -530,7 +584,9 @@
             }
 
             if (cat.id === App.Content.FAV_ID) {
-                allChannels = App.Favorites.list('live');
+                allChannels = App.Favorites.list('live').filter(function (it) {
+                    return !App.Catalog.isAdultItem(it);
+                });
                 applyFilter();
                 return Promise.resolve();
             }
@@ -574,6 +630,8 @@
             if (!chList) { return; }
             applyFilter();
         }
+
+        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 250);
 
         function applyFilter() {
             var raw = filterField ? filterField.getValue() : '';
@@ -622,9 +680,6 @@
                 emptyIcon: q ? '🔍' : (byFacets ? '⚙' : '📭')
             });
 
-            marks = null;
-            hideLetters();
-
             var cat = catList && catList.getItem();
             chHeadEl.textContent = 'CANALES  —    ' + ((cat && cat.name) || '') +
                 App.UI.Filters.note(fSel) +
@@ -636,93 +691,15 @@
             loadEpgFor(cur);
         }
 
-        /* ---------------- Salto A-Z ----------------
-           Este mando no tiene numeros y el teclado de la TV se mueve letra por
-           letra, asi que la via rapida para caer en «ESPN» es una fila de
-           letras: ◀ ▶ para elegirla, OK para saltar. Solo aparece cuando la
-           lista es larga de verdad. */
-
+        /* ---------------- Letra en la lista ----------------
+           El carril A-Z (js/ui/letterRail.js) se reconstruye solo al cambiar
+           la lista. Aqui solo se resalta la letra del canal enfocado. */
         function paintLetter(item) {
             if (!chLetterEl) { return; }
             var l = (item && channels.length >= 30) ? App.Catalog.letterOfItem(item) : '';
             chLetterEl.textContent = l === '#' ? '#' : l.toUpperCase();
             U.toggleClass(chLetterEl, 'hidden', !l);
-        }
-
-        function ensureMarks() {
-            if (!marks) { marks = App.Catalog.letters(channels); }
-            return marks;
-        }
-
-        function buildLetters() {
-            var m = ensureMarks();
-            U.empty(azBar);
-            azChips = [];
-            for (var i = 0; i < m.length; i++) {
-                (function (mark, idx) {
-                    var chip = U.el('button', 'azchip',
-                                    mark.letter === '#' ? '#' : mark.letter.toUpperCase());
-                    chip.setAttribute('type', 'button');
-                    chip.setAttribute('id', 'az-c-' + idx);
-                    chip.setAttribute('data-no-auto-focus', 'true');
-                    App.Nav.bind(chip, function () { jumpLetter(mark); });
-                    azBar.appendChild(chip);
-                    azChips.push(chip);
-                })(m[i], i);
-            }
-            /* La tira se parte en dos filas y Nav busca por geometria: el
-               ultimo chip de la primera fila no tiene nada a su derecha.
-               Encadenarlos por indice cruza el salto de fila sin sorpresas. */
-            for (var j = 0; j < azChips.length; j++) {
-                if (j > 0) { azChips[j].setAttribute('data-nav-left', '#az-c-' + (j - 1)); }
-                if (j < azChips.length - 1) {
-                    azChips[j].setAttribute('data-nav-right', '#az-c-' + (j + 1));
-                }
-            }
-            azBar.appendChild(U.el('div', 'azbar__hint',
-                                   '◀ ▶  letra     OK  saltar     ▲  volver a la lista'));
-        }
-
-        /** ▲ solo sale de la tira cuando se esta en su primera fila; si no,
-            la fila de arriba pide otra letra. */
-        function azOnFirstRow() {
-            var el = App.Nav.get();
-            return !!el && azChips.indexOf(el) !== -1 && el.offsetTop <= azFirstRowY;
-        }
-
-        function showLetters() {
-            if (channels.length < 30) {
-                App.UI.Toast.info('La lista es corta: se recorre con ▼');
-                return false;
-            }
-            buildLetters();
-            azOpen = true;
-            azBar.classList.remove('hidden');
-            /* hasta aqui la tira estaba en display:none y no tenia medida */
-            azFirstRowY = azChips.length ? azChips[0].offsetTop : 0;
-            /* cae en la letra del canal que se esta mirando */
-            var cur = chList.getItem();
-            var want = cur ? App.Catalog.letterOfItem(cur) : '';
-            for (var i = 0; i < azChips.length; i++) {
-                if (String(azChips[i].textContent).toLowerCase() === want) {
-                    App.Nav.focus(azChips[i]);
-                    return true;
-                }
-            }
-            App.Nav.focus(azChips[0]);
-            return true;
-        }
-
-        function hideLetters() {
-            azOpen = false;
-            if (azBar) { azBar.classList.add('hidden'); }
-        }
-
-        function jumpLetter(mark) {
-            hideLetters();
-            chList.setIndex(mark.index, { jump: true });
-            paintLetter(chList.getItem());
-            App.Nav.focus(chHost);
+            if (azRail) { azRail.paintHere(item); }
         }
 
         /* Kategori odagi degisince kanallari getir (gecikmeli).
@@ -743,18 +720,129 @@
         function selectCategory(cat) {
             if (chanTimer) { clearTimeout(chanTimer); chanTimer = null; }
             if (cat && cat.go) { return setCatMode(cat.go); }
+            if (cat && cat.id === App.Catalog.ADULT_ID && !adultOpen) {
+                return askAdultPin().then(function (ok) {
+                    if (!ok) { return undefined; }
+                    return loadChannels(cat).then(function () { App.Nav.focus(chHost); });
+                });
+            }
             var p = (cat && cat.id !== loadedCatId) ? loadChannels(cat) : Promise.resolve();
             App.Nav.focus(chHost);
             return p;
         }
 
-        /* ---------------- Eylemler ---------------- */
+        /* ---------------- Preview lateral + pantalla completa ---------------- */
 
+        function sidePreviewRect() {
+            var el = sideEl && sideEl.querySelector('.side__logo');
+            if (!el) { return null; }
+            var r = el.getBoundingClientRect();
+            if (r.width < 8 || r.height < 8) { return null; }
+            return {
+                x: Math.max(0, Math.round(r.left)),
+                y: Math.max(0, Math.round(r.top)),
+                w: Math.round(r.width),
+                h: Math.round(r.height)
+            };
+        }
+
+        function clearPreviewHole() {
+            if (!sideEl) { return; }
+            var logo = sideEl.querySelector('.side__logo');
+            if (logo) { logo.classList.remove('is-preview'); }
+            var badge = sideEl.querySelector('.side__preview-badge');
+            if (badge && badge.parentNode) { badge.parentNode.removeChild(badge); }
+        }
+
+        function applyPreviewRect() {
+            var rect = sidePreviewRect();
+            if (!rect) { return; }
+            var logo = sideEl.querySelector('.side__logo');
+            if (logo) {
+                logo.classList.add('is-preview');
+                if (!sideEl.querySelector('.side__preview-badge')) {
+                    var b = U.el('div', 'side__preview-badge', 'PREVIEW');
+                    logo.appendChild(b);
+                }
+            }
+            App.Utils.playerSurface(true);
+            App.Player.setDisplayRect(rect.x, rect.y, rect.w, rect.h);
+        }
+
+        function stopPreview() {
+            previewId = null;
+            previewOn = false;
+            if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+            clearPreviewHole();
+            if (App.Player && (App.Player.isPreview() || App.Player.isLive())) {
+                /* Solo cortar si seguimos en modo preview; el player full
+                   no debe morir al salir de live. */
+                if (App.Player.isPreview()) { App.Player.stop(); }
+            }
+        }
+
+        /* Con un preview activo, cambiar de canal cambia tambien el preview.
+           El video del canal anterior se corta al instante (un solo stream a
+           la vez) y el nuevo arranca cuando el foco se queda quieto, para que
+           recorrer la lista no abra un stream por fila. */
+        var FOLLOW_MS = 450;
+        function followPreview(item) {
+            if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+            if (previewId) {
+                previewId = null;
+                clearPreviewHole();
+                if (App.Player.isPreview()) { App.Player.stop(); }
+            }
+            if (!item) { return; }
+            previewTimer = setTimeout(function () {
+                previewTimer = null;
+                if (destroyed || !previewOn || !chList) { return; }
+                var cur = chList.getItem();
+                if (!cur || cur.id !== item.id) { return; }
+                /* el foco salio de la lista (filtro, carpetas, carril): no se abre nada */
+                if (App.Nav.get() !== chHost) { return; }
+                /* un canal que ya sabemos muerto no se abre solo: OK avisa antes */
+                if (App.Health.state(cur.id) === 'sin') { return; }
+                startPreview(cur, chList.getIndex());
+            }, FOLLOW_MS);
+        }
+
+        function startPreview(item, index) {
+            if (destroyed || !item) { return; }
+            if (previewId === item.id && App.Player.isPlaying() && App.Player.isPreview()) {
+                applyPreviewRect();
+                return;
+            }
+            /* Un solo stream: corta el preview anterior antes de pedir otro. */
+            if (previewId && String(previewId) !== String(item.id) &&
+                App.Player.isPreview && App.Player.isPreview()) {
+                App.Player.stop();
+            }
+            previewId = item.id;
+            previewOn = true;
+            var want = item.id;
+            App.Player.play(item, {
+                context: { items: channels, index: index },
+                preview: true
+            }).then(function (ok) {
+                if (destroyed || previewId !== want) { return; }
+                if (ok !== false) { applyPreviewRect(); }
+            });
+        }
+
+        /** Pantalla completa (sale de la grilla). */
         function startChannel(item, index) {
+            previewId = null;
+            previewOn = false;
+            if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+            clearPreviewHole();
+            if (App.Player.setFullscreen) { App.Player.setFullscreen(); }
             App.Router.go('player', {
                 item: item,
                 context: { items: channels, index: index },
-                returnTo: 'live'
+                returnTo: 'live',
+                /* si este canal ya suena en el preview, se reutiliza ese stream */
+                adopt: true
             });
         }
 
@@ -768,16 +856,16 @@
             return null;
         }
 
-        /* Un canal que ya sabemos que no emite se AVISA antes de abrirlo:
-           así el usuario no pierde medio minuto en reconexiones de un
-           canal muerto, y decide si lo intenta igual o salta al siguiente. */
+        /* OK: preview en el panel (se conserva la grilla).
+           Segundo OK sobre el mismo canal / acción «Pantalla completa»: full. */
         function openChannel(item, index) {
             if (!item) { return; }
 
+            /* Canales muertos: siempre avisar (antes del upgrade a full). */
             if (item.type === 'live' && App.Health.state(item.id) === 'sin') {
                 App.UI.Modal.choose('Este canal no daba señal', [
                     { label: 'Saltar al siguiente', value: 'skip', icon: '\u23ED' },
-                    { label: 'Intentarlo de todos modos', value: 'try', icon: '\u25B6' }
+                    { label: 'Probar en preview', value: 'try', icon: '\u25B6' }
                 ], { message: 'La última prueba falló. Puede que ya esté emitiendo otra vez.' })
                     .then(function (choice) {
                         if (choice === 'skip') {
@@ -786,17 +874,28 @@
                                 App.UI.Toast.info('No hay más canales con señal en esta lista');
                                 return;
                             }
-                            startChannel(nx, channels.indexOf(nx));
+                            if (chList) { chList.setIndex(channels.indexOf(nx), { jump: true }); }
+                            startPreview(nx, channels.indexOf(nx));
                             return;
                         }
-                        /* Solo se abre si el usuario lo pide: cancelar el
-                           aviso (ATRAS) deja el canal como estaba. */
-                        if (choice === 'try') { startChannel(item, index); }
+                        if (choice === 'try') { startPreview(item, index); }
                     });
                 return;
             }
 
-            startChannel(item, index);
+            /* Segundo OK sobre el mismo preview → pantalla completa. */
+            if (previewId === item.id && App.Player.isPreview && App.Player.isPreview()) {
+                startChannel(item, index);
+                return;
+            }
+
+            startPreview(item, index);
+        }
+
+        function openFullscreenCurrent() {
+            var item = chList && chList.getItem();
+            if (!item) { return; }
+            startChannel(item, chList.getIndex());
         }
 
         function toggleFav() {
@@ -930,7 +1029,7 @@
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
                     placeholder: '🔍  Buscar en esta lista...',
-                    onChange: function () { applyFilter(); },
+                    onChange: function () { applyFilterSoon(); },
                     onSubmit: function () {
                         applyFilter();
                         App.Nav.focus(chHost);
@@ -942,10 +1041,6 @@
 
                 chHost = U.el('div', 'col__body');
                 colCh.appendChild(chHost);
-
-                /* Tira A-Z: vive oculta y solo se ve mientras se elige letra */
-                azBar = U.el('div', 'azbar hidden');
-                colCh.appendChild(azBar);
 
                 cols.appendChild(colCh);
 
@@ -979,14 +1074,16 @@
                         enabled: function () { return !!(chList && chList.getItem()); },
                         run: function () { toggleFav(); }
                     },
+                    {
+                        keyText: '⛶',
+                        label: 'Pantalla completa',
+                        enabled: function () { return !!(chList && chList.getItem()); },
+                        run: openFullscreenCurrent
+                    },
                     { keyText: '⚙', label: 'Filtrar: calidad e idioma',
                       enabled: function () { return !!App.Catalog.facets(allChannels).length; },
                       disabledHelp: App.UI.Filters.noWhere,
                       run: openFilters },
-                    { keyText: '🔤', label: 'Saltar a la letra',
-                      enabled: function () { return channels.length >= 30; },
-                      disabledHelp: 'La lista es corta: se recorre con ▼',
-                      run: showLetters },
                     { keyText: '♥', label: 'Ir a mis canales',
                       enabled: function () { return !!App.Favorites.count(); },
                       run: goFavCategory },
@@ -994,7 +1091,7 @@
                       enabled: function () { return !!(chList && chList.count()); },
                       run: function () { checkFolder(); } },
                     { keyText: '↻', label: 'Actualizar la lista', run: refreshList }
-                ], { help: '▶ / ▼  abrir     ◀ ▶  mover     OK  elegir     ▲  volver' });
+                ], { help: 'OK preview · 2×OK completa · ▶ barra' });
 
                 /* --- Sanal listeler --- */
                 catList = App.UI.VirtualList.create({
@@ -1021,17 +1118,32 @@
                         renderSide(item);
                         loadEpgFor(item);
                         scheduleCheck(item);
+                        /* Con preview activo, el preview sigue al canal enfocado. */
+                        if (previewOn && (!item || String(item.id) !== String(previewId))) {
+                            followPreview(item);
+                        }
                     },
                     onSelect: openChannel,
                     onEdge: function (dir) {
                         if (dir === 'left') { App.Nav.focus(catHost); return true; }
                         if (dir === 'up') { filterField.focusBox(); return true; }
-                        /* ▶ (y ▼ al final de la lista) abren la barra de acciones */
+                        /* ▶ entra al carril A-Z si la lista es larga (el carril
+                           pasa a la barra con otro ▶); ▶ (y ▼ al final) si no,
+                           abren la barra de acciones */
+                        if (dir === 'right' && azRail.focusFor(chList.getItem())) { return true; }
                         if (dir === 'right' || dir === 'down') { return App.UI.ActionBar.focus(0); }
                         return false;
                     },
                     emptyText: 'No se encontraron canales'
                 });
+
+                /* Carril A-Z a la derecha de los canales (listas >= 30) */
+                azRail = App.UI.LetterRail.create({
+                    column: colCh,
+                    body: chHost,
+                    list: function () { return chList; }
+                });
+                azRail.render();
 
                 App.Nav.bind(catHost, function () { catList.select(); }, {
                     onFocus: function () { catList.setActive(true); },
@@ -1043,6 +1155,16 @@
                     isDefault: true
                 });
 
+                onPreviewError = function (ev) {
+                    if (!previewId || destroyed) { return; }
+                    var it = ev && ev.item;
+                    if (it && String(it.id) !== String(previewId)) { return; }
+                    App.UI.Toast.warn((ev && ev.message) || 'Sin señal en preview');
+                    clearPreviewHole();
+                    previewId = null;
+                    if (chList) { chList.refresh(); }
+                };
+                App.Bus.on('player:error', onPreviewError);
                 App.Bus.on('favorites:change', onFavChange);
                 App.Bus.on('settings:change', onSettingsChange);
 
@@ -1082,11 +1204,10 @@
             onKey: function (code) {
                 /* El panel de filtros esta abierto: las teclas son suyas. */
                 if (App.UI.Filters.onKey(code)) { return true; }
-                /* La tira A-Z es una capa encima de la lista: ▲ o Atras
-                   cierran la tira, no la pantalla. */
-                if (azOpen && (code === KEY.BACK || (code === KEY.UP && azOnFirstRow()))) {
-                    hideLetters();
-                    App.Nav.focus(chHost);
+                /* Del carril A-Z, ▶ pasa a la barra de acciones (▶ desde la
+                   lista entra al carril, asi que la barra queda a un toque mas). */
+                if (code === App.Keys.KEY.RIGHT && azRail && azRail.hasFocus()) {
+                    App.UI.ActionBar.focus(0);
                     return true;
                 }
                 if (App.Keys.isNumberKey(code)) {
@@ -1096,29 +1217,38 @@
                 if (code === KEY.YELLOW) { toggleFav(); return true; }
                 if (code === KEY.BLUE) { goFavCategory(); return true; }
                 if (code === KEY.RED) { refreshList(); return true; }
+                if (code === KEY.PLAY || code === KEY.PLAY_PAUSE) {
+                    openFullscreenCurrent();
+                    return true;
+                }
                 if (code === KEY.SEARCH) { App.Router.go('search'); return true; }
                 return false;
             },
 
             onBack: function () {
-                if (azOpen) {
-                    hideLetters();
-                    App.Nav.focus(chHost);
+                /* Desde el carril A-Z, ATRAS vuelve a la lista (no sale de la pantalla) */
+                if (azRail && azRail.hasFocus()) {
+                    azRail.back();
                     return true;
                 }
-                /* En una vista secundaria (paises, carpetas del proveedor),
-                   ATRAS vuelve a temas: es el camino por el que se entro. */
+                /* Si hay preview, ATRAS lo corta y deja la grilla. */
+                if (previewId || previewOn) {
+                    stopPreview();
+                    return true;
+                }
+                /* Primero: de la lista de canales → columna de carpetas
+                   (sin cambiar el modo carpetas/temas). */
+                if (App.Nav.get() === chHost && catList && catList.count() > 1) {
+                    App.Nav.focus(catHost);
+                    return true;
+                }
+                /* Desde la columna, paises/carpetas vuelven a temas. */
                 if (catMode !== 'themes') {
                     setCatMode('themes');
                     App.Nav.focus(catHost);
                     return true;
                 }
-                /* Kanal listesindeysek once kategori kolonuna don */
-                if (App.Nav.get() === chHost && catList && catList.count() > 1) {
-                    App.Nav.focus(catHost);
-                    return true;
-                }
-                return false;   /* Router bir ust ekrana donsun */
+                return false;   /* Router: subir a Inicio */
             },
 
             unmount: function () {
@@ -1126,6 +1256,9 @@
                 if (epgTimer) { clearTimeout(epgTimer); }
                 if (chanTimer) { clearTimeout(chanTimer); }
                 if (numTimer) { clearTimeout(numTimer); }
+                if (checkTimer) { clearTimeout(checkTimer); checkTimer = null; }
+                stopPreview();
+                if (onPreviewError) { App.Bus.off('player:error', onPreviewError); onPreviewError = null; }
                 App.Bus.off('favorites:change', onFavChange);
                 App.Bus.off('settings:change', onSettingsChange);
                 App.UI.Filters.abort();
@@ -1136,10 +1269,7 @@
                 catList = chList = null;
                 filterField = null;
                 sheetHost = null;
-                azChips = [];
-                marks = null;
-                azOpen = false;
-                azFirstRowY = 0;
+                if (azRail) { azRail.destroy(); azRail = null; }
             }
         };
     };

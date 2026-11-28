@@ -155,8 +155,10 @@
     height: .28rem; background: rgba(255,255,255,.15);
 }
 .rail__pbar-fill {
-    height: 100%; width: 0;
+    height: 100%; width: 100%;
     background: var(--accent);
+    transform: scaleX(0); transform-origin: left center;
+    will-change: transform;
 }
 /* Altura justa para las dos lineas que admite clamp-2: 2 x 1.2rem * 1.25 =
    48px de caja, y con box-sizing:border-box el padding entra ahi. Si sobra o
@@ -239,12 +241,30 @@
 /* Sag panel: EPG / onizleme */
 .side { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 1.25rem; overflow: hidden; }
 .side__logo {
-    width: 100%; height: 9rem;
+    position: relative;
+    /* 16:9 con alto explicito (sin aspect-ratio: no existe en Tizen viejos):
+       el video llena la caja sin franjas negras. */
+    width: 100%; height: 21rem;
     background: rgba(255,255,255,.05); border-radius: var(--radius);
     display: flex; align-items: center; justify-content: center;
     margin-bottom: 1rem; overflow: hidden;
 }
 .side__logo img { max-width: 80%; max-height: 80%; object-fit: contain; }
+/* Hueco transparente: el plano de video nativo se ve debajo (preview). */
+.side__logo.is-preview {
+    background: transparent !important;
+}
+.side__logo.is-preview img,
+.side__logo.is-preview .ch__fallback { opacity: 0; }
+.side__preview-badge {
+    position: absolute; left: .6rem; top: .5rem; z-index: 2;
+    padding: .15rem .55rem;
+    border-radius: var(--radius-pill);
+    background: rgba(5, 14, 18, .75);
+    border: 1px solid rgba(63,211,198,.4);
+    color: var(--accent);
+    font-size: 1rem; font-weight: 700; letter-spacing: .1em;
+}
 .side__name { font-size: 1.875rem; font-weight: 700; margin-bottom: .25rem; }
 .side__cat  { font-size: 1.125rem; color: var(--text-mute); margin-bottom: 1.25rem; }
 .side__sec  { font-size: 1.125rem; color: var(--accent); text-transform: uppercase;
@@ -270,44 +290,31 @@
     text-transform: none; letter-spacing: .04em;
 }
 
-/* ---------------- SALTO A-Z (TV EN VIVO) ----------------
-   El mando no tiene numeros y el teclado de la TV mueve letra por letra,
-   asi que la via rapida es una tira de letras: ◀ ▶ elegir, OK saltar,
-   ▲ volver a la lista. Va ENCIMA del pie de la lista (absoluta) para que
-   la geometria del virtualList no se desplace ni un pixel al abrirla. */
-.azbar {
-    position: absolute;
-    left: .75rem; right: .75rem; bottom: .75rem;
-    z-index: 5;
-    display: flex; flex-wrap: wrap; gap: .4rem;
-    padding: .9rem 1rem .7rem;
-    background: rgba(8, 12, 20, .97);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    box-shadow: 0 -.75rem 2.5rem rgba(0, 0, 0, .65);
+/* ---------------- CARRIL A-Z (listas largas) ----------------
+   Columna fija a la derecha de la lista: siempre a la vista cuando hay
+   >= 30 elementos. La lista cede su ancho al carril (.col__body--az).
+   Lo usan en vivo, peliculas, series y buscar (js/ui/letterRail.js). */
+.col > .col__body--az { right: 4.4rem; }
+.azrail {
+    position: absolute; right: .6rem; top: 4.5rem; bottom: .75rem;
+    width: 3.4rem; z-index: 3;
+    display: flex; flex-direction: column; justify-content: space-between;
+    gap: .1rem;
 }
-.azchip {
-    flex: 0 0 auto;
-    min-width: 2.6rem; height: 2.9rem;
-    display: inline-flex; align-items: center; justify-content: center;
-    padding: 0 .4rem;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: .5rem;
-    font-size: 1.3125rem; font-weight: 700;
-    color: var(--text-dim);
+.azrail.hidden { display: none; }
+.azrail__chip {
+    flex: 1 1 0; min-height: 0; max-height: 2.4rem;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0; border: 0; border-radius: .5rem;
+    background: transparent;
+    color: var(--text-mute);
+    font-size: 1.125rem; font-weight: 700; line-height: 1;
 }
-.azchip.is-focused {
+.azrail__chip.is-here { color: var(--accent); }
+.azrail__chip.is-focused {
     background: var(--accent);
-    border-color: transparent;
     color: #04121c;
-    transform: scale(1.08);
-}
-.azbar__hint {
-    flex: 1 1 100%;
-    margin-top: .3rem;
-    font-size: 1.0625rem; color: var(--text-mute);
-    text-align: right; letter-spacing: .02em;
+    transform: scale(1.12);
 }
 
 /* ---------------- PANEL DE FILTROS ----------------

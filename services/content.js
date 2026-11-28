@@ -74,10 +74,13 @@
             return App.Xtream.getLiveCategories(force).then(function (cats) {
                 var rows = [];
                 for (var i = 0; i < cats.length; i++) {
+                    var n = App.Catalog.countOf(cats[i].id);
+                    /* Carpeta entera de adultos: ya no tiene canales fuera de «Adultos». */
+                    if (!n && App.Catalog.isAdultFolder(cats[i].id)) { continue; }
                     rows.push({
                         id: cats[i].id,
                         name: cats[i].name,
-                        count: App.Catalog.countOf(cats[i].id)
+                        count: n
                     });
                 }
                 return [{ id: ALL_ID, name: 'Todos los canales',
@@ -95,15 +98,23 @@
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
+            if (categoryId === App.Catalog.ADULT_ID) {
+                /* Solo existe con el indice armado; el PIN se pide en la pantalla. */
+                return Promise.resolve(App.Catalog.adultChannels());
+            }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
             var indexed = force ? null : App.Catalog.channelsOf(cid);
             if (indexed) { return Promise.resolve(indexed); }
 
+            /* Camino de red (sin indice): nunca deja pasar canales de adultos. */
+            var noAdult = function (list) {
+                return (list || []).filter(function (c) { return !App.Catalog.isAdultItem(c); });
+            };
             return App.Catalog.build(force).then(function () {
                 var list = App.Catalog.channelsOf(cid);
-                return list || App.Xtream.getLiveStreams(cid, force);
+                return list || App.Xtream.getLiveStreams(cid, force).then(noAdult);
             }, function (err) {
-                if (cid) { return App.Xtream.getLiveStreams(cid, force); }
+                if (cid) { return App.Xtream.getLiveStreams(cid, force).then(noAdult); }
                 throw err;
             });
         },

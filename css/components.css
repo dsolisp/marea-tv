@@ -421,7 +421,11 @@ body.player-active .toast-wrap {
 
 /* Ilerleme cubugu */
 .pbar { height: .4rem; background: rgba(255,255,255,.14); border-radius: .2rem; overflow: hidden; }
-.pbar__fill { height: 100%; background: var(--accent); width: 0; }
+.pbar__fill {
+    height: 100%; width: 100%; background: var(--accent);
+    transform: scaleX(0); transform-origin: left center;
+    will-change: transform;
+}
 
 /* ---------------- Sanal liste kapsayicisi ----------------
    Kapsayici [data-focusable] olur (Nav odagi buraya gelir) ama

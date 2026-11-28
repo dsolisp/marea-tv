@@ -4,13 +4,13 @@
      - index.html  (#splash-ver)
      - config.xml  (widget @version)
      - android/app/build.gradle (versionName / versionCode)
+     - android/tools/inspect-apk.py (assert de badging)
    El empaquetado Android vuelve a estampar splash + este archivo
-   desde versionName/versionCode de Gradle, para que el APK no mienta;
-   inspect-apk.py compara los bytes, así que un desajuste aquí falla.
+   desde versionName/versionCode de Gradle, para que el APK no mienta.
    ============================================================ */
 (function (App) {
     'use strict';
 
-    App.VERSION = '1.1.2';
-    App.BUILD = 4;
+    App.VERSION = '1.2.3';
+    App.BUILD = 8;
 })(window.App = window.App || {});

@@ -84,7 +84,9 @@
         var o = objetivo();
         /* Un porcentaje que baja se lee como averia: solo crece. */
         if (o > shown) { shown = o; }
-        if (fillEl) { fillEl.style.width = shown + '%'; }
+        if (fillEl) {
+            fillEl.style.transform = 'scaleX(' + (shown / 100) + ')';
+        }
         if (pctEl) { pctEl.textContent = shown + '%'; }
         if (stepEl) { stepEl.textContent = texto(); }
     }

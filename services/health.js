@@ -49,7 +49,7 @@
        un canal vivo si puede caerse. */
     var TTL_OK = 30 * 60 * 1000;               /* 30 min */
     var TTL_SIN = 6 * 60 * 60 * 1000;          /* 6 h */
-    var CONCURRENCY = 4;              /* sondas simultaneas */
+    var CONCURRENCY = 3;              /* sondas simultaneas (menos carga al panel) */
     var T_PLAYLIST = 15000;            /* el origen puede tardar 12 s en responder */
     var T_SEG = 6000;                 /* ms para recibir el primer segmento */
 
@@ -423,12 +423,14 @@
             var pending = list.length;
             var alive = 0;
             for (var i = 0; i < list.length; i++) {
-                check(list[i]).then(function (res) {
-                    if (res === 'ok') { alive++; }
-                    if (onResult) { onResult(res); }
-                    pending--;
-                    if (pending <= 0) { resolve(alive); }
-                });
+                (function (item) {
+                    check(item).then(function (res) {
+                        if (res === 'ok') { alive++; }
+                        if (onResult) { onResult(res, item); }
+                        pending--;
+                        if (pending <= 0) { resolve(alive); }
+                    });
+                })(list[i]);
             }
         });
     }

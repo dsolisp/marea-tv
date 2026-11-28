@@ -87,7 +87,9 @@ body.player-active .app { background: transparent; }
 .col { position: relative; height: 100%; min-width: 0; }
 .col--cats     { flex: 0 0 21rem; }
 .col--channels { flex: 1 1 auto; }
-.col--side     { flex: 0 0 34rem; }
+/* 40rem - 2.5rem de margen interior = 37.5rem de ancho para el video;
+   a 16:9 son 21rem de alto (ver .side__logo). */
+.col--side     { flex: 0 0 40rem; }
 
 /* Kolon basligi. Tum kolonlarda AYNI yukseklikte ki yan yana duran
    panellerin ust kenarlari hizali olsun. Sag tarafinda arama kutusu
@@ -164,11 +166,13 @@ body.player-active .app { background: transparent; }
 }
 .splash__fill {
     display: block;
-    width: 0;
+    width: 100%;
     height: 100%;
     border-radius: var(--radius-pill);
     background: linear-gradient(90deg, var(--accent-2), var(--accent));
-    transition: width var(--t-med) linear;
+    transform: scaleX(0); transform-origin: left center;
+    transition: transform var(--t-med) linear;
+    will-change: transform;
 }
 .splash__row {
     display: flex;

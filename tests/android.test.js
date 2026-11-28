@@ -170,8 +170,8 @@ function last(op) { return sent.filter(m => m.op === op).at(-1); }
     const probeJobs=[];for(let i=0;i<6;i++) probeJobs.push(A.Health.check({id:800+i,type:'live'}));
     const duplicateProbe=A.Health.check({id:800,type:'live'});
     await tick();
-    check('signal queue keeps four workers and shares a duplicate probe', () => {
-        assert.equal(inflight,4);assert.equal(duplicateProbe,probeJobs[0]);assert.equal(A.Health.pending(),6);
+    check('signal queue keeps three workers and shares a duplicate probe', () => {
+        assert.equal(inflight,3);assert.equal(duplicateProbe,probeJobs[0]);assert.equal(A.Health.pending(),6);
     });
     for(let round=0;round<5 && held.length;round++) {
         const batch=held.splice(0);

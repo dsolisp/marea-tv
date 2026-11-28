@@ -17,7 +17,7 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
         id="http://iptvplayer.local/IPTVPlayer"
-        version="1.1.2"
+        version="1.2.3"
         viewmodes="maximized">
 
     <tizen:application id="IptvPlyr01.IPTVPlayer"

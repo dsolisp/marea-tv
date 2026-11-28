@@ -17,8 +17,10 @@
    MEMORIA (la TV anda con ~450 MB libres):
      - el indice no copia canales, guarda referencias a los objetos
        que ya devolvio Xtream;
-     - vive solo en memoria. La lista cruda ya la persiste App.Cache,
-       asi que al reiniciar la app el indice se reconstruye sin red;
+     - la lista cruda vive en Cache/BigStore; el meta del indice
+       (orden, temas, paises, duplicados) se guarda slim en BigStore
+       para no reordenar 100k canales en cada arranque frio;
+     - las facetas se calculan lazy al abrir filtros;
      - una sola construccion a la vez.
    ============================================================ */
 (function (App) {
@@ -31,6 +33,7 @@
 
     var index = null;         /* {owner, all, byCat, counts, cats, total, byCatUsable} */
     var building = null;      /* single-flight */
+    var buildGen = 0;         /* evita que un build viejo borre el building actual */
     /* Sube cada vez que se bota un indice, el del en vivo o el de una
        seccion: quien tenga datos derivados (la lista A-Z de «Buscar») sabe
        asi que le toca volver a armarlos. */
@@ -208,7 +211,12 @@
                     'BOXE','BOX ','FORMULA',' LMP','PBR','CICLISMO','MOTOR','TURF',
                     'SPORT','ESPOR','OLIMP','JUEGOS','LIGA','COPA','CHAMPIONS',
                     'LIBERTADORES','SUDAMERICANA','CONMEBOL','CONCACAF','UEFA','EURO',
-                    'TENIS','TENNIS','GOLF','BASQUET','BASN','RED BULL','TRECELE','TUDN'],
+                    'TENIS','TENNIS','GOLF','BASQUET','BASN','RED BULL','TRECELE','TUDN',
+                    /* Ligas / packs que el proveedor suele dejar en carpeta propia */
+                    'PREMIER','LEAGUE','EPL','BUNDESLIGA','CALCIO','SERIE A','LALIGA',
+                    'LA LIGA','LIGUE','EREDIVISIE','MLS PASS','ESPN','DAZN','BEIN',
+                    'SKY SPORTS','FOX SPORTS','TYC','DIRECTV SPORTS','MOTOGP',' F1 ',
+                    'NASCAR','RUGBY','CRICKET','HANDBALL','VOLLEY','PADDEL','PICKLE'],
         eventos:   ['EVENTO','PPV','EN VIVO','VIPEVENTS','FIGHT','PAGUE POR VER',
                     'ESTRENO','FUNCION'],
         cine:      ['CINE','PELICULA','MOVIE','FILM','STARZ','HBO','PARAMOUNT',
@@ -496,11 +504,21 @@
     }
 
     /**
+     * Facetas on-demand: indexList no las calcula. Se arman al abrir el
+     * panel de filtros o al estrechar la lista con una seleccion.
+     */
+    function ensureFacets(idx) {
+        if (!idx || idx.catFacets) { return idx; }
+        return addFacets(idx);
+    }
+
+    /**
      * Grupos y valores que ofrece UNA lista concreta (lo que se esta viendo).
      * Los conteos se hacen sobre esa lista: un chip que dice 40 tiene que
      * dejar 40 elementos, y un grupo sin de donde elegir no se muestra.
      */
     function facetGroupsOf(idx, list) {
+        ensureFacets(idx);
         var counts = {}, groups = [], g, i, f, k, row, values, id;
         for (g = 0; g < FACET_GROUPS.length; g++) { counts[FACET_GROUPS[g].id] = {}; }
         for (i = 0; i < list.length; i++) {
@@ -551,6 +569,7 @@
      * grupo (asi se navega sin teclado: un chip, una decision).
      */
     function filterByFacets(idx, items, sel) {
+        ensureFacets(idx);
         var per = (idx && idx.catFacets) || {}, out = [], i, ch, f, g, gid, want;
         for (i = 0; i < items.length; i++) {
             ch = items[i];
@@ -618,6 +637,53 @@
             .replace(/[^a-z0-9\u00C0-\u024F ]+/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
+    }
+
+    /* ---------------- Adultos (solo en vivo) ----------------
+       Un canal con nombre de adulto no vive en «Deportes» ni en la busqueda:
+       se aparta del indice antes de armar carpetas, temas, A-Z y facetas, y
+       solo aparece en la carpeta «Adultos» (con PIN). Se mira el nombre del
+       canal y el de su carpeta del proveedor. Las palabras son fuertes a
+       proposito: «SEX» suelto no entra, marcaria «Sexto». */
+    var ADULT_ID = 'adultos:';
+    var ADULT_PREFIX = ['porn', 'xxx', 'hentai', 'erotic', 'playboy', 'brazzer',
+                        'hustler', 'nsfw', 'adult'];
+    var ADULT_EXACT = ['+18', '18+', 'sex', 'sexy'];
+
+    function isAdultText(name) {
+        var parts = fold(name).replace(/[^a-z0-9+]+/g, ' ').split(' ');
+        for (var i = 0; i < parts.length; i++) {
+            var t = parts[i], j;
+            if (!t) { continue; }
+            for (j = 0; j < ADULT_EXACT.length; j++) {
+                if (t === ADULT_EXACT[j]) { return true; }
+            }
+            for (j = 0; j < ADULT_PREFIX.length; j++) {
+                if (t.indexOf(ADULT_PREFIX[j]) === 0) { return true; }
+            }
+        }
+        return false;
+    }
+
+    /** Parte la lista en vivo: { clean, adult, folders, keys }. */
+    function splitAdult(streams, cats) {
+        var folders = {}, keys = {}, clean = [], adult = [], i, s, cid;
+        for (i = 0; i < (cats || []).length; i++) {
+            if (isAdultText(cats[i].name)) { folders[String(cats[i].id)] = true; }
+        }
+        for (i = 0; i < (streams || []).length; i++) {
+            s = streams[i];
+            cid = String(s.categoryId || '');
+            if (folders[cid] || isAdultText(s.name)) {
+                adult.push(s);
+                keys[s.key] = true;
+            } else {
+                clean.push(s);
+            }
+        }
+        for (i = 0; i < adult.length; i++) { sortKeyOf(adult[i]); }
+        adult.sort(cmpChannel);
+        return { clean: clean, adult: adult, folders: folders, keys: keys };
     }
 
     /**
@@ -752,14 +818,138 @@
                 idx.famCounts[fid2] = countMerged(idx, idx.famOrder[fid2]);
             }
         }
-        if (idx.countryOrder) {
+            if (idx.countryOrder) {
             for (var cid2 in idx.countryOrder) {
                 if (!Object.prototype.hasOwnProperty.call(idx.countryOrder, cid2)) { continue; }
                 idx.countryCounts[cid2] = countMerged(idx, idx.countryOrder[cid2]);
             }
         }
-        addFacets(idx);
+        /* Facetas: lazy via ensureFacets (abrir filtros / aplicar sel). */
         return idx;
+    }
+
+    var INDEX_META_TTL = 6 * 60 * 60 * 1000; /* 6 h: alineado con carpetas */
+
+    function indexMetaKey(kind) {
+        return App.Profile.key('catalog.' + (kind || 'live') + '.meta');
+    }
+
+    /** Meta slim: orden + mapas. Sin arrays de canales (referencias en RAM). */
+    function serializeIndexMeta(idx) {
+        var order = [], uniqueIds = [], i;
+        for (i = 0; i < idx.all.length; i++) { order.push(idx.all[i].id); }
+        for (i = 0; i < idx.unique.length; i++) { uniqueIds.push(idx.unique[i].id); }
+        return {
+            v: 1,
+            owner: idx.owner,
+            total: idx.total,
+            byCatUsable: idx.byCatUsable,
+            cats: idx.cats,
+            names: idx.names,
+            counts: idx.counts,
+            famOf: idx.famOf,
+            famOrder: idx.famOrder,
+            famCounts: idx.famCounts,
+            countryOrder: idx.countryOrder,
+            countryCounts: idx.countryCounts,
+            dupIds: idx.dupIds,
+            dupNames: idx.dupNames,
+            order: order,
+            uniqueIds: uniqueIds,
+            builtAt: idx.builtAt
+        };
+    }
+
+    /**
+     * Reconstruye el indice desde meta + lista cruda. Evita sort y el
+     * barrido de duplicados si el total y el dueño coinciden.
+     * @returns {object|null}
+     */
+    function hydrateIndex(items, cats, meta) {
+        if (!meta || meta.v !== 1 || !meta.order || !items || !items.length) { return null; }
+        if (meta.owner !== App.Profile.id()) { return null; }
+        if (meta.total !== items.length || meta.order.length !== items.length) { return null; }
+        if ((cats || []).length !== (meta.cats || []).length) { return null; }
+
+        /* Colas por id: el mismo stream_id puede aparecer en varias carpetas. */
+        var bags = {}, i, ch, cid, sid, bag;
+        for (i = 0; i < items.length; i++) {
+            sid = String(items[i].id);
+            if (!bags[sid]) { bags[sid] = []; }
+            bags[sid].push(items[i]);
+        }
+
+        var all = [];
+        for (i = 0; i < meta.order.length; i++) {
+            bag = bags[String(meta.order[i])];
+            if (!bag || !bag.length) { return null; }
+            all.push(bag.shift());
+        }
+
+        var unique = [];
+        var seenU = {};
+        for (i = 0; i < (meta.uniqueIds || []).length; i++) {
+            sid = String(meta.uniqueIds[i]);
+            if (seenU[sid]) { return null; }
+            seenU[sid] = true;
+            ch = null;
+            for (var u = 0; u < all.length; u++) {
+                if (String(all[u].id) === sid) { ch = all[u]; break; }
+            }
+            if (!ch) { return null; }
+            unique.push(ch);
+            if (meta.dupIds && meta.dupIds[sid]) {
+                ch.dup = true;
+                ch.dupCount = (meta.dupNames && meta.dupNames[dupKey(ch.name)])
+                    ? meta.dupNames[dupKey(ch.name)].length : 2;
+            } else {
+                ch.dup = false;
+                ch.dupCount = (meta.dupNames && meta.dupNames[dupKey(ch.name)])
+                    ? meta.dupNames[dupKey(ch.name)].length : 1;
+            }
+        }
+
+        var byCat = {};
+        for (i = 0; i < all.length; i++) {
+            ch = all[i];
+            cid = ch.categoryId || '';
+            if (!byCat[cid]) { byCat[cid] = []; }
+            byCat[cid].push(ch);
+        }
+
+        return {
+            owner: meta.owner,
+            all: all,
+            unique: unique,
+            dupIds: meta.dupIds || {},
+            dupNames: meta.dupNames || {},
+            byCat: byCat,
+            counts: meta.counts || {},
+            names: meta.names || {},
+            cats: meta.cats || [],
+            total: meta.total,
+            byCatUsable: !!meta.byCatUsable,
+            famOf: meta.famOf || {},
+            famOrder: meta.famOrder || null,
+            famCounts: meta.famCounts || {},
+            countryOrder: meta.countryOrder || null,
+            countryCounts: meta.countryCounts || {},
+            views: {},
+            builtAt: meta.builtAt || Date.now()
+        };
+    }
+
+    function persistIndexMeta(kind, idx) {
+        if (!App.BigStore || !idx) { return; }
+        App.BigStore.set(indexMetaKey(kind), serializeIndexMeta(idx), INDEX_META_TTL)
+            .then(null, function () { /* IDB/cuota: el indice sigue en RAM */ });
+    }
+
+    function loadIndexMeta(kind) {
+        if (!App.BigStore) { return Promise.resolve(undefined); }
+        return App.BigStore.get(indexMetaKey(kind)).then(null, function () {
+            return undefined;
+        });
     }
 
     /**
@@ -780,23 +970,41 @@
         if (index && !force && mine()) { return Promise.resolve(index); }
         if (building && !force) { return building; }
 
+        /* Generación: un build(force) nuevo no deja que el .then viejo
+           borre `building` del build actual (carrera → 3er download). */
+        var gen = ++buildGen;
         building = Promise.all([
             App.Xtream.getLiveStreams('', force, {
                 onProgress: function (loaded, total) {
                     emit({ stage: 'canales', loaded: loaded, total: total });
                 }
             }),
-            App.Xtream.getLiveCategories(force)
+            App.Xtream.getLiveCategories(force),
+            force ? Promise.resolve(undefined) : loadIndexMeta('live')
         ]).then(function (res) {
-            building = null;
+            if (gen === buildGen) { building = null; }
             emit({ stage: 'indice', f: 0 });
-            index = indexList(res[0] || [], res[1] || [], familyOf);
+            var streams = res[0] || [];
+            var cats = res[1] || [];
+            var meta = res[2];
+            var split = splitAdult(streams, cats);
+            var hydrated = (!force && meta) ? hydrateIndex(split.clean, cats, meta) : null;
+            if (hydrated) {
+                index = hydrated;
+                log.info('indice hidratado:', index.total, 'canales (sin reordenar)');
+            } else {
+                index = indexList(split.clean, cats, familyOf);
+                persistIndexMeta('live', index);
+                log.info('indice listo:', index.total, 'canales |', index.cats.length,
+                        'carpetas |', index.byCatUsable ? ('temas: ' + rankCount(index.famOrder)) : 'carpetas sin coincidir');
+            }
+            index.adult = split.adult;
+            index.adultFolders = split.folders;
+            index.adultKeys = split.keys;
             emit({ stage: 'indice', f: 1 });
-            log.info('indice listo:', index.total, 'canales |', index.cats.length,
-                    'carpetas |', index.byCatUsable ? ('temas: ' + rankCount(index.famOrder)) : 'carpetas sin coincidir');
             return index;
         }, function (err) {
-            building = null;
+            if (gen === buildGen) { building = null; }
             throw err;
         });
 
@@ -830,6 +1038,7 @@
      */
     function channelsOf(categoryId) {
         if (!mine()) { return null; }
+        if (categoryId === ADULT_ID) { return index.adult || []; }
         /* Todos los canales: una vez cada canal. El proveedor repite la
            entrada del mismo canal en cada carpeta en que esta; en la lista
            unificada eso son duplicados que el usuario ve. */
@@ -977,6 +1186,14 @@
         return countOfViewIn(index, id);
     }
 
+    /** Canal de adultos: por su clave en el indice, por su nombre o por su carpeta. */
+    function isAdultItem(item) {
+        if (!item) { return false; }
+        if (mine() && index && index.adultKeys && index.adultKeys[item.key]) { return true; }
+        if (mine() && index && index.adultFolders && index.adultFolders[String(item.categoryId || '')]) { return true; }
+        return isAdultText(item.name);
+    }
+
     /**
      * Canales vistos hace poco, resueltos contra el indice para que tengan
      * logo, categoria y guia actuales. Los que ya no estan en la lista del
@@ -997,7 +1214,7 @@
             }
         }
         for (i = 0; i < recents.length && missing.length < limit; i++) {
-            if (recents[i] && want[recents[i].key]) { missing.push(recents[i]); }
+            if (recents[i] && want[recents[i].key] && !isAdultItem(recents[i])) { missing.push(recents[i]); }
         }
         return out.concat(missing);
     }
@@ -1023,15 +1240,26 @@
             if (idx && !force && mineS()) { return Promise.resolve(idx); }
             if (pending && !force) { return pending; }
 
+            var metaKind = kind === 'movie' ? 'vod' : 'series';
             var listP = kind === 'movie' ? App.Xtream.getVodStreams('', force)
                                          : App.Xtream.getSeries('', force);
             var catsP = kind === 'movie' ? App.Xtream.getVodCategories(force)
                                          : App.Xtream.getSeriesCategories(force);
-            pending = Promise.all([listP, catsP]).then(function (res) {
+            pending = Promise.all([
+                listP, catsP,
+                force ? Promise.resolve(undefined) : loadIndexMeta(metaKind)
+            ]).then(function (res) {
                 pending = null;
-                idx = indexList(res[0] || [], res[1] || [], famFn);
-                log.info('indice', kind, 'listo:', idx.total, 'elementos |',
-                        idx.cats.length, 'carpetas');
+                var hydrated = (!force && res[2]) ? hydrateIndex(res[0] || [], res[1] || [], res[2]) : null;
+                if (hydrated) {
+                    idx = hydrated;
+                    log.info('indice', kind, 'hidratado:', idx.total, 'elementos');
+                } else {
+                    idx = indexList(res[0] || [], res[1] || [], famFn);
+                    persistIndexMeta(metaKind, idx);
+                    log.info('indice', kind, 'listo:', idx.total, 'elementos |',
+                            idx.cats.length, 'carpetas');
+                }
                 return idx;
             }, function (err) {
                 pending = null;
@@ -1105,7 +1333,9 @@
             countries: function () { return mineS() ? countryRowsOf(idx) : null; },
             facets: function (items) { return mineS() ? facetsFor(idx, items) : []; },
             facetOf: function (categoryId) {
-                return (mineS() && categoryId && idx.catFacets) ? (idx.catFacets[categoryId] || null) : null;
+                if (!mineS() || !categoryId) { return null; }
+                ensureFacets(idx);
+                return idx.catFacets[categoryId] || null;
             },
             filter: function (items, sel) {
                 if (!mineS() || !anyFacet(sel)) { return items; }
@@ -1116,7 +1346,12 @@
                 return (mineS() && categoryId) ? (idx.names[categoryId] || '') : '';
             },
             resumeItems: resumeItems,
-            invalidate: function () { idx = null; pending = null; generation++; }
+            invalidate: function () {
+                idx = null; pending = null; generation++;
+                if (App.BigStore) {
+                    App.BigStore.remove(indexMetaKey(kind === 'movie' ? 'vod' : 'series'));
+                }
+            }
         };
     }
 
@@ -1158,7 +1393,9 @@
         countries: countries,
         facets: function (items) { return mine() ? facetsFor(index, items) : []; },
         facetOf: function (categoryId) {
-            return (mine() && categoryId && index.catFacets) ? (index.catFacets[categoryId] || null) : null;
+            if (!mine() || !categoryId) { return null; }
+            ensureFacets(index);
+            return index.catFacets[categoryId] || null;
         },
         facetGroupIds: ['plataforma', 'calidad', 'idioma'],
         filter: function (items, sel) {
@@ -1182,8 +1419,18 @@
         letterOfItem: function (item) { return letterOf(sortKeyOf(item)); },
         indexOfLetter: indexOfLetter,
         resumeChannels: resumeChannels,
+        ADULT_ID: ADULT_ID,
+        adultChannels: function () { return mine() && index && index.adult ? index.adult : []; },
+        adultCount: function () { return mine() && index && index.adult ? index.adult.length : 0; },
+        isAdultItem: isAdultItem,
+        isAdultFolder: function (id) {
+            return !!(mine() && index && index.adultFolders && index.adultFolders[String(id)]);
+        },
+        _isAdultText: isAdultText,
+        _splitAdult: splitAdult,
         invalidate: function () {
             index = null; building = null; generation++;
+            if (App.BigStore) { App.BigStore.remove(indexMetaKey('live')); }
             Cat.vod.invalidate();
             Cat.series.invalidate();
         },
@@ -1203,6 +1450,7 @@
         _facetLabels: facetLabels,
         _filterByFacets: filterByFacets,
         _addFacets: addFacets,
+        _ensureFacets: ensureFacets,
         _vodFamilyOf: vodFamilyOf,
         _seriesFamilyOf: seriesFamilyOf,
         _indexList: indexList,

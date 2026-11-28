@@ -66,7 +66,9 @@
          */
         function applyFilter(f, keep) {
             var oldIdx = keep && list ? list.getIndex() : 0;
-            items = App.Favorites.list(f && f.id ? f.id : undefined);
+            items = App.Favorites.list(f && f.id ? f.id : undefined).filter(function (it) {
+                return !(it && it.type === 'live' && App.Catalog.isAdultItem(it));
+            });
             headEl.textContent = 'FAVORITOS  —    ' + (f ? f.name : 'Todos') + '  (' + items.length + ')';
             App.UI.ImageLoader.flush();
             list.setItems(items, {

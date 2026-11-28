@@ -9,6 +9,7 @@
    Bu modul:
      - Ayni anda en fazla MAX_PARALLEL istek yapar,
      - Ekrandan cikan ogenin isteklerini iptal eder (kuyruktan atar),
+     - Poda agresiva: tokens caducados se tiran en bloque,
      - Bozuk/erisilemeyen URL'leri hatirlar ve tekrar denemez,
      - Basarili URL'leri "cargado" olarak isaretler (aninda gosterim).
    ============================================================ */
@@ -19,6 +20,9 @@
     App.UI = App.UI || {};
 
     var MAX_PARALLEL = 4;
+    /* Tras un barrido largo la cola crece con tokens muertos. Se poda
+       y se recorta a lo reciente (lo visible) antes de abrir red. */
+    var MAX_QUEUE = 48;
     /* Hizli kaydirmada her satir icin aninda istek acmak yerine kisa bir
        gecikme koyariz; kullanici gecip gittiyse is kuyruktan zaten dusurulur.
        Bu, TV'nin ag yigininin kaydirma sirasinda tikanmasini onler. */
@@ -30,7 +34,22 @@
     var okUrls = {};              /* url -> true */
     var tokenSeq = 0;
 
+    /** Tira de golpe los trabajos cuyo token ya no coincide con el DOM. */
+    function pruneQueue() {
+        if (!queue.length) { return; }
+        var keep = [], i, job;
+        for (i = 0; i < queue.length; i++) {
+            job = queue[i];
+            if (job.el && job.el.__imgToken === job.token) { keep.push(job); }
+        }
+        queue = keep;
+        if (queue.length > MAX_QUEUE) {
+            queue.splice(0, queue.length - MAX_QUEUE);
+        }
+    }
+
     function pump() {
+        pruneQueue();
         while (running < MAX_PARALLEL && queue.length) {
             var job = queue.shift();
             /* Oge DOM'dan cikmis veya baska icerige gecmisse atla */
@@ -100,6 +119,7 @@
                 onLoad: onLoad || function () { },
                 onError: onError
             });
+            if (queue.length > MAX_QUEUE * 2) { pruneQueue(); }
             schedulePump();
         },
 
