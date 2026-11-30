@@ -1186,11 +1186,20 @@
         return countOfViewIn(index, id);
     }
 
-    /** Canal de adultos: por su clave en el indice, por su nombre o por su carpeta. */
+    /** Elemento de adultos (en vivo, película o serie): por índice, carpeta o nombre. */
+    function isAdultIn(idxObj, item) {
+        if (!idxObj || idxObj.owner !== App.Profile.id()) { return false; }
+        if (idxObj.adultKeys && idxObj.adultKeys[item.key]) { return true; }
+        if (idxObj.adultFolders && idxObj.adultFolders[String(item.categoryId || '')]) { return true; }
+        return false;
+    }
+
     function isAdultItem(item) {
         if (!item) { return false; }
-        if (mine() && index && index.adultKeys && index.adultKeys[item.key]) { return true; }
-        if (mine() && index && index.adultFolders && index.adultFolders[String(item.categoryId || '')]) { return true; }
+        if (isAdultIn(index, item)) { return true; }
+        if (Cat && Cat.vod && isAdultIn(Cat.vod.get(), item)) { return true; }
+        if (Cat && Cat.series && isAdultIn(Cat.series.get(), item)) { return true; }
+        if (item.categoryName && isAdultText(item.categoryName)) { return true; }
         return isAdultText(item.name);
     }
 
@@ -1250,16 +1259,20 @@
                 force ? Promise.resolve(undefined) : loadIndexMeta(metaKind)
             ]).then(function (res) {
                 pending = null;
-                var hydrated = (!force && res[2]) ? hydrateIndex(res[0] || [], res[1] || [], res[2]) : null;
+                var split = splitAdult(res[0] || [], res[1] || []);
+                var hydrated = (!force && res[2]) ? hydrateIndex(split.clean, res[1] || [], res[2]) : null;
                 if (hydrated) {
                     idx = hydrated;
                     log.info('indice', kind, 'hidratado:', idx.total, 'elementos');
                 } else {
-                    idx = indexList(res[0] || [], res[1] || [], famFn);
+                    idx = indexList(split.clean, res[1] || [], famFn);
                     persistIndexMeta(metaKind, idx);
                     log.info('indice', kind, 'listo:', idx.total, 'elementos |',
                             idx.cats.length, 'carpetas');
                 }
+                idx.adult = split.adult;
+                idx.adultFolders = split.folders;
+                idx.adultKeys = split.keys;
                 return idx;
             }, function (err) {
                 pending = null;
@@ -1271,6 +1284,7 @@
         /** @returns {Array|null} null = el indice no puede responder (que venga de red) */
         function itemsOf(categoryId) {
             if (!mineS()) { return null; }
+            if (categoryId === ADULT_ID) { return idx.adult || []; }
             if (!categoryId || categoryId === ALL_ID) { return idx.unique || idx.all; }
             var view = viewOf(idx, categoryId);
             if (view !== null) { return view; }
@@ -1312,6 +1326,7 @@
                     seen[key] = true;
                     item = byKey[key] || rec;
                 }
+                if (isAdultItem(item)) { continue; }
                 out.push(item);
             }
             return out;
@@ -1321,6 +1336,11 @@
             build: build,
             get: function () { return idx; },
             itemsOf: itemsOf,
+            adultItems: function () { return mineS() && idx.adult ? idx.adult : []; },
+            adultCount: function () { return mineS() && idx.adult ? idx.adult.length : 0; },
+            isAdultFolder: function (id) {
+                return !!(mineS() && idx.adultFolders && idx.adultFolders[String(id)]);
+            },
             countOf: function (categoryId) {
                 if (!mineS()) { return 0; }
                 if (!categoryId || categoryId === ALL_ID) {

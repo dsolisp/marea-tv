@@ -27,12 +27,7 @@
 
     App.Views = App.Views || {};
 
-    /* PIN de la carpeta «Adultos». Control parental de casa: se crea la
-       primera vez que se abre la carpeta y se guarda en este dispositivo. No
-       va en el codigo fuente. No es un cifrado. Se pide una vez por sesion
-       (hasta cerrar la app), no al pasar por la fila. */
-    var K_ADULT_PIN = 'live.adultPin';
-    var adultOpen = false;
+    /* PIN de la carpeta «Adultos»: delegado a App.UI.Modal.adultPin. */
 
     App.Views.live = function () {
         var root, catHost, catHeadEl, chHost, sideEl, chHeadEl, chLetterEl, azRail = null;
@@ -453,61 +448,23 @@
             var n = App.Catalog.adultCount();
             if (n) {
                 rows.push({ id: App.Catalog.ADULT_ID, name: 'Adultos',
-                            glyph: adultOpen ? '\uD83D\uDD13' : '\uD83D\uDD12', count: n });
+                            glyph: App.UI.Modal.adultPin.isOpen() ? '\uD83D\uDD13' : '\uD83D\uDD12', count: n });
             }
             return rows;
         }
 
-        /* PIN de «Adultos». Sin PIN guardado, primero se crea uno. Un acierto
-           abre la carpeta para toda la sesion. */
         function askAdultPin() {
-            var saved = String(App.Storage.get(K_ADULT_PIN, '') || '');
-            if (!saved) { return createAdultPin(); }
-            return App.UI.Modal.promptPin('Adultos', 'Introduce el PIN para ver esta carpeta.')
-                .then(function (pin) {
-                    if (pin === undefined) { return false; }
-                    if (String(pin).trim() !== saved) {
-                        App.UI.Toast.error('PIN incorrecto');
-                        return false;
+            return App.UI.Modal.adultPin.unlock().then(function (ok) {
+                if (!ok) { return false; }
+                for (var i = 0; i < categories.length; i++) {
+                    if (categories[i].id === App.Catalog.ADULT_ID) {
+                        categories[i].glyph = '\uD83D\uDD13';
+                        catList.refreshIndex(i);
+                        break;
                     }
-                    return openAdultFolder();
-                });
-        }
-
-        /* Primera vez: el PIN se escribe dos veces para no guardar un error de tecleo. */
-        function createAdultPin() {
-            return App.UI.Modal.promptPin('Adultos', 'Crea un PIN de 4 a 8 digitos para esta carpeta.')
-                .then(function (first) {
-                    if (first === undefined) { return false; }
-                    var pin = String(first).trim();
-                    if (!/^\d{4,8}$/.test(pin)) {
-                        App.UI.Toast.error('El PIN debe tener de 4 a 8 digitos');
-                        return false;
-                    }
-                    return App.UI.Modal.promptPin('Adultos', 'Repite el PIN para confirmarlo.')
-                        .then(function (again) {
-                            if (again === undefined) { return false; }
-                            if (String(again).trim() !== pin) {
-                                App.UI.Toast.error('Los PIN no coinciden');
-                                return false;
-                            }
-                            App.Storage.set(K_ADULT_PIN, pin);
-                            App.UI.Toast.info('PIN de Adultos creado');
-                            return openAdultFolder();
-                        });
-                });
-        }
-
-        function openAdultFolder() {
-            adultOpen = true;
-            for (var i = 0; i < categories.length; i++) {
-                if (categories[i].id === App.Catalog.ADULT_ID) {
-                    categories[i].glyph = '\uD83D\uDD13';
-                    catList.refreshIndex(i);
-                    break;
                 }
-            }
-            return true;
+                return true;
+            });
         }
 
         /* La primera eleccion debe tener canales: los atajos de arriba suelen
@@ -597,7 +554,7 @@
             if (previewOn || previewId) { stopPreview(); }
             /* Carpeta de adultos bloqueada: al pasar por la fila solo se vacia
                la lista; el PIN se pide al pulsar OK (selectCategory). */
-            if (cat.id === App.Catalog.ADULT_ID && !adultOpen) {
+            if (cat.id === App.Catalog.ADULT_ID && !App.UI.Modal.adultPin.isOpen()) {
                 loadedCatId = cat.id;
                 chHeadEl.textContent = 'ADULTOS  —  bloqueada: OK para el PIN';
                 allChannels = [];
@@ -691,7 +648,7 @@
 
             /* Con texto, se busca en TODOS los canales (salvo dentro de Adultos
                desbloqueada). getLiveChannels(ALL_ID) excluye canales adultos. */
-            var inAdult = loadedCatId === App.Catalog.ADULT_ID && adultOpen;
+            var inAdult = loadedCatId === App.Catalog.ADULT_ID && App.UI.Modal.adultPin.isOpen();
             if (q && !inAdult && !globalChannels) {
                 ensureGlobalChannels().then(function () {
                     if (!destroyed && filterField && U.normalize(filterField.getValue())) {
@@ -782,7 +739,7 @@
         function selectCategory(cat) {
             if (chanTimer) { clearTimeout(chanTimer); chanTimer = null; }
             if (cat && cat.go) { return setCatMode(cat.go); }
-            if (cat && cat.id === App.Catalog.ADULT_ID && !adultOpen) {
+            if (cat && cat.id === App.Catalog.ADULT_ID && !App.UI.Modal.adultPin.isOpen()) {
                 return askAdultPin().then(function (ok) {
                     if (!ok) { return undefined; }
                     return loadChannels(cat).then(function () { App.Nav.focus(chHost); });

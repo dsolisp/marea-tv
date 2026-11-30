@@ -285,8 +285,91 @@
                     return true;
 
                 default:
-                    return true;   /* Modal acikken hicbir tus arkaya gecmez */
+                    return true;   /* Con modal abierto ninguna tecla pasa detrás */
             }
+        }
+    };
+
+    /* Gestión centralizada del PIN de la carpeta «Adultos» (en vivo, películas,
+       series y Ajustes). Un único estado de sesión y una sola clave local. */
+    var K_ADULT_PIN = 'live.adultPin';
+    var adultUnlocked = false;
+
+    function promptNewPin(title) {
+        return App.UI.Modal.promptPin(title || 'Adultos', 'Crea un PIN de 4 a 8 dígitos para esta carpeta.')
+            .then(function (first) {
+                if (first === undefined) { return false; }
+                var pin = String(first).trim();
+                if (!/^\d{4,8}$/.test(pin)) {
+                    App.UI.Toast.error('El PIN debe tener de 4 a 8 dígitos');
+                    return false;
+                }
+                return App.UI.Modal.promptPin(title || 'Adultos', 'Repite el PIN para confirmarlo.')
+                    .then(function (again) {
+                        if (again === undefined) { return false; }
+                        if (String(again).trim() !== pin) {
+                            App.UI.Toast.error('Los PIN no coinciden');
+                            return false;
+                        }
+                        App.Storage.set(K_ADULT_PIN, pin);
+                        App.UI.Toast.success('PIN de Adultos guardado');
+                        return true;
+                    });
+            });
+    }
+
+    App.UI.Modal.adultPin = {
+        isOpen: function () { return adultUnlocked; },
+        hasPin: function () { return !!String(App.Storage.get(K_ADULT_PIN, '') || ''); },
+        lock: function () { adultUnlocked = false; },
+
+        unlock: function () {
+            if (adultUnlocked) { return Promise.resolve(true); }
+            var saved = String(App.Storage.get(K_ADULT_PIN, '') || '');
+            if (!saved) {
+                return promptNewPin('Adultos').then(function (ok) {
+                    if (ok) { adultUnlocked = true; }
+                    return ok;
+                });
+            }
+            return App.UI.Modal.promptPin('Adultos', 'Introduce el PIN para ver esta carpeta.')
+                .then(function (pin) {
+                    if (pin === undefined) { return false; }
+                    if (String(pin).trim() !== saved) {
+                        App.UI.Toast.error('PIN incorrecto');
+                        return false;
+                    }
+                    adultUnlocked = true;
+                    return true;
+                });
+        },
+
+        manage: function (onDone) {
+            var saved = String(App.Storage.get(K_ADULT_PIN, '') || '');
+            var finish = function () { if (onDone) { onDone(); } };
+            if (!saved) { return promptNewPin('PIN de Adultos').then(finish); }
+            return App.UI.Modal.choose('PIN de Adultos', [
+                { label: 'Cambiar PIN', value: 'change', icon: '🔑' },
+                { label: 'Quitar PIN', value: 'remove', icon: '🗑' }
+            ]).then(function (choice) {
+                if (!choice) { return; }
+                return App.UI.Modal.promptPin('PIN actual', 'Introduce el PIN actual para continuar.')
+                    .then(function (cur) {
+                        if (cur === undefined) { return; }
+                        if (String(cur).trim() !== saved) {
+                            App.UI.Toast.error('PIN incorrecto');
+                            return;
+                        }
+                        if (choice === 'remove') {
+                            App.Storage.remove(K_ADULT_PIN);
+                            adultUnlocked = false;
+                            App.UI.Toast.info('PIN de Adultos eliminado');
+                            finish();
+                            return;
+                        }
+                        return promptNewPin('PIN de Adultos').then(finish);
+                    });
+            });
         }
     };
 })(window.App = window.App || {});

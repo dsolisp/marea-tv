@@ -181,6 +181,11 @@
                 catMode = 'folders';
                 rows = folderRows();
             }
+            var nAdult = App.Catalog.series.adultCount();
+            if (nAdult) {
+                rows.push({ id: App.Catalog.ADULT_ID, name: 'Adultos',
+                            glyph: App.UI.Modal.adultPin.isOpen() ? '\uD83D\uDD13' : '\uD83D\uDD12', count: nAdult });
+            }
             return rows;
         }
 
@@ -263,6 +268,13 @@
             if (!cat) { return Promise.resolve(); }
             if (cat.go) { return setCatMode(cat.go); }
             if (filterField && filterField.getValue()) { filterField.setValue(''); }
+            if (cat.id === App.Catalog.ADULT_ID && !App.UI.Modal.adultPin.isOpen()) {
+                loadedCatId = cat.id;
+                headEl.textContent = 'ADULTOS  —  bloqueada: OK para el PIN';
+                allItems = [];
+                applyFilter();
+                return Promise.resolve();
+            }
             App.Storage.trySet(K_LAST_CAT, cat.id);
             loadedCatId = cat.id;
             headEl.textContent = 'SERIES  —    ' + cat.name;
@@ -395,6 +407,21 @@
         function selectCategory(cat) {
             if (chanTimer) { clearTimeout(chanTimer); chanTimer = null; }
             if (cat && cat.go) { return setCatMode(cat.go); }
+            if (cat && cat.id === App.Catalog.ADULT_ID && !App.UI.Modal.adultPin.isOpen()) {
+                return App.UI.Modal.adultPin.unlock().then(function (ok) {
+                    if (!ok || destroyed) { return; }
+                    for (var i = 0; i < categories.length; i++) {
+                        if (categories[i].id === App.Catalog.ADULT_ID) {
+                            categories[i].glyph = '\uD83D\uDD13';
+                            catList.refreshIndex(i);
+                            break;
+                        }
+                    }
+                    return loadSeries(cat).then(function () {
+                        if (!destroyed) { App.Nav.focus(gridHost); }
+                    });
+                });
+            }
             var p = (cat && cat.id !== loadedCatId) ? loadSeries(cat) : Promise.resolve();
             App.Nav.focus(gridHost);
             return p;

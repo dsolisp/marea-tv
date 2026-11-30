@@ -132,10 +132,12 @@
             return App.Xtream.getVodCategories(force).then(function (cats) {
                 var rows = [];
                 for (var i = 0; i < cats.length; i++) {
+                    var n = App.Catalog.vod.countOf(cats[i].id);
+                    if (!n && App.Catalog.vod.isAdultFolder(cats[i].id)) { continue; }
                     rows.push({
                         id: cats[i].id,
                         name: cats[i].name,
-                        count: App.Catalog.vod.countOf(cats[i].id)
+                        count: n
                     });
                 }
                 return [{ id: ALL_ID, name: 'Todas las películas',
@@ -153,15 +155,21 @@
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
+            if (categoryId === App.Catalog.ADULT_ID) {
+                return Promise.resolve(App.Catalog.vod.adultItems());
+            }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
             var indexed = force ? null : App.Catalog.vod.itemsOf(cid);
             if (indexed) { return Promise.resolve(indexed); }
 
+            var noAdult = function (list) {
+                return (list || []).filter(function (m) { return !App.Catalog.isAdultItem(m); });
+            };
             return App.Catalog.vod.build(force).then(function () {
                 var list = App.Catalog.vod.itemsOf(cid);
-                return list || App.Xtream.getVodStreams(cid, force);
+                return list || App.Xtream.getVodStreams(cid, force).then(noAdult);
             }, function (err) {
-                if (cid) { return App.Xtream.getVodStreams(cid, force); }
+                if (cid) { return App.Xtream.getVodStreams(cid, force).then(noAdult); }
                 throw err;
             });
         },
@@ -179,10 +187,12 @@
             return App.Xtream.getSeriesCategories(force).then(function (cats) {
                 var rows = [];
                 for (var i = 0; i < cats.length; i++) {
+                    var n = App.Catalog.series.countOf(cats[i].id);
+                    if (!n && App.Catalog.series.isAdultFolder(cats[i].id)) { continue; }
                     rows.push({
                         id: cats[i].id,
                         name: cats[i].name,
-                        count: App.Catalog.series.countOf(cats[i].id)
+                        count: n
                     });
                 }
                 return [{ id: ALL_ID, name: 'Todas las series',
@@ -194,15 +204,21 @@
             if (type !== 'xtream') {
                 return Promise.reject(new App.AppError(App.ERR.UNSUPPORTED, 'sin cuenta'));
             }
+            if (categoryId === App.Catalog.ADULT_ID) {
+                return Promise.resolve(App.Catalog.series.adultItems());
+            }
             var cid = (categoryId === ALL_ID) ? '' : categoryId;
             var indexed = force ? null : App.Catalog.series.itemsOf(cid);
             if (indexed) { return Promise.resolve(indexed); }
 
+            var noAdult = function (list) {
+                return (list || []).filter(function (s) { return !App.Catalog.isAdultItem(s); });
+            };
             return App.Catalog.series.build(force).then(function () {
                 var list = App.Catalog.series.itemsOf(cid);
-                return list || App.Xtream.getSeries(cid, force);
+                return list || App.Xtream.getSeries(cid, force).then(noAdult);
             }, function (err) {
-                if (cid) { return App.Xtream.getSeries(cid, force); }
+                if (cid) { return App.Xtream.getSeries(cid, force).then(noAdult); }
                 throw err;
             });
         },

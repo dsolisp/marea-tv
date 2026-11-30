@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-1.2.4-informational" alt="Versión 1.2.4">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.2.5-informational" alt="Versión 1.2.5">
   <img src="https://img.shields.io/badge/Samsung-Tizen-1428A0?logo=samsung&logoColor=white" alt="Samsung Tizen">
   <img src="https://img.shields.io/badge/Android%20TV-Media3-3DDC84?logo=android&logoColor=white" alt="Android TV">
   <img src="https://img.shields.io/badge/JavaScript-ES5-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript ES5">
