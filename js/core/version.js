@@ -11,6 +11,6 @@
 (function (App) {
     'use strict';
 
-    App.VERSION = '1.2.6';
-    App.BUILD = 11;
+    App.VERSION = '1.2.7';
+    App.BUILD = 12;
 })(window.App = window.App || {});

@@ -399,6 +399,11 @@ function barOk(name) {
     chk('apertura: se quita sola al terminar', !window.document.getElementById('splash'));
     chk('uygulama gorselin ARKASINDA aciliyor', !!appEl.querySelector('[data-view="home"]'));
     chk('home has 8 cards', qa('[data-card]').length === 8, qa('[data-card]').length);
+    chk('home editorial: hero dinamico reacciona al foco',
+        (() => {
+            App.Nav.focusSelector('[data-card="movies"]');
+            return /Películas/.test(q('.home__hello').textContent);
+        })(), q('.home__hello').textContent);
     chk('account expiry shown', /Vence: /.test(q('.topbar__meta').textContent), q('.topbar__meta').textContent.trim());
 
     // ---- Canli TV ----

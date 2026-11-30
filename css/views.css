@@ -99,60 +99,119 @@
 }
 .body--home::-webkit-scrollbar { width: 0; height: 0; }
 
-/* Todo el Inicio entra por encima de la barra de acciones: 760px utiles a
-   1080p. Si la suma crece, la ultima fila vuelve a quedar a medio tapar. */
-.home__hero { margin-bottom: 1rem; }
+/* ============================================================
+   HOME EDITORIAL 2026 (Apple TV+ / Netflix / Max)
+   Hero Billboard dinamico + carruseles horizontales + 8 destinos.
+   ============================================================ */
+.home__hero {
+    position: relative;
+    height: 14.5rem;
+    margin-bottom: 1.35rem;
+    padding: 1.85rem 2.25rem;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: linear-gradient(125deg, #132736 0%, #0b1822 58%, #071017 100%);
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: var(--elev-1);
+    display: flex; flex-direction: column; justify-content: flex-end;
+}
+.home__hero-art {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 58%;
+    opacity: .12;
+    overflow: hidden;
+    transition: opacity .28s ease;
+    pointer-events: none;
+}
+.home__hero--art .home__hero-art { opacity: .55; }
+.home__hero-art img { width: 100%; height: 100%; object-fit: cover; }
+.home__hero-scrim {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background:
+        linear-gradient(90deg, #0b1822 0%, rgba(11,24,34,.94) 44%, rgba(11,24,34,.22) 100%),
+        linear-gradient(0deg, rgba(7,16,23,.88) 0%, rgba(7,16,23,0) 55%);
+    pointer-events: none;
+}
+.home__hero-content {
+    position: relative; z-index: 2;
+    max-width: 64%;
+}
+.home__hero-eyebrow {
+    font-size: 1.05rem; font-weight: 700; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: .4rem;
+}
 .home__hello {
     font-family: var(--font-display);
-    font-size: 3rem; font-weight: 600; letter-spacing: -.02em;
+    font-size: 2.75rem; font-weight: 700; letter-spacing: -.025em;
+    line-height: 1.12;
 }
-.home__acct  { font-size: 1.375rem; color: var(--text-mute); margin-top: .4rem; }
+.home__acct {
+    font-size: 1.3rem; color: var(--text-dim); margin-top: .45rem;
+}
+.home__hero-cta {
+    display: inline-block;
+    margin-top: .85rem;
+    padding: .35rem .95rem;
+    border-radius: 999px;
+    background: rgba(63,211,198,.16);
+    border: 1px solid rgba(63,211,198,.38);
+    color: var(--accent);
+    font-size: 1.05rem; font-weight: 600; letter-spacing: .04em;
+}
 
-.home__rail { margin-bottom: 1.25rem; }
-.home__rail.is-empty .home__rail-track { min-height: 4rem; }
+.home__rail { margin-bottom: 1.35rem; }
+.home__rail.is-empty .home__rail-track { min-height: 3.5rem; }
+.home__rail--fav { margin-top: 1.5rem; margin-bottom: 1.5rem; }
 .home__rail-title {
-    font-size: 1.25rem; font-weight: 700; letter-spacing: .12em;
+    font-size: 1.15rem; font-weight: 700; letter-spacing: .14em;
     text-transform: uppercase; color: var(--text-dim);
-    margin-bottom: .75rem;
+    margin-bottom: .7rem;
 }
-/* Carrusel deslizante: antes era overflow:hidden y el tile cortado a la mitad
-   del ancho no se podia alcanzar nunca. Con auto, Nav.ensureVisible mueve el
-   eje X y el ultimo titulo se puede enfocar. */
 .home__rail-track {
     display: flex; gap: 1.15rem;
     overflow-x: auto; overflow-y: hidden;
-    padding: 1.15rem;
-    margin: -1rem -1.15rem;
+    padding: 1.1rem;
+    margin: -.95rem -1.1rem;
     -webkit-overflow-scrolling: touch;
 }
 .home__rail-track::-webkit-scrollbar { width: 0; height: 0; }
 .home__rail-empty {
-    font-size: 1.375rem; color: var(--text-mute);
-    padding: 0.5rem 0;
+    font-size: 1.3rem; color: var(--text-mute);
+    padding: 0.4rem 0;
 }
 .rail__tile {
     position: relative;
-    flex: 0 0 14rem;
-    width: 14rem;
+    flex: 0 0 16.5rem;
+    width: 16.5rem;
     border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
+    border: 1px solid rgba(255,255,255,.06);
+    box-shadow: var(--elev-1);
 }
 .rail__tile.is-focused {
-    -webkit-transform: scale(1.08);
-    transform: scale(1.08);
+    -webkit-transform: scale(1.07);
+    transform: scale(1.07);
     z-index: 6;
 }
 .rail__art {
-    width: 100%; height: 7rem;
+    width: 100%; height: 8.6rem;
     background: linear-gradient(160deg, #152430, #0a141c);
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
 }
 .rail__art img { width: 100%; height: 100%; object-fit: cover; }
+.rail__live {
+    position: absolute; top: .55rem; left: .55rem;
+    padding: .18rem .55rem;
+    border-radius: .35rem;
+    background: rgba(229, 57, 53, .92);
+    color: #fff;
+    font-size: .85rem; font-weight: 700; letter-spacing: .08em;
+}
 .rail__pbar {
-    position: absolute; left: 0; right: 0; top: 6.65rem;
-    height: .28rem; background: rgba(255,255,255,.15);
+    position: absolute; left: 0; right: 0; top: 8.28rem;
+    height: .32rem; background: rgba(255,255,255,.18);
 }
 .rail__pbar-fill {
     height: 100%; width: 100%;
@@ -160,25 +219,22 @@
     transform: scaleX(0); transform-origin: left center;
     will-change: transform;
 }
-/* Altura justa para las dos lineas que admite clamp-2: 2 x 1.2rem * 1.25 =
-   48px de caja, y con box-sizing:border-box el padding entra ahi. Si sobra o
-   falta, la segunda linea se corta sin puntos suspensivos. */
 .rail__name {
-    padding: .3rem .7rem 0;
-    font-size: 1.2rem; font-weight: 600; line-height: 1.25;
-    height: 3.3rem; overflow: hidden;
+    padding: .4rem .75rem 0;
+    font-size: 1.18rem; font-weight: 600; line-height: 1.25;
+    height: 3.35rem; overflow: hidden;
 }
 .rail__meta {
-    padding: 0 .7rem .5rem;
-    font-size: 1.05rem; color: var(--text-mute);
+    padding: 0 .75rem .55rem;
+    font-size: 1rem; color: var(--text-mute);
 }
 
-.home__cards { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.home__cards { display: flex; flex-wrap: wrap; gap: 1.15rem; }
 .hcard {
     position: relative;
-    width: calc((100% - 3.75rem) / 4); height: 11rem;
-    padding: 1.5rem 1.6rem;
-    background: linear-gradient(165deg, rgba(28,49,64,.9), rgba(10,20,28,.95));
+    width: calc((100% - 3.45rem) / 4); height: 8.8rem;
+    padding: 1.25rem 1.45rem;
+    background: linear-gradient(165deg, rgba(28,49,64,.88), rgba(10,20,28,.96));
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     display: flex; flex-direction: column; justify-content: flex-end;

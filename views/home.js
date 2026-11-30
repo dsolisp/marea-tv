@@ -1,7 +1,10 @@
 /* ============================================================
    views/home.js
-   Inicio premium: marca Marea, rail “Continuar viendo”, destinos
-   con mando (8 tarjetas data-card — contrato e2e).
+   HOME EDITORIAL 2026 (estilo Apple TV+ / Netflix / Max)
+     - Hero Billboard dinamico (reacciona al foco: arte, progreso, conteos)
+     - Rail "Continuar viendo" con barra de progreso y tiempo restante
+     - Destinos rapidos (8 tarjetas data-card — contrato e2e)
+     - Rail "Tus favoritos" (cuando hay favoritos guardados)
    ============================================================ */
 (function (App) {
     'use strict';
@@ -12,10 +15,14 @@
     App.Views = App.Views || {};
 
     App.Views.home = function () {
-        var root, clockEl, acctEl, cardsEl, railEl, railHost;
+        var root, clockEl, acctEl, bodyEl, cardsEl;
+        var heroEl, heroArtEl, heroEyebrowEl, heroTitleEl, heroMetaEl, heroCtaEl;
+        var continueRailEl, continueTrackEl, favRailEl, favTrackEl;
         var clockTimer = null;
         var cards = [];
-        var railTiles = [];
+        var continueTiles = [];
+        var favTiles = [];
+        var heroItem = null;
 
         var DEFS = [
             { id: 'live', title: 'TV en vivo', desc: 'Canales y guía', mark: 'live', view: 'live' },
@@ -28,10 +35,17 @@
             { id: 'settings', title: 'Ajustes', desc: 'Cuenta y reproductor', mark: 'gear', view: 'settings' }
         ];
 
+        function greeting() {
+            var h = new Date().getHours();
+            var prefix = h < 12 ? 'Buenos días' : (h < 19 ? 'Buenas tardes' : 'Buenas noches');
+            var p = App.Profile.get();
+            if (p && p.type === 'xtream' && p.username) { return prefix + ', ' + p.username; }
+            return prefix;
+        }
+
         function tickClock() {
             if (!clockEl) { return; }
-            var d = new Date();
-            clockEl.textContent = U.hhmm(d);
+            clockEl.textContent = U.hhmm(new Date());
         }
 
         function accountText() {
@@ -75,6 +89,109 @@
             return '';
         }
 
+        function sectionCountHint(def) {
+            if (def.id === 'live' && App.Catalog && App.Catalog.isReady()) {
+                var nLive = App.Catalog.countOf('');
+                if (nLive) { return nLive + ' canales disponibles'; }
+            }
+            if (def.id === 'movies' && App.Catalog && App.Catalog.vod && App.Catalog.vod.isReady()) {
+                var nVod = App.Catalog.vod.countOf('');
+                if (nVod) { return nVod + ' películas en tu biblioteca'; }
+            }
+            if (def.id === 'series' && App.Catalog && App.Catalog.series && App.Catalog.series.isReady()) {
+                var nSer = App.Catalog.series.countOf('');
+                if (nSer) { return nSer + ' series disponibles'; }
+            }
+            return def.desc;
+        }
+
+        function remainingText(item) {
+            if (!item || item.type === 'live') { return 'EN VIVO'; }
+            if (item.duration > 0 && item.position > 0) {
+                var left = Math.max(0, Math.round((item.duration - item.position) / 60));
+                if (left > 0) { return 'Quedan ' + left + ' min'; }
+            }
+            return App.Actions.typeName(item.type);
+        }
+
+        /* ---------------- Hero Billboard dinamico ---------------- */
+
+        function setHeroForItem(item, eyebrow) {
+            if (!heroEl) { return; }
+            heroItem = item || null;
+            if (!item) {
+                setHeroDefault();
+                return;
+            }
+            heroEyebrowEl.textContent = eyebrow || 'CONTINUAR VIENDO';
+            var title = item.seriesName && item.type === 'episode'
+                ? (item.seriesName + '  ·  ' + item.name)
+                : item.name;
+            heroTitleEl.textContent = title || 'Marea TV';
+
+            var metaParts = [App.Actions.typeName(item.type)];
+            var rem = remainingText(item);
+            if (rem && rem !== metaParts[0]) { metaParts.push(rem); }
+            heroMetaEl.textContent = metaParts.join('  •  ');
+            heroCtaEl.textContent = item.type === 'live' ? '▶ Ver canal' : '▶ Reanudar';
+            heroCtaEl.style.display = '';
+
+            U.toggleClass(heroEl, 'home__hero--art', !!item.logo);
+            if (item.logo) {
+                App.UI.ImageLoader.into(heroArtEl, item.logo, '');
+            } else {
+                U.empty(heroArtEl);
+            }
+        }
+
+        function setHeroForDef(def) {
+            if (!heroEl) { return; }
+            heroItem = null;
+            heroEyebrowEl.textContent = greeting().toUpperCase();
+            heroTitleEl.textContent = def.title;
+            heroMetaEl.textContent = sectionCountHint(def);
+            heroCtaEl.textContent = 'OK para abrir';
+            heroCtaEl.style.display = '';
+            heroEl.classList.remove('home__hero--art');
+            U.empty(heroArtEl);
+        }
+
+        function setHeroDefault() {
+            if (!heroEl) { return; }
+            heroItem = null;
+            heroEyebrowEl.textContent = 'MAREA TV';
+            heroTitleEl.textContent = greeting();
+            heroMetaEl.textContent = 'Elige un contenido o sección con las flechas.';
+            heroCtaEl.style.display = 'none';
+            heroEl.classList.remove('home__hero--art');
+            U.empty(heroArtEl);
+        }
+
+        function buildHero() {
+            heroEl = U.el('div', 'home__hero marea-enter');
+            heroArtEl = U.el('div', 'home__hero-art');
+            var scrim = U.el('div', 'home__hero-scrim');
+            var content = U.el('div', 'home__hero-content');
+
+            heroEyebrowEl = U.el('div', 'home__hero-eyebrow', 'MAREA TV');
+            heroTitleEl = U.el('div', 'home__hello clamp-2', greeting());
+            heroMetaEl = U.el('div', 'home__acct', 'Elige un contenido o sección con las flechas.');
+            heroCtaEl = U.el('span', 'home__hero-cta', 'OK para abrir');
+            heroCtaEl.style.display = 'none';
+
+            content.appendChild(heroEyebrowEl);
+            content.appendChild(heroTitleEl);
+            content.appendChild(heroMetaEl);
+            content.appendChild(heroCtaEl);
+
+            heroEl.appendChild(heroArtEl);
+            heroEl.appendChild(scrim);
+            heroEl.appendChild(content);
+            return heroEl;
+        }
+
+        /* ---------------- Tarjetas de destino (8 data-card) ---------------- */
+
         function markNode(kind) {
             var m = U.el('div', 'hcard__mark hcard__mark--' + kind);
             m.setAttribute('aria-hidden', 'true');
@@ -101,7 +218,10 @@
                     c.appendChild(U.el('div', 'hcard__title', def.title));
                     c.appendChild(U.el('div', 'hcard__desc', def.desc));
 
-                    App.Nav.bind(c, function () { open(def); }, { isDefault: idx === 0 });
+                    App.Nav.bind(c, function () { open(def); }, {
+                        isDefault: idx === 0,
+                        onFocus: function () { setHeroForDef(def); }
+                    });
                     cardsEl.appendChild(c);
                     cards.push(c);
                 })(DEFS[i], i);
@@ -109,11 +229,13 @@
             return cardsEl;
         }
 
+        /* ---------------- Carruseles horizontales ---------------- */
+
         function continueItems() {
             var all = App.History.list();
             var out = [];
             var i;
-            for (i = 0; i < all.length && out.length < 12; i++) {
+            for (i = 0; i < all.length && out.length < 14; i++) {
                 var it = all[i];
                 if (!it) { continue; }
                 if (it.type === 'live' && App.Catalog.isAdultItem(it)) { continue; }
@@ -124,63 +246,109 @@
             return out;
         }
 
+        function favoriteItems() {
+            var all = App.Favorites.list();
+            var out = [];
+            var i;
+            for (i = 0; i < all.length && out.length < 14; i++) {
+                var it = all[i];
+                if (!it) { continue; }
+                if (it.type === 'live' && App.Catalog.isAdultItem(it)) { continue; }
+                out.push(it);
+            }
+            return out;
+        }
+
         function openRailItem(item, index, items) {
             App.Actions.open(item, { items: items, index: index, returnTo: 'home' });
         }
 
-        function buildRail() {
-            railEl = U.el('div', 'home__rail marea-enter marea-enter-d1');
-            railEl.appendChild(U.el('div', 'home__rail-title', 'Continuar viendo'));
-            railHost = U.el('div', 'home__rail-track');
-            railEl.appendChild(railHost);
-            railTiles = [];
-            paintRail();
-            return railEl;
+        function createRailTile(item, idx, items, eyebrow) {
+            var tile = U.el('div', 'rail__tile');
+            tile.setAttribute('data-rail', item.key || String(idx));
+
+            var art = U.el('div', 'rail__art');
+            App.UI.ImageLoader.into(art, item.logo, U.initials(item.name));
+            tile.appendChild(art);
+
+            if (item.type === 'live') {
+                var liveBadge = U.el('span', 'rail__live', 'EN VIVO');
+                tile.appendChild(liveBadge);
+            } else if (item.duration > 0 && item.position > 0) {
+                var bar = U.el('div', 'rail__pbar');
+                var fill = U.el('div', 'rail__pbar-fill');
+                fill.style.transform = 'scaleX(' +
+                    Math.max(0, Math.min(1, item.position / item.duration)) + ')';
+                bar.appendChild(fill);
+                tile.appendChild(bar);
+            }
+
+            tile.appendChild(U.el('div', 'rail__name clamp-2', item.name));
+            tile.appendChild(U.el('div', 'rail__meta', remainingText(item)));
+
+            App.Nav.bind(tile, function () {
+                openRailItem(item, idx, items);
+            }, {
+                onFocus: function () { setHeroForItem(item, eyebrow); }
+            });
+            return tile;
         }
 
-        function paintRail() {
-            if (!railHost) { return; }
-            U.empty(railHost);
-            railTiles = [];
+        function buildContinueRail() {
+            continueRailEl = U.el('div', 'home__rail marea-enter marea-enter-d1');
+            continueRailEl.appendChild(U.el('div', 'home__rail-title', 'Continuar viendo'));
+            continueTrackEl = U.el('div', 'home__rail-track');
+            continueRailEl.appendChild(continueTrackEl);
+            paintContinueRail();
+            return continueRailEl;
+        }
+
+        function paintContinueRail() {
+            if (!continueTrackEl) { return; }
+            U.empty(continueTrackEl);
+            continueTiles = [];
             var items = continueItems();
             if (!items.length) {
-                railEl.classList.add('is-empty');
-                var empty = U.el('div', 'home__rail-empty',
-                    'Cuando reproduzcas algo, aparecerá aquí para continuar.');
-                railHost.appendChild(empty);
+                continueRailEl.classList.add('is-empty');
+                continueTrackEl.appendChild(U.el('div', 'home__rail-empty',
+                    'Cuando reproduzcas algo, aparecerá aquí para continuar.'));
                 return;
             }
-            railEl.classList.remove('is-empty');
-            var i;
-            for (i = 0; i < items.length; i++) {
-                (function (item, idx) {
-                    var tile = U.el('div', 'rail__tile');
-                    tile.setAttribute('data-rail', item.key || String(idx));
-
-                    var art = U.el('div', 'rail__art');
-                    App.UI.ImageLoader.into(art, item.logo, U.initials(item.name));
-                    tile.appendChild(art);
-
-                    if (item.type !== 'live' && item.duration > 0 && item.position > 0) {
-                        var bar = U.el('div', 'rail__pbar');
-                        var fill = U.el('div', 'rail__pbar-fill');
-                        fill.style.transform = 'scaleX(' +
-                            Math.max(0, Math.min(1, item.position / item.duration)) + ')';
-                        bar.appendChild(fill);
-                        tile.appendChild(bar);
-                    }
-
-                    tile.appendChild(U.el('div', 'rail__name clamp-2', item.name));
-                    tile.appendChild(U.el('div', 'rail__meta', App.Actions.typeName(item.type)));
-
-                    App.Nav.bind(tile, function () {
-                        openRailItem(item, idx, items);
-                    });
-                    railHost.appendChild(tile);
-                    railTiles.push(tile);
-                })(items[i], i);
+            continueRailEl.classList.remove('is-empty');
+            for (var i = 0; i < items.length; i++) {
+                var tile = createRailTile(items[i], i, items, 'CONTINUAR VIENDO');
+                continueTrackEl.appendChild(tile);
+                continueTiles.push(tile);
             }
         }
+
+        function buildFavRail() {
+            favRailEl = U.el('div', 'home__rail home__rail--fav marea-enter marea-enter-d2');
+            favRailEl.appendChild(U.el('div', 'home__rail-title', 'Tus favoritos'));
+            favTrackEl = U.el('div', 'home__rail-track');
+            favRailEl.appendChild(favTrackEl);
+            paintFavRail();
+            return favRailEl;
+        }
+
+        function paintFavRail() {
+            if (!favTrackEl || !favRailEl) { return; }
+            U.empty(favTrackEl);
+            favTiles = [];
+            var items = favoriteItems();
+            if (!items.length) {
+                favRailEl.classList.add('hidden');
+                return;
+            }
+            favRailEl.classList.remove('hidden');
+            for (var i = 0; i < items.length; i++) {
+                var tile = createRailTile(items[i], i, items, 'FAVORITOS');
+                favTrackEl.appendChild(tile);
+                favTiles.push(tile);
+            }
+        }
+
+        /* ---------------- Acciones ---------------- */
 
         function open(def) {
             if (def.id === 'series' && !App.Content.supports('series')) {
@@ -212,12 +380,12 @@
                     cards[i].insertBefore(b, cards[i].firstChild.nextSibling);
                 }
             }
-            paintRail();
+            paintContinueRail();
+            paintFavRail();
         }
 
         var onFavChange = function () { refreshBadges(); };
         var onHistChange = function () { refreshBadges(); };
-
         var onUserInfo = function () {
             if (acctEl) { acctEl.textContent = accountText(); }
         };
@@ -264,20 +432,12 @@
                 bar.appendChild(meta);
                 root.appendChild(bar);
 
-                var body = U.el('div', 'body body--home');
-
-                var hero = U.el('div', 'home__hero marea-enter');
-                var name = '';
-                var p = App.Profile.get();
-                if (p && p.type === 'xtream' && p.username) { name = ', ' + p.username; }
-                hero.appendChild(U.el('div', 'home__hello', 'Hola' + name));
-                hero.appendChild(U.el('div', 'home__acct',
-                    'Elige con las flechas. OK abre.'));
-                body.appendChild(hero);
-
-                body.appendChild(buildRail());
-                body.appendChild(buildCards());
-                root.appendChild(body);
+                bodyEl = U.el('div', 'body body--home');
+                bodyEl.appendChild(buildHero());
+                bodyEl.appendChild(buildContinueRail());
+                bodyEl.appendChild(buildCards());
+                bodyEl.appendChild(buildFavRail());
+                root.appendChild(bodyEl);
 
                 App.UI.ActionBar.render(root, [
                     { key: KEY.RED, label: 'Actualizar el catálogo', run: refreshCatalog }
@@ -290,9 +450,9 @@
                 App.Bus.on('history:change', onHistChange);
                 App.Bus.on('profile:userinfo', onUserInfo);
 
-                /* Foco: rail si hay tiles; si no, primera tarjeta. */
-                if (railTiles.length) {
-                    App.Nav.focus(railTiles[0]);
+                /* Foco inicial: primer tile de Continuar viendo si existe; si no, TV en vivo. */
+                if (continueTiles.length) {
+                    App.Nav.focus(continueTiles[0]);
                 } else {
                     App.Nav.focus(cards[0]);
                 }
@@ -321,7 +481,9 @@
                 App.Bus.off('history:change', onHistChange);
                 App.Bus.off('profile:userinfo', onUserInfo);
                 cards = [];
-                railTiles = [];
+                continueTiles = [];
+                favTiles = [];
+                heroItem = null;
             }
         };
     };
