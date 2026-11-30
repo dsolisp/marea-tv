@@ -67,8 +67,7 @@
     })();
     </script>
 
-    <!-- TV'de sayfa daima 1920x1080 mantiksal cozunurlukte render edilir.
-         4K panellerde Tizen bu yuzeyi donanimsal olarak 3840x2160'a olceklerdir. -->
+    <!-- En TV la página se renderiza a 1920x1080 lógico; en paneles 4K Tizen escala por hardware a 3840x2160. -->
     <meta name="viewport" content="width=1920, initial-scale=1, user-scalable=no">
 
     <link rel="stylesheet" href="css/theme.css">
@@ -80,34 +79,28 @@
 <body>
 
 <!--
-  AVPlay video duzlemi.
-  Tizen'de webapis.avplay donanim video katmanina cizer. Bu <object> elemani
-  o katmanin sayfadaki yerini tanimlar ve MUTLAKA DOM'da bulunmalidir.
-  Video, HTML icerigin ARKASINDA gorunur; bu yuzden oynatma sirasinda
-  <body class="player-active"> ile arka planlari seffaf yapiyoruz.
+  Plano de video AVPlay (Samsung Tizen).
+  webapis.avplay dibuja en la capa hardware de video detrás del DOM; por eso al
+  reproducir se aplica <body class="player-active"> para volver transparente el fondo.
 -->
 <object id="av-player" type="application/avplayer"></object>
 
-<!-- webapis.avplay kullanilmadigi (PC tarayici) durumlar icin fallback oynatici -->
+<!-- Reproductor HTML5 de respaldo (navegador de escritorio) -->
 <video id="html5-player" playsinline></video>
 
-<!-- Sarma dizini TV tarafindan okunamayan MKV'ler icin Media Source oynaticisi
-     (player/mse.js). Kareleri uygulama kendisi okuyup bu ogeye verir. -->
+<!-- Reproductor Media Source para MKV no soportados nativamente en Tizen (player/mse.js) -->
 <video id="mse-player" playsinline></video>
 
 <!--
-  ACILIS GORSELI (splash)
-  JS ile degil, DOGRUDAN HTML'de duruyor: boylece sayfa ilk boyanir
-  boyanmaz gorunur, betikler yuklenmesini beklemez.
-  La barra del pie NO es decorativa: muestra el porcentaje real de lo que
-  esta haciendo la app (lo que han bajado del proveedor, lo que queda por
-  ordenar). Sin ella, un arranque lento es igual que un cuelgue.
+  PANTALLA DE ARRANQUE (splash)
+  Definida directo en HTML para mostrarse desde el primer cuadro sin esperar scripts.
+  La barra del pie muestra el progreso real de la carga inicial.
   Control: js/ui/splash.js.  Imagen: assets/splash.jpg (1920x1080).
 -->
 <div id="splash" class="splash">
     <img id="splash-img" class="splash__img" src="assets/splash.jpg" alt="">
     <!-- Versión visible desde el primer cuadro: confirma que el build instalado es el esperado. -->
-    <span id="splash-ver" class="splash__ver">v1.2.5</span>
+    <span id="splash-ver" class="splash__ver">v1.2.6</span>
     <div class="splash__foot">
         <div class="splash__bar" role="progressbar" aria-label="Arranque de la aplicación"
              aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="splash-bar">
@@ -120,18 +113,15 @@
     </div>
 </div>
 
-<!-- Tum ekranlarin (view) mount edildigi kok konteyner -->
+<!-- Contenedor raíz donde se montan todas las vistas -->
 <div id="app" class="app"></div>
 
-<!-- Modal / toast / yukleniyor katmani -->
+<!-- Capa de modales, avisos y pantalla de carga -->
 <div id="overlay-root" class="overlay-root"></div>
 
 <!-- ==========================================================
-     Samsung TV Web API'leri.
-     Bu dosya TV firmware'i tarafindan calisma aninda saglanir
-     ($WEBAPIS bir Tizen ic degiskenidir). PC tarayicisinda 404
-     dondugu icin zararsizca yok sayilir; kod webapis yoksa
-     otomatik HTML5 <video> moduna duser.
+     Samsung TV Web APIs ($WEBAPIS provisto en tiempo de ejecución por Tizen).
+     En navegador de escritorio devuelve 404 sin efecto; se usa HTML5 <video>.
      ========================================================== -->
 <script src="$WEBAPIS/webapis/webapis.js"></script>
 
@@ -172,7 +162,8 @@
 <script src="services/xtream.js"></script>
 <script src="services/epg.js"></script>
 <script src="services/content.js"></script>
-<script src="services/catalog.js"></script>
+  <script src="services/catalogTaxonomy.js"></script>
+  <script src="services/catalog.js"></script>
 <script src="services/health.js"></script>
 <script src="services/favorites.js"></script>
 <script src="services/history.js"></script>
@@ -196,7 +187,8 @@
 <script src="views/playlists.js"></script>
 <script src="views/home.js"></script>
 <script src="views/live.js"></script>
-<script src="views/movies.js"></script>
+  <script src="views/catalogGrid.js"></script>
+  <script src="views/movies.js"></script>
 <script src="views/series.js"></script>
 <script src="views/seriesDetail.js"></script>
 <script src="views/favorites.js"></script>

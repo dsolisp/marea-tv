@@ -9,7 +9,7 @@ api_version: "8.0"
 build_type: Debug
 
 # Output name for application
-output_name: IPTVPlayer
+output_name: MareaTV
 
 # Output path for build
 output_path: ""
@@ -27,7 +27,6 @@ trust_anchor: []
 
 # list of files in web project (.html,.css etc) and resources
 files:
-  - KURULUM.md
   - README.md
   - assets/icon.png
   - css/components.css
@@ -61,14 +60,15 @@ files:
   - player/avplay.js
   - player/controller.js
   - player/html5.js
-  - request.md
+  - services/catalogTaxonomy.js
+  - services/catalog.js
   - services/content.js
   - services/epg.js
   - services/favorites.js
   - services/history.js
-  - services/m3u.js
   - services/profile.js
   - services/xtream.js
+  - views/catalogGrid.js
   - views/favorites.js
   - views/home.js
   - views/live.js

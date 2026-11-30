@@ -8,8 +8,8 @@ android {
         applicationId 'tv.marea.app'
         minSdk 24
         targetSdk 35
-        versionCode 10
-        versionName '1.2.5'
+        versionCode 11
+        versionName '1.2.6'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -30,6 +30,8 @@ def assetFiles = fileTree(webRoot) {
     include 'index.html', 'css/*.css', 'js/**/*.js', 'views/*.js', 'services/*.js', 'player/*.js'
     include 'assets/icon.png', 'assets/icon.svg', 'assets/splash.jpg', 'assets/splash.svg'
     exclude 'services/diag.js'
+    // Motores exclusivos de Samsung Tizen (Android TV usa Media3 nativo via player/android.js).
+    exclude 'player/avplay.js', 'player/seekcheck.js', 'player/mkv.js', 'player/fmp4.js', 'player/mse.js'
 }
 tasks.register('packageMareaAssets') {
     inputs.files(assetFiles)
@@ -42,6 +44,7 @@ tasks.register('packageMareaAssets') {
         def verName = android.defaultConfig.versionName
         def verCode = android.defaultConfig.versionCode
         entry.text = entry.getText('UTF-8').replace('<script src="$WEBAPIS/webapis/webapis.js"></script>', '')
+            .replaceAll(/(?m)^\s*<script src="player\/(avplay|seekcheck|mkv|fmp4|mse)\.js"><\/script>\r?\n?/, '')
             // Keep the shared 1920x1080 logical layout; wide viewport + overview mode scale it to
             // fit the physical panel (720p/1080p/4K). Do not pin initial-scale or use device-width,
             // which crops the fixed-px layout on panels smaller than 1920.

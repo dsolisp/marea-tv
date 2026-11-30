@@ -150,7 +150,7 @@
             if (App.AndroidPlayer && App.AndroidPlayer.isAvailable()) {
                 baseEngine = new App.AndroidPlayer();
                 log.info('motor: Android Media3');
-            } else if (App.AvPlayer.isAvailable()) {
+            } else if (App.AvPlayer && App.AvPlayer.isAvailable()) {
                 baseEngine = new App.AvPlayer();
                 log.info('motor: AVPlay (reproductor del hardware Samsung)');
             } else {

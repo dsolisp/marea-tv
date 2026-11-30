@@ -1,13 +1,13 @@
 /* ============================================================
    views/seriesDetail.js
-   DIZI DETAYI - sezon secimi + bolum listesi
+   DETALLE DE SERIE — selector de temporadas + lista de episodios
 
-   Ust : afis, dizi adi, tur/yil/puan, ozet
-   Orta: sezon dugmeleri (yatay)
-   Alt : secili sezonun bolum listesi (sanal liste)
+   Arriba: póster, título, género/año/puntuación y sinopsis
+   Centro: chips de temporadas (horizontal)
+   Abajo : lista virtual de episodios de la temporada seleccionada
 
-   Back davranisi: bolum listesindeysen once sezon satirina,
-   oradan bir sonraki Back ile dizi listesine donulur.
+   ATRÁS: desde la lista de episodios vuelve a la fila de temporadas,
+   y desde ahí regresa a la rejilla de series.
    ============================================================ */
 (function (App) {
     'use strict';
@@ -84,11 +84,9 @@
         }
 
         /**
-         * TUM sezonlarin bolumlerini tek diziye serer.
-         * Oynatici baglami bu listedir; boylece bir sezon bitince
-         * "siguiente episodio" bir sonraki SEZONUN ilk bolumune gecebilir
-         * (oynatici sezon degisiminde kullaniciya sorar).
-         * Ayrica her bolume dizi adi eklenir - oynaticida baslikta gorunur.
+         * Aplana los episodios de todas las temporadas en un solo arreglo
+         * para que el reproductor pueda encadenar al primer episodio de la
+         * temporada siguiente (preguntando al usuario al cambiar de temporada).
          */
         function allEpisodes() {
             var out = [];
@@ -259,9 +257,8 @@
                     isDefault: true
                 });
 
-                /* Veri yuklemesi router gecisini BLOKLAMAZ: ekran hemen acilir,
-                   liste "Cargando..." gosterir. Boylece yavas bir sunucuda
-                   kullanici RETURN ile hemen geri donebilir. */
+                /* La carga de datos no bloquea la transición del router: la pantalla
+                   abre de inmediato y el usuario puede volver con ATRÁS en cualquier momento. */
                 App.Nav.focus(epHost);
                 App.UI.Loading.show('Cargando temporadas y episodios...');
 
@@ -310,7 +307,7 @@
             },
 
             onBack: function () {
-                /* Bolum listesindeysek once sezon satirina don */
+                /* Desde la lista de episodios vuelve primero a la fila de temporadas */
                 if (App.Nav.get() === epHost && seasonChips.length) {
                     App.Nav.focus(seasonChips[seasonIndex]);
                     return true;

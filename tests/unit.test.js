@@ -285,7 +285,7 @@ function report(title, ok, extra) {
     ];
     const q1 = App.Utils.filterByQuery(sampleMovies, 'guerra de papas');
     report('filterByQuery encuentra tildes y prioriza inicio',
-        q1.length === 2 && q1[0].key === 'm3' && q1[1].key === 'm2',
+        q1.length === 3 && q1[0].key === 'm3' && q1[1].key === 'm2' && q1[2].key === 'm1',
         q1.map(x => x.key).join(','));
     const q2 = App.Utils.filterByQuery(sampleMovies, 'guerra papas');
     report('filterByQuery busca por palabras en cualquier orden',

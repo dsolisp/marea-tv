@@ -18,10 +18,11 @@ with zipfile.ZipFile(APK) as archive:
     names = archive.namelist()
     assets = sorted(n for n in names if n.startswith('assets/'))
     expected = set()
+    excluded_js = {'diag.js', 'avplay.js', 'seekcheck.js', 'mkv.js', 'fmp4.js', 'mse.js'}
     for folder in ('css', 'js', 'views', 'services', 'player'):
         ext = '*.css' if folder == 'css' else '*.js'
         iterator = (ROOT / folder).rglob(ext) if folder == 'js' else (ROOT / folder).glob(ext)
-        expected.update('assets/web/' + p.relative_to(ROOT).as_posix() for p in iterator if p.name != 'diag.js')
+        expected.update('assets/web/' + p.relative_to(ROOT).as_posix() for p in iterator if p.name not in excluded_js)
     expected.update('assets/web/' + p for p in ('index.html', 'assets/icon.png', 'assets/icon.svg', 'assets/splash.jpg', 'assets/splash.svg'))
     assert set(assets) == expected, 'APK asset allowlist differs: ' + str(set(assets) ^ expected)
     native_libs = sorted(n for n in names if n.startswith('lib/'))
