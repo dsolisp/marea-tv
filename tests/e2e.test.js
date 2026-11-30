@@ -1113,6 +1113,8 @@ function barOk(name) {
     chk('a 5 s del final aparece el siguiente episodio',
         q('.nextup').classList.contains('is-visible') && /5 segundos/.test(q('.nextup').textContent),
         q('.nextup').textContent.replace(/\s+/g, ' ').slice(0, 80));
+    chk('tarjeta siguiente episodio incluye barra visual de cuenta regresiva',
+        !!q('.nextup__bar-fill'));
     App.Bus.emit('player:time', { position: 2693000, duration: 2700000 });
     chk('la cuenta atras baja con el tiempo real',
         /7 segundos/.test(q('.nextup__cd').textContent), q('.nextup__cd').textContent);

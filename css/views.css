@@ -666,17 +666,17 @@
     transform: translateY(-6.5rem);
 }
 
-/* ---------------- OYNATICI: SONRAKI BOLUM / INTRO / SARMA ---------------- */
+/* ---------------- REPRODUCTOR: SIGUIENTE EPISODIO / INTRO / BÚSQUEDA ---------------- */
 
-/* Netflix tarzi "sonraki bolum" karti - sag alt kose */
+/* Tarjeta «Siguiente episodio» 2026 — esquina inferior derecha */
 .nextup {
     position: absolute;
     right: var(--safe-x);
     bottom: calc(var(--safe-y) + 7rem);
-    width: 38rem;
-    padding: 1.5rem 1.75rem;
-    background: rgba(5, 14, 18, .82);
-    border: 1px solid rgba(63,211,198,.4);
+    width: 40rem;
+    padding: 1.45rem 1.7rem;
+    background: rgba(6, 16, 22, .9);
+    border: 1px solid rgba(63,211,198,.38);
     border-radius: var(--radius-lg);
     box-shadow: var(--elev-2);
     opacity: 0;
@@ -692,14 +692,34 @@
     -webkit-transform: translateY(0);
     transform: translateY(0);
 }
-.nextup__label {
-    font-size: 1.125rem; font-weight: 700; letter-spacing: .08em;
-    text-transform: uppercase; color: var(--accent); margin-bottom: .35rem;
+.nextup__head { display: flex; align-items: center; gap: 1.15rem; }
+.nextup__thumb {
+    flex: 0 0 8.5rem; height: 5.2rem;
+    border-radius: .5rem; overflow: hidden;
+    background: rgba(255,255,255,.06);
 }
-.nextup__name { font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
-.nextup__cd   { font-size: 1.25rem; color: var(--text-dim); margin-top: .75rem; }
+.nextup__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.nextup__info { flex: 1 1 auto; min-width: 0; }
+.nextup__label {
+    font-size: 1.05rem; font-weight: 700; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: .3rem;
+}
+.nextup__name { font-size: 1.65rem; font-weight: 700; line-height: 1.22; }
+.nextup__cd   { font-size: 1.18rem; color: var(--text-dim); margin-top: .75rem; }
+.nextup__bar {
+    height: .3rem; margin-top: .75rem;
+    background: rgba(255,255,255,.14);
+    border-radius: 999px; overflow: hidden;
+}
+.nextup__bar-fill {
+    width: 100%; height: 100%;
+    background: var(--accent);
+    transform: scaleX(1); transform-origin: left center;
+    transition: transform .85s linear;
+    will-change: transform;
+}
 
-/* "Intro'yu Atla" onerisi - sag alt */
+/* Aviso «Saltar intro» — esquina inferior derecha */
 .introskip {
     position: absolute;
     right: var(--safe-x);

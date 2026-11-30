@@ -74,6 +74,7 @@ files:
   - views/live.js
   - views/login.js
   - views/movies.js
+  - views/playerSubtitles.js
   - views/player.js
   - views/recent.js
   - views/search.js

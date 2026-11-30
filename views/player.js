@@ -67,20 +67,19 @@
         /* Sarma zinciri: ard arda basislarda adim buyur, tek seek yap */
         var seek = { n: 0, last: 0, target: 0, timer: null, hideTimer: null };
 
-        /* Sonraki bolum onerisi */
-        var nextUp = { open: false, timer: null, left: 0, dismissed: false, needsConfirm: false };
+        /* Tarjeta «Siguiente episodio» */
+        var nextUp = { open: false, timer: null, left: 0, total: 10, dismissed: false, needsConfirm: false };
 
-        /* Intro atlama onerisi */
+        /* Aviso «Saltar intro» */
         var intro = { visible: false, dismissed: false };
 
-        /* Toplu sezon indirme durumu */
+        /* Descarga por lote de temporada */
         var batch = { running: false, cancel: false };
 
-        /* Altyazi bekleme gozcusu:
-           Bir altyazi parcasi secildikten sonra AVPlay'den metin gelmiyorsa
-           bu, parcanin GORUNTU TABANLI (DVB-SUB / PGS / VobSub) olmasindan
-           kaynaklanir - AVPlay bu turleri metin olarak vermez. Kullanici
-           "puse los subtítulos y no salen" diye takilmasin diye aciklariz. */
+        /* Flujo de subtítulos externos y retardo (views/playerSubtitles.js) */
+        var subTools = null;
+
+        /* Vigila si una pista de subtítulos embebida es basada en imagen (PGS/DVB-SUB) */
         var subWatch = { timer: null, gotAny: false };
 
         /* ================= OSD ================= */
@@ -295,7 +294,14 @@
             if (!lastProg || !currentItem || currentItem.type === 'live') { return; }
             var d = lastProg.d;
             var cur = U.duration(lastProg.p / 1000);
-            var dur = d ? U.duration(d / 1000) : '--:--';
+            var dur;
+            if (d > 0) {
+                var remSec = Math.max(0, Math.floor((d - lastProg.p) / 1000));
+                var endsAt = U.hhmm(new Date(Date.now() + remSec * 1000));
+                dur = '-' + U.duration(remSec) + '  •  ' + U.duration(d / 1000) + '  •  Termina ' + endsAt;
+            } else {
+                dur = '--:--';
+            }
             if (elCur.textContent !== cur) { elCur.textContent = cur; }
             if (elDur.textContent !== dur) { elDur.textContent = dur; }
             elFill.style.transform = d
@@ -400,7 +406,7 @@
         }
 
         /**
-         * @param {number} secondsLeft geri sayim; 0 ise "elle onay" modu
+         * @param {number} secondsLeft cuenta regresiva; 0 = confirmación manual
          */
         function showNextUp(secondsLeft) {
             var nx = App.Player.nextItem();
@@ -408,35 +414,53 @@
 
             nextUp.open = true;
             nextUp.left = secondsLeft;
-            /* Sezon degisiyorsa VEYA otomatik gecis kapaliysa kullanici
-               onaylamadan gecilmez. */
+            nextUp.total = Math.max(1, secondsLeft || 1);
+            /* Si cambia de temporada o el avance automático está apagado, espera confirmación. */
             nextUp.needsConfirm = nextIsNewSeason() ||
                                   !App.Settings.get('autoNextEpisode') ||
                                   secondsLeft <= 0;
 
             U.empty(nextUpEl);
 
+            var head = U.el('div', 'nextup__head');
+            if (nx.logo) {
+                var thumb = U.el('div', 'nextup__thumb');
+                App.UI.ImageLoader.into(thumb, nx.logo, '');
+                head.appendChild(thumb);
+            }
+            var info = U.el('div', 'nextup__info');
             var title = nextIsNewSeason()
-                ? ('Temporada  ' + U.toInt(currentItem.season, 0) + ' terminó')
+                ? ('Temporada ' + U.toInt(currentItem.season, 0) + ' terminó')
                 : 'Siguiente episodio';
-            nextUpEl.appendChild(U.el('div', 'nextup__label', title));
+            info.appendChild(U.el('div', 'nextup__label', title));
 
             var name = nx.type === 'episode'
-                ? ('T' + U.pad2(nx.season) + 'E' + U.pad2(nx.episodeNum) + '  ' + nx.name)
+                ? ('T' + U.pad2(nx.season) + 'E' + U.pad2(nx.episodeNum) + '  ·  ' + nx.name)
                 : nx.name;
-            nextUpEl.appendChild(U.el('div', 'nextup__name', name));
+            info.appendChild(U.el('div', 'nextup__name clamp-2', name));
+            head.appendChild(info);
+            nextUpEl.appendChild(head);
 
             var line;
             if (nextIsNewSeason()) {
-                line = 'Temporada  ' + U.toInt(nx.season, 0) + ' ¿empezar?   OK: Sí   RETURN: No';
+                line = 'Temporada ' + U.toInt(nx.season, 0) + ' ¿empezar?   OK: Sí   •   ATRÁS: No';
             } else if (nextUp.needsConfirm) {
-                line = 'OK: Empezar el siguiente episodio   •   RETURN: Cerrar';
+                line = 'OK: Reproducir ahora   •   ATRÁS: Cerrar';
             } else {
-                line = secondsLeft + ' segundos para empezar   •   OK: Empezar ahora   RETURN: Cancelar';
+                line = secondsLeft + ' segundos para empezar   •   OK: Ahora   •   ATRÁS: Cancelar';
             }
             var cd = U.el('div', 'nextup__cd', line);
             cd.setAttribute('data-cd', '1');
             nextUpEl.appendChild(cd);
+
+            if (!nextUp.needsConfirm) {
+                var bar = U.el('div', 'nextup__bar');
+                var fill = U.el('div', 'nextup__bar-fill');
+                fill.setAttribute('data-cdbar', '1');
+                fill.style.transform = 'scaleX(1)';
+                bar.appendChild(fill);
+                nextUpEl.appendChild(bar);
+            }
 
             nextUpEl.classList.add('is-visible');
         }
@@ -447,7 +471,12 @@
             var cd = nextUpEl.querySelector('[data-cd]');
             if (cd) {
                 cd.textContent = secondsLeft +
-                    ' segundos para empezar   •   OK: Empezar ahora   RETURN: Cancelar';
+                    ' segundos para empezar   •   OK: Ahora   •   ATRÁS: Cancelar';
+            }
+            var fill = nextUpEl.querySelector('[data-cdbar]');
+            if (fill) {
+                var ratio = Math.max(0, Math.min(1, secondsLeft / nextUp.total));
+                fill.style.transform = 'scaleX(' + ratio + ')';
             }
         }
 
@@ -1039,343 +1068,25 @@
             });
         }
 
-        /* ================= Internetten altyazi ================= */
+        /* ================= Subtítulos externos (views/playerSubtitles.js) ================= */
 
-        /** Baglamdaki bolumlerden dizi adini bul (kayitta eksikse) */
-        function seriesTitleFromContext() {
-            var ctx = App.Player.getContext();
-            for (var i = 0; i < ctx.items.length; i++) {
-                if (ctx.items[i] && ctx.items[i].seriesName) { return ctx.items[i].seriesName; }
-            }
-            return '';
-        }
-
-        function downloadSubtitleFlow() {
-            var item = App.Player.getItem();
-
-            if (!App.OpenSubtitles.isConfigured()) {
-                App.UI.Modal.alert('El servicio de subtítulos no está configurado',
-                    'Esta función es gratis. Solo hace falta una clave de API, UNA SOLA VEZ.\n\n' +
-                    'El servicio (OpenSubtitles) pide que cada app use su propia clave\n' +
-                    'y la cuota queda a nombre de quien la creó. Por eso la clave\n' +
-                    'no viene incluida en la app.\n\n\n\n' +
-                    'Cómo obtenerla (~3 minutos):\n\n' +
-                    '1. Crea una cuenta gratis en opensubtitles.com\n' +
-                    '2. Mi cuenta > API Consumers > New Consumer\n\n' +
-                    '3. Pega la API Key que aparece en Ajustes > Servicio de subtítulos\n\n' +
-                    'Usuario y contraseña son OPCIONALES (si los pones, sube la cuota).');
-                return;
-            }
-
-            /* Ogede dizi adi yoksa oynatma baglamindaki (ayni dizinin
-               diger bolumleri) kayitlardan tamamla. */
-            var q = App.OpenSubtitles.queryFor(item, seriesTitleFromContext());
-
-            if (!q) {
-                App.UI.Toast.warn('No se puede buscar para este contenido');
-                return;
-            }
-            if (!q.query) {
-                App.UI.Modal.alert('No se encontró el nombre de la serie',
-                    'En este registro solo hay la etiqueta del episodio ' +
-                    '("' + U.truncate(item.name, 40) + '"), sin nombre de serie.\n\n' +
-                    'Si abres el episodio desde Series, también se guarda el nombre de la serie y\n' +
-                    'la búsqueda de subtítulos funciona.');
-                return;
-            }
-
-            var label = q.query + (q.season ? ('  T' + U.pad2(q.season) + 'E' + U.pad2(q.episode)) : '');
-
-            /* ONBELLEK: daha once indirildiyse internete hic cikma */
-            App.SubtitleCache.get(item).then(function (cached) {
-                if (cached && cached.text) {
-                    App.UI.Modal.choose('El subtítulo de este episodio está guardado en el televisor', [
-                        { icon: '💾', label: 'Usar el subtítulo guardado',
-                          hint: 'NO GASTA CUOTA', value: 'cache' },
-                        { icon: '🌐', label: 'Descargar otra vez (si falla)',
-                          hint: '1 descarga', value: 'fresh' }
-                    ], { message: cached.name ? U.truncate(cached.name, 60) : label })
-                        .then(function (c) {
-                            if (c === 'cache') { loadFromCache(item, cached); }
-                            else if (c === 'fresh') { runSearch(q, label, item); }
-                        });
-                    return;
-                }
-                runSearch(q, label, item);
-            });
-        }
-
-        function loadFromCache(item, rec) {
-            try {
-                var n = App.Subtitles.load(rec.text, { name: rec.name, language: rec.language });
-                App.Player.setSubtitleHidden(true);
-                hideSubtitle();
-                renderExternalSubtitle(App.Player.getPosition());
-                App.UI.Toast.success('Subtítulo guardado cargado (' + n + ' líneas)');
-            } catch (e) {
-                App.SubtitleCache.remove(item);
-                App.UI.Toast.error('El subtítulo guardado estaba dañado y se borró. Descárgalo otra vez.');
-            }
-        }
-
-        function runSearch(q, label, item) {
-            App.UI.Loading.show('Buscando subtítulos:  ' + label, { delay: 0 });
-
-            App.OpenSubtitles.search(q).then(function (list) {
-                App.UI.Loading.hide(true);
-
-                if (!list.length) {
-                    App.UI.Modal.alert('No se encontraron subtítulos',
-                        '"' + label + '" no tiene resultados.\n\n' +
-                        'El nombre del contenido en la fuente puede no servir para buscar\n' +
-                        'y el idioma se elige en Ajustes > Servicio de subtítulos.');
-                    return;
-                }
-
-                var opts = [];
-                for (var i = 0; i < list.length; i++) {
-                    var r = list[i];
-                    var tags = [];
-                    if (r.fromTrusted) { tags.push('confiable'); }
-                    if (r.aiTranslated || r.machineTranslated) { tags.push('traducción automática'); }
-                    if (r.hearingImpaired) { tags.push('para sordos'); }
-                    opts.push({
-                        icon: r.fromTrusted ? '⭐' : '💬',
-                        label: U.truncate(r.release || r.fileName, 58) +
-                               (tags.length ? ('   [' + tags.join(', ') + ']') : ''),
-                        hint: r.downloads ? (r.downloads + '↓') : '',
-                        value: r.fileId
-                    });
-                }
-
-                App.UI.Modal.choose('Elegir subtítulo  (' + list.length + ' resultados)', opts, {
-                    message: label + '  •  idioma:  ' +
-                             (App.Settings.get('subtitleSearchLang') || 'es').toUpperCase()
-                }).then(function (fileId) {
-                    if (fileId === undefined) { return; }
-                    applyDownloaded(fileId, list);
-                });
-            }, function (err) {
-                App.UI.Loading.hide(true);
-                var e = App.AppError.wrap(err);
-                App.UI.Modal.alert('No se pudo buscar subtítulos',
-                    e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
-            });
-        }
-
-        function applyDownloaded(fileId, list) {
-            App.UI.Loading.show('Descargando subtítulo...', { delay: 0 });
-
-            App.OpenSubtitles.download(fileId).then(function (res) {
-                App.UI.Loading.hide(true);
-
-                var picked = null;
-                for (var i = 0; i < list.length; i++) {
-                    if (list[i].fileId === fileId) { picked = list[i]; }
-                }
-
-                var n = App.Subtitles.load(res.text, {
-                    name: (picked && picked.release) || res.fileName,
-                    language: picked && picked.language
-                });
-
-                /* Cihaza kaydet: ayni bolum tekrar acildiginda hak harcanmasin */
-                App.SubtitleCache.put(App.Player.getItem(), picked && picked.language, {
-                    text: res.text,
-                    name: (picked && picked.release) || res.fileName,
-                    language: picked && picked.language
-                });
-
-                /* Gomulu altyazi kapatilir; artik biz ciziyoruz */
-                App.Player.setSubtitleHidden(true);
-                hideSubtitle();
-
-                var extra = (res.remaining !== null && res.remaining !== undefined)
-                    ? ('  •  descargas que quedan hoy: ' + res.remaining) : '';
-                App.UI.Toast.success('Subtítulo cargado (' + n + ' líneas)' + extra, 6000);
-
-                if (App.Player.getState() === App.Player.STATE.PLAYING) {
-                    renderExternalSubtitle(App.Player.getPosition());
-                }
-            }, function (err) {
-                App.UI.Loading.hide(true);
-                var e = App.AppError.wrap(err);
-                App.UI.Modal.alert('No se pudo descargar el subtítulo',
-                    e.message + (e.detail ? '\n\n(' + e.detail + ')' : ''));
-            });
-        }
-
-        /* ================= Sezonun tamamini indir ================= */
-
-        /** Oynatma baglamindaki AYNI SEZONA ait bolumler */
-        function seasonEpisodes() {
-            var cur = App.Player.getItem();
-            if (!cur || cur.type !== 'episode') { return []; }
-            var ctx = App.Player.getContext();
-            var out = [];
-            for (var i = 0; i < ctx.items.length; i++) {
-                var it = ctx.items[i];
-                if (it && it.type === 'episode' &&
-                    U.toInt(it.season, 0) === U.toInt(cur.season, 0)) {
-                    out.push(it);
-                }
-            }
-            return out;
-        }
-
-        function downloadSeasonFlow() {
-            if (!App.OpenSubtitles.isConfigured()) { downloadSubtitleFlow(); return; }
-
-            var eps = seasonEpisodes();
-            if (!eps.length) { App.UI.Toast.warn('No se encontraron episodios de la temporada'); return; }
-
-            var lang = App.Settings.get('subtitleSearchLang') || 'es';
-
-            /* Zaten kayitli olanlari say: onlar icin hak harcanmayacak */
-            var checks = [];
-            for (var i = 0; i < eps.length; i++) { checks.push(App.SubtitleCache.has(eps[i], lang)); }
-
-            Promise.all(checks).then(function (flags) {
-                var todo = [];
-                for (var j = 0; j < eps.length; j++) {
-                    if (!flags[j]) { todo.push(eps[j]); }
-                }
-                var already = eps.length - todo.length;
-
-                if (!todo.length) {
-                    App.UI.Modal.alert('Ya están descargados',
-                        'De esta temporada ' + eps.length + ' el subtítulo está guardado en el televisor.\n' +
-                        'Se carga solo cuando abres el episodio.');
-                    return;
-                }
-
-                App.UI.Modal.confirm('¿Descargar los subtítulos de la temporada?',
-                    'Total  ' + eps.length + ' episodio' +
-                    (already ? (', ' + already + ' ya estaban guardados') : '') + '.\n' +
-                    'Se descargarán: ' + todo.length + ' episodios.\n\n' +
-                    'OJO: la cuota diaria de OpenSubtitles se cuenta POR ARCHIVO;\n' +
-                    'esto gasta  ' + todo.length + ' de tu cuota. La ventaja:\n\n' +
-                    'las descargas quedan en el televisor, así que el mismo episodio\n\n' +
-                    'no gastas otra descarga.\n\n' +
-                    'Puedes detenerlo con la tecla RETURN.',
-                    { okText: 'Descargar' })
-                    .then(function (yes) {
-                        if (yes) { runBatch(todo, lang); }
-                    });
-            });
-        }
-
-        function runBatch(todo, lang) {
-            batch.running = true;
-            batch.cancel = false;
-
-            var ok = 0, miss = 0, i = 0;
-            var stopReason = '';
-
-            App.UI.Loading.show('Descargando subtítulos de la temporada...', { delay: 0 });
-
-            function step() {
-                if (destroyed) { finish(); return; }
-                if (batch.cancel) { stopReason = 'Operación detenida.'; finish(); return; }
-                if (i >= todo.length) { finish(); return; }
-
-                var ep = todo[i++];
-                App.UI.Loading.setProgress(
-                    i + ' / ' + todo.length + '   •   T' + U.pad2(ep.season) + 'E' + U.pad2(ep.episodeNum) +
-                    '   •   encontrados: ' + ok);
-
-                var q = App.OpenSubtitles.queryFor(ep, seriesTitleFromContext());
-                if (!q || !q.query) { miss++; return step(); }
-
-                /* ONEMLI: .then(basarili, hatali) bicimi, "correcto"
-                   icindeki indirme hatasini YAKALAMAZ; o durumda dongu
-                   sessizce durur ve "Cargando" ekranda kalirdi.
-                   Bu yuzden tek bir .catch() ile bitiriyoruz. */
-                App.OpenSubtitles.search(q).then(function (list) {
-                    if (!list.length) { miss++; return null; }
-
-                    return App.OpenSubtitles.download(list[0].fileId).then(function (res) {
-                        return App.SubtitleCache.put(ep, list[0].language, {
-                            text: res.text,
-                            name: list[0].release || res.fileName,
-                            language: list[0].language
-                        }).then(function () {
-                            ok++;
-                            return res;
-                        });
-                    });
-                }).then(function (res) {
-                    /* Kota bittiyse devam etmenin anlami yok */
-                    if (res && res.remaining !== null && res.remaining !== undefined &&
-                        res.remaining <= 0) {
-                        stopReason = 'Se acabó tu cuota diaria de descargas.';
-                        finish();
-                        return;
-                    }
-                    step();
-                })['catch'](function (err) {
-                    var e = App.AppError.wrap(err);
-                    if (/kota|quota|limit/i.test(String(e.detail || '') + ' ' + String(e.message || ''))) {
-                        stopReason = 'Se acabó tu cuota diaria de descargas.';
-                        finish();
-                        return;
-                    }
-                    miss++;
-                    step();
+        function ensureSubTools() {
+            if (!subTools) {
+                subTools = App.Views.PlayerSubtitles.create({
+                    batch: batch,
+                    isDestroyed: function () { return destroyed; },
+                    hideSubtitle: hideSubtitle,
+                    renderExternalSubtitle: renderExternalSubtitle,
+                    autoLoadCachedSubtitle: autoLoadCachedSubtitle
                 });
             }
-
-            function finish() {
-                if (!batch.running) { return; }
-                batch.running = false;
-                App.UI.Loading.hide(true);
-                if (destroyed) { return; }
-
-                App.UI.Modal.alert('Subtítulos de la temporada',
-                    (stopReason ? (stopReason + '\n\n') : '') +
-                    'Descargados: ' + ok + '\n' +
-                    'Sin coincidencia: ' + miss + '\n\n' +
-                    'Los subtítulos guardados se cargan al abrir la sección.');
-
-                /* Su an oynayan bolume aitse hemen uygula */
-                autoLoadCachedSubtitle(App.Player.getItem());
-            }
-
-            step();
+            return subTools;
         }
 
-        var OFFSETS = [-3000, -2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000, 3000];
-
-        function chooseOffset() {
-            var cur = App.Subtitles.getOffset();
-            var opts = [], defaultIndex = 5;
-
-            for (var i = 0; i < OFFSETS.length; i++) {
-                var v = OFFSETS[i];
-                var isCur = (v === cur);
-                if (isCur) { defaultIndex = i; }
-                opts.push({
-                    icon: isCur ? '✔' : (v < 0 ? '⏪' : (v > 0 ? '⏩' : '⏺')),
-                    label: v === 0 ? 'Sin desplazamiento'
-                                   : ((v > 0 ? '+' : '') + (v / 1000).toFixed(1) + ' segundos'),
-                    hint: isCur ? 'ACTIVO' : '',
-                    current: isCur,
-                    value: v
-                });
-            }
-
-            App.UI.Modal.choose('Retardo de subtítulos', opts, {
-                message: 'Un valor POSITIVO retrasa el subtítulo y uno negativo lo adelanta.\n\n' +
-                         'Si el subtítulo aparece antes, usa MÁS; si aparece tarde, MENOS.',
-                defaultIndex: defaultIndex
-            }).then(function (v) {
-                if (v === undefined) { return; }
-                App.Subtitles.setOffset(v);
-                renderExternalSubtitle(App.Player.getPosition());
-                App.UI.Toast.info('Retardo de subtítulos:  ' +
-                    (v === 0 ? 'no hay' : ((v > 0 ? '+' : '') + (v / 1000).toFixed(1) + ' sn')));
-            });
-        }
+        function seasonEpisodes() { return ensureSubTools().seasonEpisodes(); }
+        function downloadSubtitleFlow() { ensureSubTools().downloadSubtitleFlow(); }
+        function downloadSeasonFlow() { ensureSubTools().downloadSeasonFlow(); }
+        function chooseOffset() { ensureSubTools().chooseOffset(); }
 
         function pushNumber(digit) {
             if (!App.Player.isLive()) { return; }
