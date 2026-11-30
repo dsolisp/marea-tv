@@ -591,6 +591,7 @@
         function loadChannels(cat) {
             if (!cat) { return Promise.resolve(); }
             if (cat.go) { return setCatMode(cat.go); }
+            if (filterField && filterField.getValue()) { filterField.setValue(''); }
             /* Otra carpeta: el preview y su modo terminan (la lista cambia entera,
                no debe abrir un stream por cada carpeta que se recorre). */
             if (previewOn || previewId) { stopPreview(); }
@@ -663,7 +664,24 @@
             applyFilter();
         }
 
-        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 250);
+        var globalChannels = null;
+        var globalChReq = null;
+
+        function ensureGlobalChannels() {
+            if (globalChannels) { return Promise.resolve(globalChannels); }
+            if (globalChReq) { return globalChReq; }
+            globalChReq = App.Content.getLiveChannels(App.Content.ALL_ID).then(function (list) {
+                globalChannels = list || [];
+                globalChReq = null;
+                return globalChannels;
+            }, function () {
+                globalChReq = null;
+                return allChannels;
+            });
+            return globalChReq;
+        }
+
+        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 150);
 
         function applyFilter() {
             var raw = filterField ? filterField.getValue() : '';
@@ -671,15 +689,25 @@
             var hideDead = App.Settings.get('hideDeadChannels');
             var hideDup = App.Settings.get('hideDuplicates');
 
+            /* Con texto, se busca en TODOS los canales (salvo dentro de Adultos
+               desbloqueada). getLiveChannels(ALL_ID) excluye canales adultos. */
+            var inAdult = loadedCatId === App.Catalog.ADULT_ID && adultOpen;
+            if (q && !inAdult && !globalChannels) {
+                ensureGlobalChannels().then(function () {
+                    if (!destroyed && filterField && U.normalize(filterField.getValue())) {
+                        applyFilter();
+                    }
+                });
+            }
+
             var cur = chList && chList.getItem();
             var curIdx = chList ? chList.getIndex() : 0;
-            /* Primero las facetas (calidad e idioma las dice el nombre de la
-               carpeta), despues el texto y lo que esconden los ajustes. */
-            var narrowed = App.UI.Filters.narrow(App.Catalog, allChannels, fSel);
+            var source = (q && !inAdult && globalChannels) ? globalChannels : allChannels;
+            var narrowed = q ? U.filterByQuery(source, raw)
+                             : App.UI.Filters.narrow(App.Catalog, source, fSel);
             channels = [];
             for (var i = 0; i < narrowed.length; i++) {
                 var it = narrowed[i];
-                if (q && U.normalize(it.name).indexOf(q) === -1) { continue; }
                 /* Los ajustes de esconder solo apartan lo que se sabe de
                    verdad: un canal comprobado sin señal y una copia con
                    el mismo nombre. Lo demas sigue a la vista. */
@@ -690,7 +718,7 @@
             /* La lista no vuelve arriba: el canal que se estaba mirando se
                busca en la lista nueva y se deja enfocado. */
             var keepIdx = 0;
-            if (cur) {
+            if (!q && cur) {
                 var found = false;
                 for (var k = 0; k < channels.length; k++) {
                     if (channels[k].id === cur.id) { keepIdx = k; found = true; break; }
@@ -702,7 +730,7 @@
                 }
             }
 
-            var byFacets = narrowed !== allChannels;
+            var byFacets = !q && narrowed !== allChannels;
 
             chList.setItems(channels, {
                 index: keepIdx,
@@ -713,9 +741,11 @@
             });
 
             var cat = catList && catList.getItem();
-            chHeadEl.textContent = 'CANALES  —    ' + ((cat && cat.name) || '') +
-                App.UI.Filters.note(fSel) +
-                '  (' + channels.length + ((q || byFacets) ? (' / ' + allChannels.length) : '') + ')';
+            chHeadEl.textContent = q
+                ? ('BUSCAR CANALES  —  "' + raw + '"  (' + channels.length + ')')
+                : ('CANALES  —    ' + ((cat && cat.name) || '') +
+                    App.UI.Filters.note(fSel) +
+                    '  (' + channels.length + (byFacets ? (' / ' + allChannels.length) : '') + ')');
 
             var cur = chList.getItem();
             paintLetter(cur);
@@ -1060,7 +1090,7 @@
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Buscar en esta lista...',
+                    placeholder: '🔍  Buscar en todos los canales...',
                     onChange: function () { applyFilterSoon(); },
                     onSubmit: function () {
                         applyFilter();

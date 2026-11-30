@@ -24,7 +24,10 @@ with zipfile.ZipFile(APK) as archive:
         expected.update('assets/web/' + p.relative_to(ROOT).as_posix() for p in iterator if p.name != 'diag.js')
     expected.update('assets/web/' + p for p in ('index.html', 'assets/icon.png', 'assets/icon.svg', 'assets/splash.jpg', 'assets/splash.svg'))
     assert set(assets) == expected, 'APK asset allowlist differs: ' + str(set(assets) ^ expected)
-    assert not any(n.startswith('lib/') for n in names), 'Unexpected native ABI libraries'
+    native_libs = sorted(n for n in names if n.startswith('lib/'))
+    allowed_so = {'libffmpegJNI.so'}
+    unexpected_libs = [n for n in native_libs if Path(n).name not in allowed_so]
+    assert not unexpected_libs, 'Unexpected native ABI libraries: ' + str(unexpected_libs)
     for name in assets:
         if name.endswith('index.html'):
             entry = archive.read(name).decode('utf-8')
@@ -67,7 +70,7 @@ for name, text in [('signature.txt', signature), ('manifest.txt', manifest), ('b
     (report / name).write_text(text)
 badge = re.search(r"versionCode='(\d+)' versionName='([^']+)'", badging)
 result = dict(package='tv.marea.app', version=badge.group(2), versionCode=int(badge.group(1)), signing='debug',
-              bytes=dest.stat().st_size, sha256=sha, assets=len(assets), nativeAbiLibraries=0,
+              bytes=dest.stat().st_size, sha256=sha, assets=len(assets), nativeAbiLibraries=len(native_libs),
               artifact=str(dest), checked='asset allowlist, exact shared bytes, entry, privacy, manifest, v2 debug signature')
 (report / 'summary.json').write_text(json.dumps(result, indent=2) + '\n')
 print(json.dumps(result, indent=2))

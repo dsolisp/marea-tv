@@ -272,8 +272,30 @@ function report(title, ok, extra) {
     // --- utils ---
     report('b64 utf8 decode', App.Utils.b64decode('QsO2bMO8bSBiYcWfbMSxeW9y') === 'Bölüm başlıyor',
         App.Utils.b64decode('QsO2bMO8bSBiYcWfbMSxeW9y'));
-    report('tr normalize', App.Utils.normalize('GÜÇLÜ Şİir') === 'guclu siir',
-        App.Utils.normalize('GÜÇLÜ Şİir'));
+    report('es normalize tildes y ñ', App.Utils.normalize('Guerra de Papás: El Niño') === 'guerra de papas el nino',
+        App.Utils.normalize('Guerra de Papás: El Niño'));
+    report('en normalize apostrofo y guion', App.Utils.normalize("Daddy's Home — Spider-Man") === 'daddys home spider man',
+        App.Utils.normalize("Daddy's Home — Spider-Man"));
+    const sampleMovies = [
+        { key: 'm1', name: 'La Guerra de los Papás Modernos' },
+        { key: 'm2', name: 'LAT | Guerra de Papás 2 (2017)' },
+        { key: 'm3', name: 'Guerra de Papás (2015)' },
+        { key: 'm4', name: 'Spider-Man: No Way Home' },
+        { key: 'm5', name: "Daddy's Home" }
+    ];
+    const q1 = App.Utils.filterByQuery(sampleMovies, 'guerra de papas');
+    report('filterByQuery encuentra tildes y prioriza inicio',
+        q1.length === 2 && q1[0].key === 'm3' && q1[1].key === 'm2',
+        q1.map(x => x.key).join(','));
+    const q2 = App.Utils.filterByQuery(sampleMovies, 'guerra papas');
+    report('filterByQuery busca por palabras en cualquier orden',
+        q2.length === 3, q2.map(x => x.key).join(','));
+    const q3 = App.Utils.filterByQuery(sampleMovies, 'spiderman');
+    report('filterByQuery encuentra compuesto sin guion',
+        q3.length === 1 && q3[0].key === 'm4', q3.map(x => x.key).join(','));
+    const q4 = App.Utils.filterByQuery(sampleMovies, 'daddys home');
+    report('filterByQuery ignora apostrofo',
+        q4.length === 1 && q4[0].key === 'm5', q4.map(x => x.key).join(','));
     report('duration fmt', App.Utils.duration(3725) === '1:02:05', App.Utils.duration(3725));
 
     // --- virtual list with 20000 items ---

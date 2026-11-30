@@ -314,15 +314,41 @@
         try { tracks = eng.getTracks(); } catch (e) { return; }
         if (!tracks || !tracks.length) { return; }
 
+        function langFamily(raw) {
+            var s = U.normalize(raw || '');
+            if (!s || s === 'und' || s === 'unknown' || s === 'none') { return ''; }
+            /* Primer token o etiqueta conocida: es-419, es_mx, spa, latino, espanol -> es */
+            var first = s.split(' ')[0];
+            if (first === 'es' || first === 'spa' || first === 'esp' || first === 'lat' ||
+                s.indexOf('espanol') !== -1 || s.indexOf('spanish') !== -1 ||
+                s.indexOf('latino') !== -1 || s.indexOf('castellano') !== -1) { return 'es'; }
+            if (first === 'en' || first === 'eng' || s.indexOf('english') !== -1 ||
+                s.indexOf('ingles') !== -1) { return 'en'; }
+            if (first === 'pt' || first === 'por' || s.indexOf('portug') !== -1) { return 'pt'; }
+            if (first === 'fr' || first === 'fra' || first === 'fre' || s.indexOf('franc') !== -1) { return 'fr'; }
+            if (first === 'de' || first === 'deu' || first === 'ger' || s.indexOf('aleman') !== -1 || s.indexOf('german') !== -1) { return 'de'; }
+            if (first === 'it' || first === 'ita' || s.indexOf('ital') !== -1) { return 'it'; }
+            if (first === 'ja' || first === 'jpn' || s.indexOf('japon') !== -1 || s.indexOf('japan') !== -1) { return 'ja'; }
+            if (first === 'ko' || first === 'kor' || s.indexOf('corean') !== -1 || s.indexOf('korean') !== -1) { return 'ko'; }
+            return first;
+        }
+
         function findByLang(type, lang) {
             var want = String(lang || '').toLowerCase();
-            if (!want) { return null; }
+            var wantFam = langFamily(lang);
+            if (!want && !wantFam) { return null; }
+            var fallback = null;
             for (var i = 0; i < tracks.length; i++) {
                 var t = tracks[i];
                 if (t.type !== type) { continue; }
-                if (String(t.language || '').toLowerCase() === want) { return t; }
+                var tl = String(t.language || '').toLowerCase();
+                if (want && tl === want) { return t; }
+                if (!fallback && wantFam) {
+                    var tf = langFamily(t.language) || langFamily(t.label);
+                    if (tf && tf === wantFam) { fallback = t; }
+                }
             }
-            return null;
+            return fallback;
         }
 
         /* --- Ses --- */

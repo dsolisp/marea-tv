@@ -58,16 +58,25 @@
             root.appendChild(hintEl);
         }
 
-        /* --- Duzenleme moduna girme / cikma --- */
+        var lastFired = input.value;
+
+        function emitChange() {
+            var val = input.value;
+            if (val === lastFired) { return; }
+            lastFired = val;
+            if (o.onChange) { o.onChange(val, api); }
+        }
+
+        /* --- Entrar / salir de edición --- */
         function startEdit() {
             box.classList.add('is-editing');
             try {
                 input.focus();
-                /* Imleci sona al */
+                /* Cursor al final */
                 var len = input.value.length;
                 if (o.readOnly && input.select) { input.select(); }
                 else if (input.setSelectionRange) { input.setSelectionRange(len, len); }
-            } catch (e) { /* yoksay */ }
+            } catch (e) { /* ignorar */ }
             App.Bus.emit('field:edit-start', api);
         }
 
@@ -75,11 +84,19 @@
             box.classList.remove('is-editing');
             try { input.blur(); } catch (e) { }
             App.Bus.emit('field:edit-stop', api);
-            if (o.onChange) { o.onChange(input.value, api); }
+            emitChange();
         }
 
+        /* Búsqueda en tiempo real con cada letra escrita o borrada. */
+        input.addEventListener('input', function () {
+            if (o.onInput) { o.onInput(input.value, api); }
+            emitChange();
+        });
+
+        /* Gboard en Android TV puede cerrar por Listo/Buscar disparando blur sin keydown(13). */
         input.addEventListener('blur', function () {
             box.classList.remove('is-editing');
+            emitChange();
         });
 
         input.addEventListener('keydown', function (ev) {
@@ -106,7 +123,10 @@
             name: o.name || '',
 
             getValue: function () { return input.value.trim(); },
-            setValue: function (v) { input.value = (v === null || v === undefined) ? '' : String(v); },
+            setValue: function (v) {
+                input.value = (v === null || v === undefined) ? '' : String(v);
+                lastFired = input.value;
+            },
 
             /** Sifre alanini gizle/goster */
             setSecret: function (secret) {

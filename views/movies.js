@@ -265,6 +265,7 @@
         function loadMovies(cat) {
             if (!cat) { return Promise.resolve(); }
             if (cat.go) { return setCatMode(cat.go); }
+            if (filterField && filterField.getValue()) { filterField.setValue(''); }
             App.Storage.trySet(K_LAST_CAT, cat.id);
             loadedCatId = cat.id;
             headEl.textContent = 'PELÍCULAS  —    ' + cat.name;
@@ -303,35 +304,48 @@
             });
         }
 
-        /**
-         * Lo que se ve = facetas elegidas (plataforma, calidad, idioma) y,
-         * encima, el texto del buscador. El contexto del reproductor es la
-         * lista que se ve EN PANTALLA.
-         */
-        function passesText(list, q) {
-            var out = [], i;
-            for (i = 0; i < list.length; i++) {
-                if (q && U.normalize(list[i].name).indexOf(q) === -1) { continue; }
-                out.push(list[i]);
-            }
-            return out;
+        var globalMovies = null;
+        var globalReq = null;
+
+        function ensureGlobalMovies() {
+            if (globalMovies) { return Promise.resolve(globalMovies); }
+            if (globalReq) { return globalReq; }
+            globalReq = App.Content.getMovies(App.Content.ALL_ID).then(function (list) {
+                globalMovies = list || [];
+                globalReq = null;
+                return globalMovies;
+            }, function () {
+                globalReq = null;
+                return allMovies;
+            });
+            return globalReq;
         }
 
-        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 250);
+        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 150);
 
         function applyFilter() {
             var raw = filterField ? filterField.getValue() : '';
             var q = U.normalize(raw);
 
+            /* Con texto, se busca en TODAS las películas, no solo en la carpeta actual. */
+            if (q && !globalMovies) {
+                ensureGlobalMovies().then(function () {
+                    if (!destroyed && filterField && U.normalize(filterField.getValue())) {
+                        applyFilter();
+                    }
+                });
+            }
+
+            var source = (q && globalMovies) ? globalMovies : allMovies;
             var cur = grid && grid.getItem();
             var curIdx = grid ? grid.getIndex() : 0;
-            var narrowed = App.UI.Filters.narrow(App.Catalog.vod, allMovies, fSel);
-            movies = passesText(narrowed, q);
+            var narrowed = q ? source : App.UI.Filters.narrow(App.Catalog.vod, source, fSel);
+            movies = q ? U.filterByQuery(narrowed, raw) : narrowed;
 
             /* La lista no vuelve arriba: la pelicula que se estaba mirando
                se busca en la lista nueva y se deja enfocada. */
             var keepIdx = 0;
-            if (cur) {
+            if (!q && cur) {
                 var found = false;
                 for (var k = 0; k < movies.length; k++) {
                     if (movies[k].key === cur.key) { keepIdx = k; found = true; break; }
@@ -341,7 +355,7 @@
                 }
             }
 
-            var byFacets = narrowed !== allMovies;
+            var byFacets = !q && narrowed !== allMovies;
 
             grid.setItems(movies, {
                 index: keepIdx,
@@ -353,9 +367,11 @@
 
 
             var cat = catList && catList.getItem();
-            headEl.textContent = 'PELÍCULAS  —    ' + ((cat && cat.name) || '') +
-                App.UI.Filters.note(fSel) +
-                '  (' + movies.length + ((q || byFacets) ? (' / ' + allMovies.length) : '') + ')';
+            headEl.textContent = q
+                ? ('BUSCAR PELÍCULAS  —  "' + raw + '"  (' + movies.length + ')')
+                : ('PELÍCULAS  —    ' + ((cat && cat.name) || '') +
+                    App.UI.Filters.note(fSel) +
+                    '  (' + movies.length + (byFacets ? (' / ' + allMovies.length) : '') + ')');
         }
 
         /* Al cambiar el foco de categoria se cargan las peliculas (con
@@ -505,7 +521,7 @@
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Buscar películas en esta categoría...',
+                    placeholder: '🔍  Buscar en todas las películas...',
                     onChange: function () { applyFilterSoon(); },
                     onSubmit: function () {
                         applyFilter();
@@ -551,7 +567,7 @@
                       enabled: function () { return !!App.Catalog.vod.facets(allMovies).length; },
                       disabledHelp: App.UI.Filters.noWhere,
                       run: openFilters },
-                    { keyText: '▲', label: 'Buscar en la categoría',
+                    { keyText: '▲', label: 'Buscar películas',
                       run: function () { filterField.focusBox(); } },
                     { label: 'Buscar en todo el catálogo',
                       run: function () { App.Router.go('search', { scope: 'movie' }); } }

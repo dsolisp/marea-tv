@@ -262,6 +262,7 @@
         function loadSeries(cat) {
             if (!cat) { return Promise.resolve(); }
             if (cat.go) { return setCatMode(cat.go); }
+            if (filterField && filterField.getValue()) { filterField.setValue(''); }
             App.Storage.trySet(K_LAST_CAT, cat.id);
             loadedCatId = cat.id;
             headEl.textContent = 'SERIES  —    ' + cat.name;
@@ -304,33 +305,51 @@
          * Las facetas las calcula el indice local al leer el nombre de cada
          * carpeta; sin indice, la lista pasa intacta.
          */
-        function passesText(list, q) {
-            var out = [], i;
-            for (i = 0; i < list.length; i++) {
-                if (q && U.normalize(list[i].name).indexOf(q) === -1) { continue; }
-                out.push(list[i]);
-            }
-            return out;
+        var globalSeries = null;
+        var globalReq = null;
+
+        function ensureGlobalSeries() {
+            if (globalSeries) { return Promise.resolve(globalSeries); }
+            if (globalReq) { return globalReq; }
+            globalReq = App.Content.getSeriesList(App.Content.ALL_ID).then(function (list) {
+                globalSeries = list || [];
+                globalReq = null;
+                return globalSeries;
+            }, function () {
+                globalReq = null;
+                return allItems;
+            });
+            return globalReq;
         }
 
         /* Texto del filtro activo para el titulo: «· Netflix · 4K / UHD». */
         function facetNote() { return App.UI.Filters.note(fSel); }
 
-        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 250);
+        var applyFilterSoon = U.debounce(function () { applyFilter(); }, 150);
 
         function applyFilter() {
             var raw = filterField ? filterField.getValue() : '';
             var q = U.normalize(raw);
 
+            /* Con texto, se busca en TODAS las series, no solo en la carpeta actual. */
+            if (q && !globalSeries) {
+                ensureGlobalSeries().then(function () {
+                    if (!destroyed && filterField && U.normalize(filterField.getValue())) {
+                        applyFilter();
+                    }
+                });
+            }
+
+            var source = (q && globalSeries) ? globalSeries : allItems;
             var cur = grid && grid.getItem();
             var curIdx = grid ? grid.getIndex() : 0;
-            var narrowed = App.UI.Filters.narrow(App.Catalog.series, allItems, fSel);
-            items = passesText(narrowed, q);
+            var narrowed = q ? source : App.UI.Filters.narrow(App.Catalog.series, source, fSel);
+            items = q ? U.filterByQuery(narrowed, raw) : narrowed;
 
             /* La lista no vuelve arriba: la serie que se estaba mirando se
                busca en la lista nueva y se deja enfocada. */
             var keepIdx = 0;
-            if (cur) {
+            if (!q && cur) {
                 var found = false;
                 for (var k = 0; k < items.length; k++) {
                     if (items[k].key === cur.key) { keepIdx = k; found = true; break; }
@@ -340,7 +359,7 @@
                 }
             }
 
-            var byFacets = narrowed !== allItems;
+            var byFacets = !q && narrowed !== allItems;
 
             grid.setItems(items, {
                 index: keepIdx,
@@ -352,8 +371,10 @@
 
 
             var cat = catList && catList.getItem();
-            headEl.textContent = 'SERIES  —    ' + ((cat && cat.name) || '') + facetNote() +
-                '  (' + items.length + ((q || byFacets) ? (' / ' + allItems.length) : '') + ')';
+            headEl.textContent = q
+                ? ('BUSCAR SERIES  —  "' + raw + '"  (' + items.length + ')')
+                : ('SERIES  —    ' + ((cat && cat.name) || '') + facetNote() +
+                    '  (' + items.length + (byFacets ? (' / ' + allItems.length) : '') + ')');
         }
 
         /* Al cambiar el foco de categoria se cargan las series (con retraso):
@@ -442,7 +463,7 @@
 
                 var filterWrap = U.el('div', 'col__tool');
                 filterField = App.UI.Field.create({
-                    placeholder: '🔍  Buscar series en esta categoría...',
+                    placeholder: '🔍  Buscar en todas las series...',
                     onChange: function () { applyFilterSoon(); },
                     onSubmit: function () {
                         applyFilter();
@@ -487,7 +508,7 @@
                       enabled: function () { return !!App.Catalog.series.facets(allItems).length; },
                       disabledHelp: App.UI.Filters.noWhere,
                       run: openFilters },
-                    { keyText: '▲', label: 'Buscar en la categoría',
+                    { keyText: '▲', label: 'Buscar series',
                       run: function () { filterField.focusBox(); } },
                     { label: 'Buscar en todo el catálogo',
                       run: function () { App.Router.go('search', { scope: 'series' }); } }

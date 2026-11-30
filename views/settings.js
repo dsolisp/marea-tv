@@ -210,6 +210,12 @@
                         'El mismo canal repetido en varias carpetas del proveedor NO se marca: eso ya\n' +
                         'se resuelve solo y aparece una sola vez.' },
 
+                { id: 'adultPin', glyph: '🔒', title: 'PIN de la carpeta Adultos',
+                  desc: 'Crea, cambia o quita el PIN de acceso a la carpeta Adultos.',
+                  value: App.Storage.get('live.adultPin', '') ? 'Configurado' : 'Sin configurar',
+                  help: 'Control parental local para la carpeta Adultos en TV en vivo.\n' +
+                        'El PIN se guarda únicamente en este dispositivo.' },
+
                 { id: 'epg', glyph: '📅', title: 'Actualizar guía (EPG)',
                   desc: 'Descarga la guía XMLTV.',
                   value: App.EPG.hasIndex() ? 'Cargado' : 'Sin cargar',
@@ -594,6 +600,10 @@
                     refreshRows(true);
                     return;
 
+                case 'adultPin':
+                    manageAdultPin();
+                    return;
+
                 case 'clearFav':
                     App.UI.Modal.confirm('¿Borrar los favoritos?',
                         App.Favorites.count() + ' se borrará el registro. Esta acción no se puede deshacer.',
@@ -695,6 +705,55 @@
         }
 
         /* ---------------- Yedekleme ---------------- */
+
+        function promptNewAdultPin() {
+            return App.UI.Modal.promptPin('PIN de Adultos', 'Crea un PIN de 4 a 8 dígitos.')
+                .then(function (first) {
+                    if (first === undefined) { return; }
+                    var pin = String(first).trim();
+                    if (!/^\d{4,8}$/.test(pin)) {
+                        App.UI.Toast.error('El PIN debe tener de 4 a 8 dígitos');
+                        return;
+                    }
+                    return App.UI.Modal.promptPin('PIN de Adultos', 'Repite el PIN para confirmarlo.')
+                        .then(function (again) {
+                            if (again === undefined) { return; }
+                            if (String(again).trim() !== pin) {
+                                App.UI.Toast.error('Los PIN no coinciden');
+                                return;
+                            }
+                            App.Storage.set('live.adultPin', pin);
+                            App.UI.Toast.success('PIN de Adultos guardado');
+                            refreshRows(true);
+                        });
+                });
+        }
+
+        function manageAdultPin() {
+            var saved = String(App.Storage.get('live.adultPin', '') || '');
+            if (!saved) { return promptNewAdultPin(); }
+            return App.UI.Modal.choose('PIN de Adultos', [
+                { label: 'Cambiar PIN', value: 'change', icon: '🔑' },
+                { label: 'Quitar PIN', value: 'remove', icon: '🗑' }
+            ]).then(function (choice) {
+                if (!choice) { return; }
+                return App.UI.Modal.promptPin('PIN actual', 'Introduce el PIN actual para continuar.')
+                    .then(function (cur) {
+                        if (cur === undefined) { return; }
+                        if (String(cur).trim() !== saved) {
+                            App.UI.Toast.error('PIN incorrecto');
+                            return;
+                        }
+                        if (choice === 'remove') {
+                            App.Storage.remove('live.adultPin');
+                            App.UI.Toast.info('PIN de Adultos eliminado');
+                            refreshRows(true);
+                            return;
+                        }
+                        return promptNewAdultPin();
+                    });
+            });
+        }
 
         function doBackup() {
             if (!App.Backup.isAvailable()) {

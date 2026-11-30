@@ -262,11 +262,7 @@
             scope = scope || 'all';
 
             function match(list) {
-                var out = [];
-                for (var i = 0; i < list.length && out.length < 300; i++) {
-                    if (U.normalize(list[i].name).indexOf(q) !== -1) { out.push(list[i]); }
-                }
-                return out;
+                return U.filterByQuery(list, query, 300);
             }
 
             var jobs = [];

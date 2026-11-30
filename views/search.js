@@ -47,6 +47,7 @@
         var results = [];       /* lo que da la pantalla: consulta o catalogo */
         var shown = [];         /* lo que se ve: encima, los filtros puestos */
         var fSel = {};          /* { plataforma:'netflix', calidad:'4k', ... } */
+        var facetsStale = false; /* filtros cargados de una sesion anterior */
         var scope = 'all';
         var scopeChips = [];
         var filterChip = null;  /* el ultimo chip del alcance es ⚙ Filtrar */
@@ -212,6 +213,7 @@
         };
 
         function openFilters() {
+            facetsStale = false;
             return App.UI.Filters.openFor(resultsEl, {
                 section: mixed,
                 items: function () { return results; },
@@ -255,6 +257,15 @@
            quien la vacio (los filtros, o que aun no llego nada). */
         function renderResults() {
             shown = App.UI.Filters.narrow(mixed, results, fSel);
+            /* Si un filtro viejo de otra sesion oculta TODOS los resultados de una
+               busqueda nueva por texto, se limpia para no devolver 0 falsos. */
+            if (!browsing && facetsStale && results.length && !shown.length) {
+                fSel = {};
+                facetsStale = false;
+                App.Storage.set(K_FACETS, {});
+                shown = results;
+                App.UI.Toast.info('Se quitó el filtro anterior para mostrar resultados');
+            }
             syncFilterChip();
 
             var noun = browsing ? 'EXPLORAR' : 'RESULTADOS';
@@ -387,31 +398,39 @@
             return true;
         }
 
-        function doSearch() {
+        function doSearch(immediate, focusAfter) {
             var q = field.getValue();
             gen++;
-            if (searchTimer) { clearTimeout(searchTimer); }
+            if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
 
             if (q.length < 2) { showBrowse(); return; }
 
             browsing = false;
-            results = [];
-            list.setItems([], { emptyText: 'Buscando...', emptyIcon: '⏳' });
-
             var myGen = gen;
-            searchTimer = setTimeout(function () {
+
+            function run() {
                 if (destroyed || myGen !== gen) { return; }
                 App.Content.search(q, scope).then(function (r) {
                     if (destroyed || myGen !== gen) { return; }
                     results = [].concat(r.live, r.movies, r.series);
                     if (results.length) { remember(q); }
                     renderResults();
+                    if (focusAfter && results.length) { App.Nav.focus(listHost); }
                 }, function (err) {
                     if (destroyed || myGen !== gen) { return; }
                     var e = App.AppError.wrap(err);
                     list.setItems([], { emptyText: e.message.split('\n')[0], emptyIcon: '⚠' });
                 });
-            }, 400);
+            }
+
+            if (immediate) {
+                run();
+                return;
+            }
+            if (!results.length) {
+                list.setItems([], { emptyText: 'Buscando...', emptyIcon: '⏳' });
+            }
+            searchTimer = setTimeout(run, 150);
         }
 
         function openCurrent(item, index) {
@@ -445,6 +464,7 @@
                 /* Los filtros elegidos la ultima vez siguen puestos: en la TV
                    se entra y se sale de la busqueda buscando lo mismo. */
                 fSel = App.Storage.get(K_FACETS, {}) || {};
+                facetsStale = Object.keys(fSel).length > 0;
                 lastQ = App.Storage.get(K_LAST, '') || '';
                 memo = null;
                 browse = (browseCache && browseCache.stamp === browseStamp())
@@ -465,11 +485,8 @@
                     label: 'Buscar',
                     placeholder: 'Nombre de canal, película o serie',
                     isDefault: true,
-                    onChange: doSearch,
-                    onSubmit: function () {
-                        doSearch();
-                        setTimeout(function () { App.Nav.focus(listHost); }, 450);
-                    }
+                    onChange: function () { doSearch(false, false); },
+                    onSubmit: function () { doSearch(true, true); }
                 });
                 barRow.appendChild(field.root);
 

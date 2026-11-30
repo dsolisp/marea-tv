@@ -60,7 +60,10 @@ final class NativePlayback implements AutoCloseable {
         JSONObject opts=args.optJSONObject("opts"); if(opts==null) opts=new JSONObject();
         androidx.media3.datasource.DataSource.Factory http = PolicyDataSource.factory(network,
                 args.getString("url"), opts.optString("userAgent"));
-        player = new ExoPlayer.Builder(context, new DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(context)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                .setEnableDecoderFallback(true);
+        player = new ExoPlayer.Builder(context, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(context).setDataSourceFactory(http)).build();
         ExoPlayer session=player; int gen=generation;
         player.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true);

@@ -98,15 +98,93 @@
         }
     };
 
-    /** Arama/karsilastirma icin Turkce duyarli normalizasyon */
+    /* Mapa de respaldo para firmwares sin String.prototype.normalize (Tizen viejos). */
+    var ACCENT_MAP = {
+        'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', 'å': 'a',
+        'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e',
+        'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i',
+        'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o',
+        'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u',
+        'ñ': 'n', 'ç': 'c'
+    };
+
+    /** Normalización para búsqueda (ES/EN): sin tildes, sin puntuación, minúsculas. */
     U.normalize = function (s) {
         if (!s) { return ''; }
-        return String(s)
-            .replace(/[İIı]/g, 'i').replace(/[Şş]/g, 's').replace(/[Ğğ]/g, 'g')
-            .replace(/[Üü]/g, 'u').replace(/[Öö]/g, 'o').replace(/[Çç]/g, 'c')
-            .toLowerCase()
+        var out = String(s).toLowerCase();
+        if (out.normalize) {
+            try { out = out.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+            catch (e) { /* respaldo abajo */ }
+        }
+        out = out.replace(/[áàäâãåéèëêíìïîóòöôõúùüûñç]/g, function (ch) {
+            return ACCENT_MAP[ch] || ch;
+        });
+        return out
+            .replace(/['’‘`´]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
+    };
+
+    /**
+     * Puntuación de coincidencia entre un título normalizado y una consulta.
+     * 0 = no coincide, 1 = todas las palabras en cualquier orden,
+     * 2 = frase contigua, 3 = empieza con la consulta (o exacta).
+     */
+    U.matchScore = function (normText, normQuery, tokens, compactQuery) {
+        if (!normQuery) { return 1; }
+        if (!normText) { return 0; }
+        if (normText === normQuery || normText.indexOf(normQuery + ' ') === 0 ||
+            normText.indexOf(normQuery) === 0) {
+            return 3;
+        }
+        if (normText.indexOf(normQuery) !== -1) { return 2; }
+        if (tokens.length > 1) {
+            for (var i = 0; i < tokens.length; i++) {
+                if (normText.indexOf(tokens[i]) === -1) { return 0; }
+            }
+            return 1;
+        }
+        /* Una sola palabra compuesta sin espacio: "spiderman" -> "spider man" */
+        if (compactQuery && compactQuery.length >= 4 &&
+            normText.replace(/ /g, '').indexOf(compactQuery) !== -1) {
+            return 1;
+        }
+        return 0;
+    };
+
+    /**
+     * Filtra y ordena por relevancia una lista de elementos con propiedad `name`.
+     * Cachea `_norm` en cada elemento para que buscar letra por letra sobre
+     * decenas de miles de títulos sea instantáneo.
+     */
+    U.filterByQuery = function (list, query, limit) {
+        var q = U.normalize(query);
+        if (!q) { return list ? list.slice() : []; }
+        var tokens = q.split(' ');
+        var compact = tokens.length === 1 ? q : '';
+        var b3 = [], b2 = [], b1 = [];
+        var max = limit || 0;
+        var total = 0;
+        for (var i = 0; i < list.length; i++) {
+            var it = list[i];
+            if (!it) { continue; }
+            var norm = it._norm;
+            if (norm === undefined) {
+                norm = U.normalize(it.name);
+                it._norm = norm;
+            }
+            var sc = U.matchScore(norm, q, tokens, compact);
+            if (!sc) { continue; }
+            if (sc === 3) { b3.push(it); }
+            else if (sc === 2) { b2.push(it); }
+            else { b1.push(it); }
+            total++;
+            /* Con límite: si ya llenamos b3 (mejores coincidencias), podemos cortar pronto. */
+            if (max && b3.length >= max) { break; }
+        }
+        var out = b3.concat(b2, b1);
+        return (max && out.length > max) ? out.slice(0, max) : out;
     };
 
     U.initials = function (name) {
@@ -315,24 +393,9 @@
        se pliega (sin tildes ni simbolos) y se busca en la lista. Si no esta,
        se conserva el texto del proveedor — no se inventa nada. */
     var LANG_ES = {
-        /* nombres turcos (ya plegados) -> espanol */
-        turkce: 'Turco', turke: 'Turco', turkey: 'Turco', turkish: 'Turco',
-        turk: 'Turco',
-        ingilizce: 'Ingl\u00e9s', almanca: 'Alem\u00e1n', fransizca: 'Franc\u00e9s',
-        ispanyolca: 'Espa\u00f1ol', italyanca: 'Italiano', rusca: 'Ruso',
-        arapca: '\u00c1rabe', kurtce: 'Kurdo', yunanca: 'Griego',
-        bulgarca: 'B\u00falgaro', romence: 'Rumano', sirpce: 'Serbio',
-        hirvatca: 'Croata', lehce: 'Polaco', ukraynaca: 'Ucraniano',
-        farsca: 'Farsi', hintce: 'Hindi', korece: 'Coreano', cince: 'Chino',
-        japca: 'Japon\u00e9s', portekizce: 'Portugu\u00e9s',
-        felemenkce: 'Neerland\u00e9s', danca: 'Dan\u00e9s', isvece: 'Sueco',
-        norvece: 'Noruego', macarca: 'H\u00fangaro', ibranice: 'Hebreo',
-        tayca: 'Tailand\u00e9s', endonezce: 'Indonesio',
-        azerbaycanca: 'Azerbaiyano',
-
-        /* codigos ISO y nombres en ingles -> espanol */
-        tur: 'Turco', tr: 'Turco', eng: 'Ingl\u00e9s', en: 'Ingl\u00e9s',
-        english: 'Ingl\u00e9s',
+        /* codigos ISO y nombres en ingles/espanol -> espanol */
+        tur: 'Turco', tr: 'Turco', turkish: 'Turco', eng: 'Ingl\u00e9s', en: 'Ingl\u00e9s',
+        english: 'Ingl\u00e9s', lat: 'Espa\u00f1ol', latino: 'Espa\u00f1ol',
         ger: 'Alem\u00e1n', deu: 'Alem\u00e1n', de: 'Alem\u00e1n',
         german: 'Alem\u00e1n', deutsch: 'Alem\u00e1n',
         fre: 'Franc\u00e9s', fra: 'Franc\u00e9s', fr: 'Franc\u00e9s',
